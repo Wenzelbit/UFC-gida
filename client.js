@@ -510,7 +510,7 @@ function splitSheet(image, [xs,ys,last] = [[0,418,836,1254],[0,418,836,1254]]) {
   }
   return cells;
 }
-function roster(images, overrides) {
+function roster(images, overrides, athlete) {
   // Existing slots keep their atlas coordinates, including the drone at portraits[16].
   for (const [n, img] of images.slice(0, 4).entries()) {
     const xs = n ? [0, 313, 627, 940, 1254] : [0, 300, 625, 940, 1248];
@@ -535,6 +535,7 @@ function roster(images, overrides) {
     sprites[id]=cells;
   }
   sprites[1].forEach(socks);
+  sprites[14]=[...athlete.slice(0,4),athlete[5]];
   sprites[17]=[priest[0],priest[2],priest[3],priest[4]];
   sprites[18]=kuzin.slice(0,4);
   for(const [id, name] of Fight.names.entries()) {
@@ -602,8 +603,10 @@ function cycle(d) {
       ids[(ids.indexOf(side ? opponent : pick) + ids.length + d) % ids.length],
     );
 }
-Promise.all([...portraits, ...team, ride, artRoster, specialSheet,priestSheet,kuzinSheet,pazSheet,duoHeads,...actionSheets].map(prepare)).then((images) => {
+Promise.all([...portraits, ...team, ride, artRoster, specialSheet,priestSheet,kuzinSheet,pazSheet,duoHeads,valyanikovSheet,...actionSheets].map(prepare)).then((images) => {
   actions.push(...images.splice(-actionSheets.length).map((sheet,i)=>splitSheet(sheet,layouts[i])));
+  const athlete=splitSheet(images.pop(), [[0,512,1024,1536],[0,512,1024]]);
+  actions[5][14]=athlete[4];
   const faces=images.pop(), bus=images.pop();
   paz=cut(bus,0,0,bus.width,bus.height);
   kuzin.push(...splitSheet(images.pop()));
@@ -611,7 +614,7 @@ Promise.all([...portraits, ...team, ride, artRoster, specialSheet,priestSheet,ku
   poses.push(...splitSheet(images.pop()));
   heads.push(...images.slice(0, 17),cut(faces,0,0,887,887),cut(faces,887,0,887,887));
   FXAudio.setKwon(Balance.toasts.map((_,i)=>`toast${i}.wav`));
-  roster(images.slice(17),images.at(-1));
+  roster(images.slice(17),images.at(-1),athlete);
   const atlas = images.at(-2);
   for (let j = 0; j < 4; j++)
     extras.push(cut(atlas, (j % 2) * 627, Math.floor(j / 2) * 627, 627, 627));
@@ -977,6 +980,7 @@ function spriteBody(p, i) {
   const low=active && (p.attack==="low"||p.attack==="sweep") && !p.horse && !p.small && !p.effects.demon;
   const unique = fallen
     ? null
+    : p.id===14 && p.attack==="fire" && p.age<m[1] ? sprites[14][4]
     : low ? (p.id<16?actions[5][p.id]:actions[6][p.id-16])
     : p.id === 18
       ? g.end && g.winner === i
