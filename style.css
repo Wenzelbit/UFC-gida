@@ -557,16 +557,15 @@ main[data-arena="5"] { background-image:url(terrace.png) }
   background:repeating-conic-gradient(#db985040 0deg 1deg,transparent 1deg 8deg);
   mask-image:radial-gradient(transparent 62%,black 62.3% 70%,transparent 71%);
 }
-#menu .hero {left:0;top:5cqw;width:38%;height:44cqw;--c:#ffd685}
-#menu .hero canvas {width:118%;left:-9%;top:0;mask-image:linear-gradient(black 58%,transparent 91%);image-rendering:pixelated}
-#menu .hero:nth-child(2){left:auto;right:1%;width:29%;height:23cqw;top:4.7cqw;--c:#afddff}
-#menu .hero:nth-child(2) canvas{right:7%;left:auto;width:86%;top:-1cqw;mask-image:linear-gradient(black 46%,transparent 80%)}
+#menu .hero {left:0;top:10cqw;width:30%;height:38cqw;--c:#ffd685}
+#menu .hero canvas {width:111%;left:-10%;top:0;mask-image:linear-gradient(black 58%,transparent 91%);image-rendering:pixelated}
+#menu .hero:nth-child(2){left:auto;right:0;--c:#afddff}
+#menu .hero:nth-child(2) canvas{right:-10%;left:auto}
 #menu .hero span {
   width:98%;bottom:0;padding:0;border:0;
   background:linear-gradient(90deg,transparent,#100302dc 20% 80%,transparent);
   color:#ffe7ab;font: bold 2.64cqw/1.1 Georgia,serif;letter-spacing:.03em;
 }
-#menu .hero:nth-child(2) span {font-size:2cqw}
 #menu .hero em {font:1.04cqw/1.45 Russo;color:#edd1a5;letter-spacing:.02em;margin:.42cqw 0;min-height:0}
 #menu .hero small {font-size:.92cqw;color:var(--c);padding:.32cqw}
 #menu .hero span:after,#menu .hero span:before {
@@ -575,32 +574,28 @@ main[data-arena="5"] { background-image:url(terrace.png) }
 }
 #menu .selected small:before {content:"◆ ";color:#f35a32}
 #menu .selected small:after {content:" ◆";color:#f35a32}
-#center {top:0;left:38%;width:31%;height:50cqw}
-#logo {transform:none;filter:none;padding:1.8cqw 0 1.1cqw}
-#logo b {font:bold 2.3cqw/1 Georgia,serif;letter-spacing:.055em;
+#center {top:0;left:30%;width:40%;height:50cqw}
+#logo {transform:none;filter:none;padding:1.9cqw 0 1.65cqw}
+#logo b {font:bold 3.2cqw/1 Georgia,serif;letter-spacing:.055em;
   -webkit-text-stroke:0;background-image:linear-gradient(#fff4c4 32%,#c97d32 74%,#fcd886)}
-#grid {gap:.22cqw;margin:0 auto;width:30cqw;padding:.42cqw;
+#grid {gap:.28cqw;margin:0 auto 1.15cqw;width:38cqw;padding:.42cqw;
   background:#240602;border:.36cqw double #f9cc7b;
   box-shadow:0 0 0 .19cqw #6e331c,0 0 0 .27cqw #b07a39,0 .6cqw 2cqw #000}
-#grid button {flex:0 0 6.85cqw;height:7.18cqw;border:.17cqw outset #b88e64;
+#grid button {flex:0 0 6.85cqw;height:6.42cqw;border:.17cqw outset #b88e64;
   background:radial-gradient(ellipse at 48% 62%,#84432b,#210809 76%);overflow:hidden}
 #grid button canvas {image-rendering:pixelated;filter:drop-shadow(.15cqw .15cqw .1cqw black)}
 #grid .first,#grid .second {outline:.23cqw solid var(--sel);background:radial-gradient(#ffce74,#631307);box-shadow:0 0 .75cqw var(--sel)}
 #grid .second{background:radial-gradient(#96cdec,#0c1027)}
 #grid .first:after,#grid .second:before {font:1cqw Russo;border:.1cqw solid #fff4bc;border-radius:50%;padding:.32cqw;background:#a1180b}
 #grid .second:before{background:#173b74}
-#menu nav,#menu #option,#menu #start {position:absolute;left:33cqw;width:26.8cqw;float:none;margin:0;}
-#menu nav {top:29cqw;background:#13040499;border:0;border-block:.12cqw solid #834528}
-#menu nav button {font:1.06cqw Russo;color:#bc947c;padding:.74cqw 0}
+#menu nav {background:#13040499;border:0;border-block:.12cqw solid #834528}
+#menu nav button {font:1.22cqw Russo;color:#bc947c;padding:.74cqw 0}
 #menu nav .on {color:#ffe5a0;background:#65160e;box-shadow:inset 0 -.16cqw #d99b42}
-#menu #option {top:33.1cqw;height:10.4cqw;background:#11040399;border:.3cqw double #9b6737;color:#ffe1a1}
+#menu #option {height:4.4cqw;background:#11040399;border:.3cqw double #9b6737;color:#ffe1a1}
 #menu #setting {width:80%;font:bold 1.5cqw Georgia,serif}
 #menu #setting small {font:1cqw Russo;color:#cf7c48;letter-spacing:.12em}
-#menu #setting button {display:block;width:100%;font:bold 1.38cqw/1.7 Georgia,serif;color:#b48665}
-#menu #setting button[aria-pressed=true] {color:#ffe599;background:linear-gradient(90deg,transparent,#7c1b0c,transparent)}
-#menu #setting button[aria-pressed=true]:before {content:"◆ ";font-size:.8em}
-#menu #setting button[aria-pressed=true]:after {content:" ◆";font-size:.8em}
-#menu #start {top:44.65cqw;height:4.24cqw;box-shadow:inset 0 0 1cqw #240000,0 .2cqw #340d09;
+#menu #option.network #setting {width:100%;font-size:1.2cqw}
+#menu #start {height:4.4cqw;box-shadow:inset 0 0 1cqw #240000,0 .2cqw #340d09;
   background:linear-gradient(#9d301c,#570703);border:.25cqw ridge #f1bb63;color:#ffe9a7;
   font:bold 1.88cqw Georgia,serif;text-shadow:0 .15cqw #340000;letter-spacing:.04em}
 #start:before {content:none}

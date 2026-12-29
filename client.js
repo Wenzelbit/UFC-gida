@@ -619,8 +619,7 @@ function update() {
   tabs.forEach((b, i) => b.classList.toggle("on", i === mode));
   refresh();
   $("#setting").innerHTML = [
-    "<small>СЛОЖНОСТЬ</small>" + difficulty.map((name,n)=>
-      '<button data-level="'+n+'" aria-pressed="'+(level===n)+'">'+name+'</button>').reverse().join(""),
+    "<small>СЛОЖНОСТЬ</small>" + difficulty[level],
     "ИГРОК " + (side + 1),
     "<small>МУЛЬТИПЛЕЕР</small>ПОИСК И КОМНАТЫ",
   ][mode];
@@ -629,9 +628,6 @@ function update() {
   if (!$("#start").disabled)
     $("#start").textContent = mode===2 ? "В ЛОББИ" : "НАЧАТЬ БОЙ";
 }
-$("#setting").onclick=e=>{
-  if(e.target.dataset.level!==undefined){level=Number(e.target.dataset.level);update();sound()}
-};
 function select(i) {
   if (side) opponent = i;
   else pick = i;

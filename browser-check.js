@@ -38,7 +38,7 @@ async function check() {
             button.bottom<=footer.top+1
         };
       });
-      assert.deepEqual(grid,{rows:5,fits:true},width+"x"+height+" roster "+JSON.stringify(grid));
+      assert.deepEqual(grid,{rows:4,fits:true},width+"x"+height+" roster "+JSON.stringify(grid));
     }
     await a.locator("nav button").nth(1).click();
     await a.locator("#grid [data-id='16']").click();
