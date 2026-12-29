@@ -73,11 +73,11 @@ async function check() {
     await a.evaluate(()=>{
       // Feed actual fight events through audio twice, as on repeated frames.
       const orig=HTMLMediaElement.prototype.play, wasEnabled=enabled;
-      const played=[];
-      HTMLMediaElement.prototype.play=function(){played.push(this.src.split("/").pop());return Promise.resolve()};
+      const played=[],speech=[];
+      HTMLMediaElement.prototype.play=function(){played.push(this.src.split("/").pop());if(this.onended)speech.push(this);return Promise.resolve()};
       try {
         enabled=true;
-        for(const id of [0,1,2,3,4,6,7,8,9,10,11,12,13,14,16,17,18]){
+        for(const id of Fight.names.keys()){
           FXAudio.reset();
           g=Fight.create(id,1);g.intro=0;
           g.players[0].meter=100;g.players[1].x=g.players[0].x+105;
@@ -86,9 +86,19 @@ async function check() {
             Fight.step(g,[t===0&&id!==7?4096:0,0]);
             FXAudio.update();FXAudio.update();
           }
-          if(played.filter(name=>name==="voice"+id+".wav").length!==1)
+          const expected=id===5?"toast"+g.players[0].line+".wav":id===15?"clip0.wav":"voice"+id+".wav";
+          if(played.filter(name=>name===expected).length!==1 || FXAudio.effectLevel()>=1)
             throw Error("Fighter "+id+" audio: "+played);
         }
+        FXAudio.reset();speech.length=0;
+        g=Fight.create(5,15);g.intro=0;
+        g.players.forEach(p=>p.meter=100);
+        Fight.step(g,[4096,4096]);FXAudio.update();
+        if(speech.length!==2)throw Error("Missing simultaneous lines");
+        speech[0].onended();
+        if(FXAudio.effectLevel()>=1)throw Error("Restored effects too soon");
+        speech[1].onended();
+        if(FXAudio.effectLevel()!==1)throw Error("Effects stayed quiet");
         enabled=false;
         FXAudio.reset();played.length=0;
         g=Fight.create(17,1);g.intro=0;g.players[0].meter=100;

@@ -67,7 +67,7 @@ function sound(f = 310, d = 0.09, noise = false) {
     o.frequency.value = f;
     o.frequency.exponentialRampToValueAtTime(f * 0.2, t + d);
   }
-  v.gain.value = noise ? 0.15 : 0.37;
+  v.gain.value = (noise ? 0.15 : 0.37)*FXAudio.effectLevel();
   v.gain.exponentialRampToValueAtTime(0.001, t + d);
   o.connect(v).connect(a.destination);
   o.start();
@@ -261,7 +261,7 @@ function censer(p, img, x, y, w, h) {
   }
   c.restore();
 }
-const prayerLine = "Господи, услышь!";
+const prayerLine = "Господи, услышь меня!";
 function blessing(p) {
   if (p.prayer) {
     label(prayerLine, p.x < 160 ? 160 : Math.min(800, p.x), 222, 17, "#ffe5a0");
@@ -664,7 +664,7 @@ $("#full").onclick = () =>
     : document.documentElement.requestFullscreen();
 $("#sound").onclick = () => {
   FXAudio.reset();
-  for (const sample of [...clips, ...voices]) sample.muted = enabled;
+  for (const sample of clips) sample.muted = enabled;
   $("#sound").classList.toggle("mute", !(enabled = !enabled));
   sound();
   if (enabled) FXAudio.unlock();
@@ -683,8 +683,6 @@ function dialog(title, detail, label, action) {
 }
 function reset() {accent.hidden=true;
   FXAudio.reset();
-  yell.pause();
-  yelling = false;
   online?.close();
   online = null;
   g = null;
@@ -746,7 +744,6 @@ function network() {
       started = false;
       lastFx = null;
       seenEgg.fill(-1);
-      yelling = false;
     }
     g=game;
     $("#stage").dataset.arena=g.arena;
@@ -776,7 +773,6 @@ function start() {
   started = false;
   lastFx = null;
   seenEgg.fill(-1);
-  yelling = false;
   menu.hidden = true;
   g = Fight.create(pick, opponent, arena, voice);
   voice = (voice + 1) % 5;
@@ -865,8 +861,6 @@ const clips = Array.from(
   { length: 10 },
   (_, i) => new Audio("clip" + i + ".wav"),
 );
-const voices = [...clips.slice(0, 4), new Audio("shout.wav")];
-let yell = voices[0];
 const captions = [
   ["КТО, ЧЁРТ ВОЗЬМИ,", "ОПЯТЬ СЛОМАЛ ПРОД?!"],
   ["ДА ВЫ ОХРЕНЕЛИ?!", "ГДЕ МОЙ ОТЧЁТ?!"],
@@ -878,7 +872,7 @@ function playHit(n, volume = 0.6) {
   if (!enabled) return;
   const sample = clips[n];
   sample.currentTime = 0;
-  sample.volume = volume;
+  sample.volume = volume*FXAudio.effectLevel();
   sample.playbackRate = 0.92 + Math.random() * 0.16;
   sample.play().catch(() => {});
 }
@@ -933,7 +927,6 @@ function splatter(s) {
   }
   c.restore();
 }
-let yelling = false;
 function fighter(p,i) {
   if (p.id === 18 && g.intro > 174) return;
   if (p.buff === "ghost" && !g.end) {
@@ -1198,17 +1191,7 @@ function spriteBody(p, i) {
 }
 function shoutEffect() {
   const p = g.players.find((f) => f.roar > 0);
-  if (!p) {
-    yelling = false;
-    return;
-  }
-  if (!yelling && enabled) {
-    yell.pause();
-    yell = voices[p.line];
-    yell.currentTime = 0;
-    yell.play().catch(() => {});
-  }
-  yelling = true;
+  if (!p) return;
   c.save();
   for (let j = 0; j < 4; j++) {
     c.strokeStyle = "#ffd26588";

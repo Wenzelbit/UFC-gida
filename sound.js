@@ -4,7 +4,27 @@ const FXAudio = (() => {
   const sources = new Set(), samples = new Map(), recent = new Map();
   let bus, noise, lastTick = -1, lastRound = -1, lastEvent = -1, kwon = [];
   const lines = new Map([0,1,2,3,4,6,7,8,9,10,11,12,13,14,16,17,18].map(id=>[id,"voice"+id+".wav"]));
-  let pan = 0;
+  const shouts = ["clip0.wav","clip1.wav","clip2.wav","clip3.wav","shout.wav"];
+  const speaking = new Set();
+  let effectGain, pan = 0;
+
+  // Smoothly lower the effects while a line plays. Two simultaneous ultimates
+  // must not restore full volume until both speakers have finished.
+  function mix() {
+    const level=effectLevel();
+    effectGain.gain.setTargetAtTime(level,audio.currentTime,speaking.size ? .018 : .13);
+    for(const a of samples.values())
+      if(a.fxVolume!=null)a.volume=a.fxVolume*level;
+  }
+  function effectLevel(){return speaking.size ? .48 : 1}
+  function speak(name) {
+    if(!name)return;
+    const a=sample(name,1,true);
+    speaking.add(a);
+    mix();
+    a.onended=a.onerror=()=>{if(speaking.delete(a))mix()};
+    a.play().catch(err=>{if(err.name!=="AbortError")a.onerror()});
+  }
   function setKwon(urls) {
     // Supply only actual recordings. Missing entries leave the toast subtitled.
     kwon = urls.slice(0, 10);
@@ -13,19 +33,23 @@ const FXAudio = (() => {
     if(!enabled || !window.AudioContext)return;
     init();
     if(audio.state==="suspended")audio.resume().catch(()=>{});
-    for(const name of [...lines.values(),"laugh.mp3","burp.mp3","voyah.wav","voyah-back.wav"])
+    for(const name of [...lines.values(),...shouts,...kwon,"laugh.mp3","burp.mp3","voyah.wav","voyah-back.wav"])
       if(!samples.has(name))samples.set(name,new Audio(name));
   }
-  function sample(name, volume = 0.94) {
+  function sample(name, volume = 0.94, speech = false) {
     if (!name) return;
     if (!samples.has(name)) samples.set(name, new Audio(name));
     const a = samples.get(name);
-    a.volume = volume;
+    a.fxVolume = speech ? null : volume;
+    a.volume = speech ? volume : volume*effectLevel();
     a.currentTime = 0;
-    a.play().catch(() => {});
+    if(!speech)a.play().catch(() => {});
+    return a;
   }
   function silence() {
     for (const a of samples.values()) a.pause();
+    speaking.clear();
+    if(effectGain)mix();
     for (const s of sources) s.stop();
     sources.clear();
   }
@@ -43,7 +67,8 @@ const FXAudio = (() => {
     bus.ratio.value = 8;
     bus.attack.value = 0.003;
     bus.release.value = 0.085;
-    bus.connect(audio.destination);
+    effectGain=audio.createGain();
+    bus.connect(effectGain).connect(audio.destination);
     noise = audio.createBuffer(1, audio.sampleRate, audio.sampleRate);
     const raw = noise.getChannelData(0);
     // Reuse a single deterministic white-noise table for glass, impact, wind and drums.
@@ -201,7 +226,7 @@ const FXAudio = (() => {
       }
       case "sms": chime(880);chime(1320,0.106);break;
       case "return": seq([988,740,1175],0.085);break;
-      case "hook": sample(lines.get(2));hiss(400,3700,0.23,0.23);pluck(280,1060,0.22,0.1);break;
+      case "hook": speak(lines.get(2));hiss(400,3700,0.23,0.23);pluck(280,1060,0.22,0.1);break;
       case "cow":
         buzz(104,158,0.24,0.15,0,0.086);
         buzz(152,64,0.84,0.16,0.18,0.055);
@@ -214,7 +239,8 @@ const FXAudio = (() => {
       case "summon": seq([392,523,659,784,1046],0.1);hiss(106,1250,0.5,0.29,0,0.23);break;
       case "wind": hiss(1650,87,0.88,0.52,0,0.09);tone(730,123,0.65,0.12,0,0.11);break;
       case "puddle": bubbles(0,12);hiss(3550,1130,0.67,0.23,0,0.14);break;
-      case "toast": sample(kwon[e.line]); chime(1568);chime(2046,0.04);break;
+      case "shout": speak(shouts[e.line]);break;
+      case "toast": speak(kwon[e.line]); chime(1568);chime(2046,0.04);break;
       case "demon": buzz(124,48,0.87,0.13);buzz(168,55,0.72,0.12);boom(0.23);break;
       case "food": hiss(800,4500,0.16,0.14);pluck(150,460,0.12,0.19);bubbles(0,3);break;
       case "car": sample("voyah.wav",.82);break;
@@ -240,10 +266,10 @@ const FXAudio = (() => {
         hiss(960,4450,0.69,0.23,0.38,0.54);break;
       case "burst": pluck(311,988,0.32,0.18);break;
       case "chip": pluck(1040,151,0.093,0.18);hiss(1600,8400,0.043,0.16);break;
-      case "anger": sample(lines.get(7));break;
+      case "anger": speak(lines.get(7));break;
       case "ultimate": {
         const id=g.ids[e.owner];
-        if(id!==2 && id!==7 && e.name===Balance.ult[id]) sample(lines.get(id));
+        if(id!==2 && id!==7 && e.name===Balance.ult[id]) speak(lines.get(id));
         if(id===0)break;
         tone(320,48,0.33,0.22);hiss(3500,990,0.28,0.17);break;
       }
@@ -287,5 +313,5 @@ const FXAudio = (() => {
     lastTick=g.tick;
     lastRound=g.number;
   }
-  return {update,reset,setKwon,unlock};
+  return {update,reset,setKwon,unlock,effectLevel};
 })();

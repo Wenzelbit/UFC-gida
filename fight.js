@@ -335,7 +335,7 @@ const Fight = (() => {
       }
       case 15:
         p.roar=240;p.line=g.voice;g.voice=(g.voice+1)%5;
-        emit(g,"shout",i);hits.push([i,"shout",p.x,130,{ultimate:true}]);break;
+        emit(g,"shout",i,{line:p.line});hits.push([i,"shout",p.x,130,{ultimate:true}]);break;
       case 17:
         p.prayer=hz; p.judgment=3*hz; p.walk=p.buffer=0; p.duck=p.guard=false; break;
       case 18:
