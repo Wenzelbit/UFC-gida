@@ -456,7 +456,7 @@ function addCard(id) {
   const shot = canvas(632, 627),
     o = shot.getContext("2d");
   o.imageSmoothingEnabled = false;
-  const size = idle.height * (id >= 16 ? 0.41 : 0.55);
+  const size = idle.height * 0.55;
   o.drawImage(idle, (idle.width - size) / 2, 0, size, size, 0, 0, 632, 627);
   photos.push(shot);
   const b = document.createElement("button");
@@ -464,7 +464,7 @@ function addCard(id) {
   b.title =
     id === 17 ? "Никита Кузин" : id === 16 ? "Сергей Моисеев" : Fight.names[id];
   const thumb = canvas(138, 138),
-    src = id >= 16 ? shot : heads[id],
+    src = heads[id],
     w = Math.min(150, (144 * src.width) / src.height);
   thumb.getContext("2d").drawImage(src, (138 - w) / 2, 3, w, 144);
   b.appendChild(thumb);
@@ -553,14 +553,19 @@ Promise.all(
     priestSheet,
     kuzinSheet,
     pazSheet,
+    duoHeads,
   ].map(prepare),
 ).then((images) => {
+  const faces = images.pop();
   paz = cut(images.pop(), 0, 0, 1717, 916);
   const atlasK = images.pop();
   for (let n = 0; n < 9; n++)
     kuzin.push(cut(atlasK, (n % 3) * 418, Math.floor(n / 3) * 418, 418, 418));
   heads.push(...images.slice(0, 17));
   roster(images.slice(17));
+  // The drone previously occupying slot 16 is now stored in extras.
+  heads[16] = cut(faces, 0, 0, 887, 887);
+  heads[17] = cut(faces, 887, 0, 887, 887);
   const atlas = images.at(-3);
   const robe = images.at(-1);
   for (let i = 0; i < 9; i++)
@@ -1468,7 +1473,7 @@ function render() {
   for (const car of g.cars) {
     if (car.x >= 0 && car.x < 19) sound(125, 0.75);
     c.drawImage(extras[2], car.x - 305, 359, 305, 120);
-    if (!car.hit) label("САШИНА VOYAH FREE", 480, 181, 25, "#ffe066");
+    if (!car.hit) label("МАШИНА VOYAH FREE", 480, 181, 25, "#ffe066");
   }
   for (const s of g.shots) {
     if (s.food) {
