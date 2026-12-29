@@ -30,7 +30,7 @@ const Fight = (() => {
       tea:0,prayer:0,judgment:0,bolt:0,censer:false,poison:0,buff:"",buffTime:0,scent:-1,
       hp:S.baseHP, horse:0, small:false, big:0, stretch:0, flash:0, roar:0,
       energy:S.maxEnergy, cooldown:0, stride:0, stun:0, attack:"", age:0, hit:false,
-      guard:false, duck:false, walk:0, prev:0, combo:0, chain:0, buffer:0,
+      guard:false, duck:false, walk:0, prev:0, combo:0, chain:0, commands:[], jumpBuffer:0,
       meter:id===7 ? 0 : saved?.[i].meter ?? M.start, idle:0, anger:0,
       effects:{}, trails:[], smoking:false, smokeLeft:S.smokeCap, demonUsed:false,
       manaLock:false, hurtTicks:0, repeats:0, lastChaos:saved?.[i].lastChaos ?? -1,
@@ -293,7 +293,7 @@ const Fight = (() => {
     }
     const name=alt?(p.id===8?"Конь":"Гигант"):ult[p.id];
     p.meter=0;g.used[i]=true;apply(p,"ultLock",M.lock);
-    p.dir=q.x>=p.x?1:-1; p.smoking=false; p.guard=p.duck=false;p.buffer=0;
+    p.dir=q.x>=p.x?1:-1; p.smoking=false; p.guard=p.duck=false;p.commands.length=p.jumpBuffer=0;
     notice(g,i,name,true,p.id===11?D.hide:86); emit(g,"ultimate",i,{name});
     if (alt) {
       if (p.id===8) p.horse=S.horseHP;
@@ -301,11 +301,12 @@ const Fight = (() => {
       return;
     }
     if (cinematic) {
+      if(q.guard)breakGuard(g,1-i);
       const kind=p.id===6?"dance":"handshake";
       const center=clamp((q.x+p.x)/2,205,755);
       const gap=p.id===6?138:55;
       p.x=center-p.dir*gap; q.x=center+p.dir*gap; q.dir=-p.dir;
-      p.walk=q.walk=q.buffer=q.stun=0;q.guard=q.duck=q.smoking=false;q.attack="";
+      p.walk=q.walk=q.commands.length=q.jumpBuffer=q.stun=0;q.guard=q.duck=q.smoking=false;q.attack="";
       delete q.effects.stun;delete q.effects.ice;
       g.scene={owner:i,kind,age:0,duration:D[kind],center,dir:p.dir};
       emit(g,kind,i);return;
@@ -337,7 +338,7 @@ const Fight = (() => {
         p.roar=240;p.line=g.voice;g.voice=(g.voice+1)%5;
         emit(g,"shout",i,{line:p.line});hits.push([i,"shout",p.x,130,{ultimate:true}]);break;
       case 17:
-        p.prayer=hz; p.judgment=3*hz; p.walk=p.buffer=0; p.duck=p.guard=false; break;
+        p.prayer=hz; p.judgment=3*hz; p.walk=p.commands.length=p.jumpBuffer=0; p.duck=p.guard=false; break;
       case 18:
         p.scent=rnd(g,B.scents.length); p.buff=B.scents[p.scent].key; p.buffTime=5*hz;
         if (p.buff==="energy") p.energy=S.maxEnergy;
@@ -372,17 +373,23 @@ const Fight = (() => {
       if (press&(p.dir===1?2:1)) {p.forward=12;p.motion=0;}
     }
     if (p.forward>0) p.forward--;
-    const button=p.forward && press&48 ? ((p.forward=0),2048) : press&(16|32|64|128|1024|2048);
-    if (button) {p.buffer=7;p.cmd=button|(k&8);}
-    else if (p.buffer) p.buffer--;
+    // Keep distinct attacks pressed during recovery, including a chord
+    // sampled in one network tick. A held key alone never repeats a move.
+    const queue=p.commands;
+    while(queue.length && queue[0].until<g.tick)queue.shift();
+    const specialPressed=(p.forward && (press&48)) || (press&2048);
+    if(specialPressed)p.forward=0;
+    for(const bit of specialPressed?[2048]:[1024,16,32,64,128]){
+      if(!specialPressed && !(press&bit))continue;
+      if(queue.length<3)queue.push({cmd:bit|(k&8),until:g.tick+16+queue.length*12});
+    }
     if (p.attack) {
       p.age++;
-      if (p.age>=moves[p.attack][2] || (p.hit && p.buffer && p.age>=moves[p.attack][1]+3
+      if (p.age>=moves[p.attack][2] || (p.hit && queue.length && p.age>=moves[p.attack][1]+3
         && ["jab","body"].includes(p.attack) && p.combo<4)) p.attack="";
     }
-    if (p.attack || p.guard || !p.buffer) return;
-    const cmd=p.cmd;
-    p.buffer=0;
+    if (p.attack || p.guard || !queue.length) return;
+    const {cmd}=queue.shift();
     if (p.y || p.dy) p.attack="air";
     else if (cmd&2048) {
       const [price,cooldown]=cost(p);
@@ -431,6 +438,13 @@ const Fight = (() => {
       if (e.pull) p.x+=(q.x+q.dir*96-p.x)*.24;
       return;
     }
+    if(press&4)p.jumpBuffer=9;
+    else if(p.jumpBuffer)p.jumpBuffer--;
+    // Allow a jump to join a just-started strike even in reverse key order.
+    if(p.jumpBuffer && !p.y && p.age<=3 && ["jab","body","kick","low"].includes(p.attack)){
+      p.commands.unshift({cmd:64,until:g.tick+4});
+      p.attack="";
+    }
     if (!p.attack) {
       if (!p.turnDelay) p.dir=q.x>=p.x?1:-1;
       p.guard=!!(k&256) && !p.y && !p.manaLock && !e.guardBreak && p.energy>0;
@@ -456,8 +470,9 @@ const Fight = (() => {
         p.walk=d*speed;
         if (running && p.buff!=="energy") p.energy-=G.run;
         p.x+=p.walk;
-        if (p.horse || p.id===6) p.stride+=Math.abs(p.walk);
-        if (press&4) {
+        p.stride+=Math.abs(p.walk);
+        if (p.jumpBuffer) {
+          p.jumpBuffer=0;
           p.dy=p.horse?S.horseJump:p.id===10||p.big?S.heavyJump:S.jump+(e.quad?S.quadJumpBonus:0);
           p.dx=p.walk;
         }
@@ -475,13 +490,23 @@ const Fight = (() => {
     q.horse-=absorbed;q.hp=Math.max(0,q.hp-(damage-absorbed));
     if(p.buff==="vampire" && p.hp) heal(p,(before-q.hp)/2);
   }
+  function breakGuard(g,i){
+    const q=g.players[i];
+    q.guard=false;q.energy=0;q.manaLock=true;
+    apply(q,"guardBreak");notice(g,i,"ПРОБОЙ БЛОКА",false,52);emit(g,"break",i);
+  }
   function hit(g,i,a,x,y,o={}) {
     const p=g.players[i],q=g.players[1-i],e=q.effects;
     const kick=kicks.includes(a) || (p.id===6 && ["jab","body"].includes(a));
     const pool=a==="puddle", rapid=a==="milk"||a==="chip"||a==="bite";
     if (e.hide || e.breakFree || (q.small && !kick)) return;
     const base=o.damage ?? moves[a][4];
-    const pierce=o.pierce || ["throw","car","shout","puddle","banana","hook"].includes(a);
+    // A damaging ultimate breaks an active guard on contact. Passive
+    // mount bites and normal attacks under a buff retain ordinary defense.
+    const unblockable=o.ultimate && a!=="bite";
+    const shattered=unblockable && q.guard;
+    if(shattered)breakGuard(g,1-i);
+    const pierce=unblockable || o.pierce || ["throw","car","shout","puddle","banana","hook"].includes(a);
     const blocked=!pierce && !q.turnDelay && q.guard && (y>60 || q.duck);
     const launch=o.launch || ["upper","throw","sweep","car","banana","fridge","piano"].includes(a)
       || (a==="fire" && o.skill==="shock");
@@ -494,9 +519,7 @@ const Fight = (() => {
       if(q.buff!=="energy") q.energy=Math.max(0,q.energy-drain);
       push=rapid?0:3;stun=rapid?0:8;
       if (!q.energy) {
-        q.guard=false;q.manaLock=true;
-        apply(q,"guardBreak");stun=D.guardBreak;
-        notice(g,1-i,"ПРОБОЙ БЛОКА",false,52);emit(g,"break",1-i);
+        breakGuard(g,1-i);stun=D.guardBreak;
       }
     } else {
       if (!pool && !rapid && !o.ultimate) {
@@ -529,7 +552,7 @@ const Fight = (() => {
       if (a==="shout") stun=hz;
       if (a==="laugh" || a==="taxi" || a==="chair") push=17;
       if (!rapid && !pool) {
-        q.walk=q.buffer=0;q.guard=false;q.attack="";
+        q.walk=q.commands.length=q.jumpBuffer=0;q.guard=false;q.attack="";
         q.smoking=false;
         if (damage>=S.smokeInterrupt) apply(q,"smokeLock");
       }
@@ -538,7 +561,8 @@ const Fight = (() => {
       if (!pool && !rapid) q.knocked=a==="car" || a==="slam";
     }
     const sign=a==="car"?(o.back?-1:1):a==="fold"?p.dir:q.x>=x?1:-1;
-    if (rapid && !(blocked && q.manaLock)) {
+    if(shattered)stun=Math.max(stun,D.guardBreak);
+    if (rapid && !shattered && !(blocked && q.manaLock)) {
       q.x=inside(q.x+sign*push);
     } else if (!pool) {
       // Limit consecutive stun even for simultaneous and overlapping attacks.
@@ -587,10 +611,12 @@ const Fight = (() => {
     if (!m[3]) {
       cast(g,i,a,hits);p.hit=true;return;
     }
-    const d=(q.x-p.x)*p.dir, h=p.y+m[5];
+    const d=(q.x-p.x)*p.dir;
+    // The extended foot sweeps down to head height on descent.
+    const h=p.y+(a==="air" && p.dy<0?34:m[5]);
     const reach=p.stretch && a!=="throw"?S.reach:m[3]*(p.big?S.giantReach:1)
       +(a==="jab"||a==="body"?(S.handReachBonus[p.id]||0):0);
-    if (p.age<m[1]+5 && d>=0 && d<=reach && h>=q.y &&
+    if (p.age<(a==="air"?m[2]-2:m[1]+5) && d>=0 && d<=reach && h>=q.y &&
         ((q.small && (kicks.includes(a) || (p.id===6 && ["jab","body"].includes(a)))) || h<=q.y+height(q)) && !(a==="throw" && q.y) && !q.effects.hide) {
       p.hit=true;
       hits.push([i,a,p.x,h]);
@@ -657,7 +683,10 @@ const Fight = (() => {
     g.tick++;
     g.events=g.events.filter(e=>g.tick-e.tick<40);
     g.splats=g.splats.filter(s=>g.tick-s.tick<44);
-    if (g.intro) {g.intro--;return;}
+    if (g.intro) {
+      if(g.intro<=6)g.pending=raw.map((v,i)=>(g.pending?.[i]||0)|v);
+      g.intro--;return;
+    }
     if (g.end) {afterRound(g,raw);return;}
     if (g.scene) {
       sequence(g);
@@ -675,6 +704,8 @@ const Fight = (() => {
     if (g.freeze) {
       // Preserve very short taps across hit-stop, even over SSE.
       g.pending=raw.map((v,i)=>(g.pending?.[i]||0)|(v & ~g.players[i].prev));
+      // A release during hit-stop must allow another press of the same key.
+      g.players.forEach((p,i)=>{p.prev&=raw[i]});
       g.freeze--;return;
     }
     if (g.pending) {

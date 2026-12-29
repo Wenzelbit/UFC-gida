@@ -166,7 +166,7 @@ const Cast = (() => {
     c.save();
     if(g.ids[0]===g.ids[1]&&i)c.filter="hue-rotate(135deg)";
     if(p.stun&&!p.guard&&g.freeze)c.filter="brightness(1.7)";
-    if(!scene&&p.walk)dy-=Math.abs(sin(g.tick*.33))*7;
+
     frame(img,h,anchor,dy);
     if(p.guard&&p.hp&&!scene){
       c.beginPath();c.arc(-6,-121,103,-.8,.8);paint(null,"#92eeff",4);

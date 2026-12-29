@@ -191,13 +191,14 @@ function socks(img, i) {
   }
   o.putImageData(pixels, 0, 0);
 }
-function trainers(p, pose, x, y, w, h, img, extra) {
+function trainers(p, pose, x, y, w, h, img, extra, feet) {
   (pose===4 ? [[img.width*.26,img.height*.94,0],[img.width*.91,img.height*.64,0]] : kit[pose][1]).forEach(([u, v, angle], i) => {
     c.save();
     c.translate(
       x + (w * u) / img.width + (i && (pose === 2 || pose===4) ? extra : 0),
       y + (h * v) / img.height,
     );
+    if(feet)c.translate(...feet[i]);
     c.rotate(angle);
     c.scale(p.dir, 1);
     c.fillStyle = "#10111d";
@@ -611,7 +612,8 @@ function update() {
   tabs.forEach((b, i) => b.classList.toggle("on", i === mode));
   refresh();
   $("#setting").innerHTML = [
-    "<small>СЛОЖНОСТЬ</small>" + difficulty[level],
+    "<small>СЛОЖНОСТЬ</small>" + difficulty.map((name,n)=>
+      '<button data-level="'+n+'" aria-pressed="'+(level===n)+'">'+name+'</button>').reverse().join(""),
     "ИГРОК " + (side + 1),
     "<small>МУЛЬТИПЛЕЕР</small>ПОИСК И КОМНАТЫ",
   ][mode];
@@ -620,6 +622,9 @@ function update() {
   if (!$("#start").disabled)
     $("#start").textContent = mode===2 ? "В ЛОББИ" : "НАЧАТЬ БОЙ";
 }
+$("#setting").onclick=e=>{
+  if(e.target.dataset.level!==undefined){level=Number(e.target.dataset.level);update();sound()}
+};
 function select(i) {
   if (side) opponent = i;
   else pick = i;
@@ -737,6 +742,7 @@ function network() {
     );
   function snapshot(game) {
     if (!g || (g.done && !game.done)) {
+      Music.rematch();
       FXAudio.reset();
       popup.close();
       paused = false;
@@ -761,6 +767,7 @@ function network() {
   });
 }
 function start() {
+  Music.rematch();
   if ($("#start").disabled) return;
   FXAudio.reset();
   sound(140, 0.33);
@@ -972,10 +979,50 @@ function iceFrame(source) {
   iceFrames.set(source,frame);
   return frame;
 }
+// A stance is split at the hips, knees and ankles. The planted foot moves
+// opposite to travel; the other foot lifts, passes and settles heel first.
+const walkCycles=new WeakMap();
+function walkFrame(p) {
+  const img=sprites[p.id][0];
+  const phase=Math.floor((p.stride%96)/6);
+  let frames=walkCycles.get(img);
+  if(!frames)walkCycles.set(img,frames=[]);
+  if(frames[phase])return frames[phase];
+  const w=Math.round(img.width*220/img.height),h=220;
+  const frame=canvas(w+72,h+6),o=frame.getContext("2d");
+  o.imageSmoothingEnabled=false;
+  const split=Math.round(w*({2:.46,8:.55,9:.46,11:.51,13:.54,16:.47}[p.id]||.5));
+  const hip=112, knee=156, ankle=195;
+  const sway=Math.round(3*Math.sin(phase*Math.PI/8));
+  const dip=Math.round(2-2*Math.cos(phase*Math.PI/4));
+  const feet=[];
+  for(const side of [0,1]){
+    const t=((phase+8*side)%16)/8;
+    const airborne=t>=1, lift=airborne?Math.sin((t-1)*Math.PI):0;
+    const dx=Math.round(airborne?-24*Math.cos((t-1)*Math.PI):24-48*t);
+    const dy=-Math.round(17*lift);
+    feet.push([dx,dy]);
+    const left=side?split:0,right=side?w:split;
+    const joints=[[hip,sway,dip],[knee,Math.round(dx*.54+lift*11),Math.round(dy*.42)],[ankle,dx,dy],[h,dx,dy]];
+    for(let i=1;i<joints.length;i++){
+      const [y0,x0,v0]=joints[i-1],[y1,x1,v1]=joints[i];
+      const shear=(x1-x0)/(y1-y0), scale=1+(v1-v0)/(y1-y0);
+      o.setTransform(1,0,shear,scale,36+x0-shear*y0,6+v0+(1-scale)*y0);
+      o.drawImage(img,left*img.width/w,y0*img.height/h,(right-left)*img.width/w,(y1-y0)*img.height/h,
+        left,y0,right-left,y1-y0+0.6);
+    }
+  }
+  o.setTransform(1,0,0,1,36+sway,6+dip);
+  o.drawImage(img,0,0,img.width,(hip+1)*img.height/h,0,0,w,hip+1);
+  return frames[phase]={frame,feet};
+}
 function spriteBody(p, i) {
+  const walk=p.walk && !p.y && !p.attack && !p.stun && !p.duck && !p.guard && !p.horse &&
+    !p.small && !p.effects.ice && !p.effects.quad && !p.effects.demon && !p.effects.chicken &&
+    !p.effects.toast && !p.smoking && p.id!==6 && !g.scene && !g.end && p.hp && !p.prayer;
   const m = Fight.moves[p.attack],
     kick = Fight.kicks.includes(p.attack);
-  const active = m && m[4] && p.age >= m[1] - 2 && p.age < m[2] - 5 && !g.end;
+  const active = m && m[4] && p.age >= m[1] - 2 && p.age < m[2] - (p.attack==="air"?2:5) && !g.end;
   const fallen = !p.hp || (p.knocked && p.stun && p.stun < 26 && !p.y);
   const pose = active ? (kick ? 2 : 1) : p.duck ? 3 : 0;
   const phase = Math.floor(p.stride / 28) % 4;
@@ -1011,7 +1058,7 @@ function spriteBody(p, i) {
                   : null
         : p.attack==="puddle"?poses[7]:p.attack==="fold"?actions[1][p.age<15?3:4]:
         p.effects.toast?poses[6]:p.effects.demon?poses[p.attack==="food"?5:pose===0&&Math.sin(g.tick*.105)>0?4:pose]:null;
-  const source = unique || (p.horse
+  const source = walk ? sprites[p.id][0] : unique || (p.horse
     ? running
       ? extras[5 + phase]
       : extras[active ? 1 : 6]
@@ -1069,6 +1116,21 @@ function spriteBody(p, i) {
   }
   c.translate(p.x, 470 - p.y);
   c.scale(p.dir, 1);
+  if(walk){
+    if(g.ids[0]===g.ids[1] && i)c.filter="hue-rotate(135deg)";
+    const {frame,feet}=walkFrame(p);
+    c.imageSmoothingEnabled=false;
+    const scale=p.big?1.52:1;
+    c.scale(scale,scale);
+    if(p.id===10)c.scale(1.24,1.18);
+    c.drawImage(frame,-frame.width/2,-frame.height);
+    if(p.id===1)trainers(p,0,-w/2,-220,w,220,img,0,feet);
+    if(p.censer && c===ctx){
+      if(g.players.some(a=>a.judgment))gold.push([c.getTransform(),[p,img,-w/2,-220,w,220]]);
+      else censer(p,img,-w/2,-220,w,220);
+    }
+    c.restore();return;
+  }
   if (!p.effects.ice && Cast.body(p,i)) {
     c.restore();
     return;
@@ -1082,6 +1144,11 @@ function spriteBody(p, i) {
   else if (p.walk && !p.y)
     c.translate(0, -Math.abs(Math.sin(g.tick * 0.33)) * 7);
   else if (!active && !p.effects.ice) c.translate(0, Math.sin(g.tick * 0.12) * 2);
+  if(p.attack==="air" && active && !p.horse && !p.small){
+    c.translate(0,-106);
+    c.rotate(p.dy<0 ? .74 : .53);
+    c.translate(0,106);
+  }
   if (p.guard && !fallen) {
     c.strokeStyle = "#92eeff";
     c.lineWidth = 4;
@@ -1491,6 +1558,7 @@ function render() {
 let then = performance.now(),
   acc = 0;
 function loop(now) {
+  Music.update();
   acc += Math.min(100, now - then);
   then = now;
   while (acc >= 1000 / Fight.hz) {

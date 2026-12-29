@@ -154,7 +154,7 @@ test("a buffered hit-stop tap survives a single tick and cannot repeat",()=>{
 test("chip and milk volleys stun exactly when guard breaks",()=>{
   for (const id of [13,16]) {
     const g=setup(id,0,135),[p,q]=g.players;
-    p.meter=M.limit;q.energy=1;
+    p.meter=M.limit;q.energy=S.maxEnergy;
     tick(g,1,4096,256);
     for(let i=0;i<30 && !q.manaLock;i++) tick(g,1,0,256);
     assert.equal(q.stun,D.guardBreak);
@@ -197,4 +197,22 @@ test("summon lifetime includes hit-stop from its own wind gusts",()=>{
   p.meter=M.limit; tick(g,1,4096);
   tick(g,D.summon-1);assert.ok(p.helper && q.hp<100);
   tick(g,1);assert.ok(!p.helper && !p.effects.summon);
+});
+test("jump kick accepts either key order and hits on descent",()=>{
+  for(const first of [64,4,68]){
+    const g=setup(0,1,125),[p,q]=g.players;
+    tick(g,1,first);tick(g,1,68);
+    assert.equal(p.attack,"air");assert.ok(p.y>0);
+    tick(g,10,68);assert.equal(q.hp,96);
+  }
+  const g=setup(0,1,300);
+  tick(g,25,6);tick(g,20,70);
+  assert.equal(g.fx.attack,"air");assert.ok(g.fx.y>=248 && g.fx.y<330);
+});
+test("holding direction and jab does not swallow the next two attacks",()=>{
+  const g=setup(),p=g.players[0];
+  tick(g,1,18);tick(g,1,50);tick(g,1,114);
+  const seen=new Set();
+  for(let n=0;n<40;n++){tick(g,1,114);seen.add(p.attack)}
+  assert.ok(seen.has("body") && seen.has("kick"));
 });

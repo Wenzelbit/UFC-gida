@@ -7,16 +7,16 @@ const types = {
   html: "text/html; charset=utf-8",
   js: "text/javascript; charset=utf-8",
   css: "text/css; charset=utf-8",
-  wav: "audio/wav", ogg: "audio/ogg", mp3: "audio/mpeg",
+  m4a: "audio/mp4", wav: "audio/wav", ogg: "audio/ogg", mp3: "audio/mpeg",
   png: "image/png", ttf: "font/ttf",
 };
 const files = new Set([
   "index.html", "style.css", "lobby.css", "balance.js", "fight.js", "client.js",
-  "cast.js", "effects.js", "sound.js", "lobby.js", "team.js", "portraits.js",
+  "cast.js", "effects.js", "sound.js", "music.js", "lobby.js", "team.js", "portraits.js",
   "special.js","priest.js","kuzin.js","terrace.png","ride.js", "roof.png", "moon.png", "arenas.png", "russo.ttf",
 ]);
 for (const name of fs.readdirSync(__dirname))
-  if (/^(art-[a-z0-9_-]+\.js|[a-z0-9_-]+\.(wav|ogg|mp3))$/i.test(name))
+  if (/^(art-[a-z0-9_-]+\.js|[a-z0-9_-]+\.(wav|ogg|mp3|m4a))$/i.test(name))
     files.add(name);
 
 function serveFile(req, res, file) {

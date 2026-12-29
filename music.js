@@ -1,0 +1,66 @@
+// Uploaded tracks play locally. Match selection never consumes combat RNG.
+const Music = (() => {
+  const bed=new Audio();
+  const calls=["round1","round2","round3","fight"].map(name=>new Audio(name+".mp3"));
+  let unlocked=false, scene="", lastPick=0, round=0, phase=0, suspended=true, call=null;
+  function play(a){a.play().catch(()=>{});}
+  function choose(){
+    const n=1+Math.floor(Math.random()*(lastPick?5:6));
+    lastPick=lastPick && n>=lastPick?n+1:n;
+    return "battle"+lastPick+".m4a";
+  }
+  function load(){
+    bed.src=scene==="menu"?"menu.m4a":choose();
+    bed.loop=scene==="menu";
+    bed.volume=scene==="menu" ? .38 : .23;
+    if(!suspended)play(bed);
+  }
+  bed.onended=()=>{if(scene==="fight")load()};
+  function stopCall(){
+    if(call){call.pause();call.onended=null;call=null}
+  }
+  function announce(a){
+    stopCall();
+    call=a;
+    a.currentTime=0;
+    const finish=()=>{if(call===a)call=null};
+    a.onended=a.onerror=finish;
+    a.play().catch(finish);
+  }
+  function update(){
+    if(!unlocked)return;
+    const next=g?"fight":"menu";
+    const quiet=!enabled || (paused&&!online) || document.hidden;
+    const resume=suspended&&!quiet;
+    if(quiet&&!suspended){bed.pause();call?.pause()}
+    suspended=quiet;
+    if(scene!==next){
+      scene=next;round=phase=0;stopCall();load();
+    }else if(resume){play(bed);if(call)play(call)}
+    if(!g)return;
+    if(round!==g.number){
+      round=g.number;phase=0;stopCall();
+    }
+    // Crossing a threshold also works when a LAN snapshot skips a tick.
+    if(g.intro<=90 && phase===0){
+      phase=1;
+      if(g.intro>35&&!quiet)announce(calls[Math.min(round,3)-1]);
+    }
+    if(g.intro<=35 && phase===1){
+      phase=2;
+      if(g.intro>0&&!quiet)announce(calls[3]);
+    }
+    const dance=g.scene?.kind==="dance" || (g.end&&g.winner>=0&&g.ids[g.winner]===6&&!g.finish);
+    const target=.23*(dance ? .65 : call||FXAudio.effectLevel()<1 ? .92 : 1);
+    if(Math.abs(bed.volume-target)>.0001)bed.volume+=(target-bed.volume)*.18;
+  }
+  function unlock(){
+    unlocked=true;
+    update();
+    if(!suspended&&bed.paused)play(bed);
+  }
+  window.addEventListener("pointerdown",unlock);
+  window.addEventListener("keydown",unlock);
+  document.addEventListener("visibilitychange",update);
+  return {update,rematch(){scene=""}};
+})();
