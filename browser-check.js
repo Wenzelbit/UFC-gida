@@ -1,0 +1,94 @@
+// Run against the assembled release, including the complete sprite sheets.
+// Only this check uses Playwright. The game has no package dependencies.
+const assert = require("node:assert/strict");
+const { chromium } = require("playwright-core");
+const { createServer } = require("./dist/server");
+const { once } = require("node:events");
+
+async function check() {
+  const host = createServer().listen(0, "127.0.0.1");
+  await once(host, "listening");
+  const url = "http://127.0.0.1:" + host.address().port;
+  const errors = [];
+  let browser;
+  try {
+    browser = await chromium.launch({channel:"chrome", headless:true});
+    async function player() {
+      const page = await browser.newPage({ viewport:{ width:1280, height:720 } });
+      page.on("pageerror", e => errors.push(e.message));
+      page.on("console", m => { if (m.type()==="error") errors.push(m.text()); });
+      page.on("response", r => { if (r.status()>=400) errors.push(r.status()+" "+r.url()); });
+      await page.goto(url);
+      await page.waitForSelector("#start:enabled");
+      await page.evaluate(() => document.fonts.ready.then(() => true));
+      assert.equal(await page.locator("#grid button").count(), 17);
+      return page;
+    }
+    const a=await player();
+    for (const [width,height] of [[844,390],[390,844],[1280,720]]) {
+      await a.setViewportSize({width,height});
+      const grid=await a.evaluate(()=>{
+        const cells=[...document.querySelectorAll("#grid button")].map(b=>b.getBoundingClientRect());
+        const stage=document.querySelector("#stage").getBoundingClientRect();
+        const button=document.querySelector("#start").getBoundingClientRect();
+        const footer=document.querySelector("footer").getBoundingClientRect();
+        return {
+          rows:new Set(cells.map(b=>Math.round(b.top))).size,
+          fits:cells.every(r=>r.left>=stage.left-1 && r.right<=stage.right+1 && r.height>0) &&
+            button.bottom<=footer.top+1
+        };
+      });
+      assert.deepEqual(grid,{rows:4,fits:true},width+"x"+height+" roster "+JSON.stringify(grid));
+    }
+    await a.locator("nav button").nth(1).click();
+    await a.locator("#grid [data-id='16']").click();
+    await a.locator("#start").click();
+    await a.waitForFunction(()=>g && !g.intro);
+    for(const [code,attack] of [["ArrowLeft","jab"],["ArrowUp","body"],["ArrowRight","kick"],["ArrowDown","low"]]) {
+      await a.keyboard.press(code);
+      await a.waitForFunction(name=>g.players[0].attack===name,attack);
+      await a.waitForFunction(()=>!g.players[0].attack);
+    }
+    await a.evaluate(()=>{
+      if (!sprites.every(row=>row.every(img=>img.width>5&&img.height>5))) throw Error("Sprite crop");
+      for(let id=0;id<Fight.names.length;id++) {
+        g=Fight.create(id,(id+1)%Fight.names.length);
+        g.intro=0;
+        g.players[0].x=330;g.players[1].x=460;
+        g.players[0].meter=100;
+        for(let t=0;t<270;t++){
+          Fight.step(g,[t===0?2048:t===65?4096:0,0]);
+          if(t%24===0) render();
+        }
+      }
+      reset();
+    });
+    const b=await player();
+    for (const p of [a,b]) {
+      await p.locator("nav button").nth(2).click();
+      await p.locator("#start").click();
+      await p.locator("#net-find").click();
+    }
+    await Promise.all([a,b].map(p=>p.waitForFunction(()=>online && g && !g.intro)));
+    const seats=await Promise.all([a,b].map(p=>p.evaluate(()=>({seat,code,ids:g.ids}))));
+    assert.deepEqual(seats.map(s=>s.seat).sort(),[0,1]);
+    assert.equal(seats[0].code,seats[1].code);
+    assert.deepEqual(seats[0].ids,seats[1].ids);
+    await a.keyboard.down("e");
+    const target=seats[1].seat;
+    await Promise.all([a,b].map(p=>p.waitForFunction(i=>g.players[i].hp<100,target)));
+    await a.keyboard.up("e");
+    const hp=await Promise.all([a,b].map(p=>p.evaluate(i=>g.players[i].hp,target)));
+    assert.equal(hp[0],hp[1]);
+    await a.locator("#home").click();
+    await b.waitForFunction(()=>!g && document.querySelector("#popup").open);
+    assert.deepEqual(errors,[]);
+    console.log("17 fighters, 3 viewports, arrows, quick match, synchronized hit and disconnect OK");
+  } finally {
+    await browser?.close();
+    host.close();
+    host.closeAllConnections();
+    if (errors.length) console.error(errors.slice(0,10));
+  }
+}
+check().catch(error=>{console.error(error);process.exitCode=1;});

@@ -1,0 +1,21 @@
+name: UFC GIDA checks
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: npm test
+      - run: npm run build
+      - name: Check the release in Chrome with two independent players
+        run: |
+          npm install --ignore-scripts --no-save --package-lock=false playwright-core@1.52.0
+          node browser-check.js

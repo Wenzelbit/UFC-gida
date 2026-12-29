@@ -1,0 +1,332 @@
+/* Scoped to the network dialog so the fight HUD and pause panel stay intact. */
+#lobby {
+  --ink: #120f21;
+  --gold: #ffc862;
+  --line: #72647b;
+  --muted: #c9c4d9;
+  width: min(94vw, 880px);
+  max-width: 100vw;
+  max-height: 94vh;
+  max-height: 94dvh;
+  padding: 0;
+  background: linear-gradient(130deg, #261527 0, var(--ink) 45%, #0c1022);
+  border: 1px solid #aa7758;
+  border-top: 3px solid #ffac3a;
+  box-shadow: 0 15px 70px #070410db;
+  text-align: left;
+  font: clamp(14px, 1.18vw, 16px)/1.35 Russo, Arial, sans-serif;
+  color: #fff7ee;
+  color-scheme: dark;
+}
+#lobby::backdrop {
+  background: #07040fd9;
+}
+#lobby [hidden] {
+  display: none !important;
+}
+#lobby h2,
+#lobby h3,
+#lobby p {
+  margin: 0;
+}
+#lobby h2,
+#lobby h3 {
+  font-weight: normal;
+  font-style: italic;
+}
+#lobby .net-head,
+#lobby .net-row {
+  display: flex;
+  gap: 1em;
+  align-items: center;
+  flex-wrap: wrap;
+}
+#lobby .net-head {
+  background: #080713c2;
+  padding: .8em 1.4em;
+  border-bottom: 1px solid #544457;
+}
+#lobby h2 {
+  flex: 1;
+  font-size: 1.4em;
+  color: #fff8f1;
+}
+#lobby h2 i {
+  color: #ff642f;
+  letter-spacing: -.12em;
+  padding-right: .26em;
+}
+#net-link {
+  color: #7eedd8;
+  font-size: .85em;
+}
+#lobby .net-bad {
+  color: #ffa08a;
+}
+#lobby button {
+  min-height: 40px;
+  padding: .64em 1.05em;
+  color: #ebe6f5;
+  background: #28223a;
+  border: 1px solid var(--line);
+  box-shadow: none;
+  font-style: normal;
+  font-size: .95em;
+  letter-spacing: .01em;
+}
+#lobby button.net-go {
+  color: #250f07;
+  background: linear-gradient(#ffd56a, #ff941d);
+  border-color: #ffdf79;
+  box-shadow: 0 3px #a33b14;
+  text-transform: uppercase;
+  font-style: italic;
+}
+#lobby button:not(:disabled):hover {
+  filter: brightness(1.17);
+  border-color: #fff4dc;
+}
+#lobby :focus-visible {
+  outline: 2px solid #60d9ff;
+  outline-offset: 2px;
+}
+#lobby button:disabled {
+  opacity: .6;
+  cursor: default;
+  filter: none;
+}
+#lobby #net-close {
+  padding: 0;
+  min-height: 34px;
+  width: 34px;
+  font: 24px/1 Arial, sans-serif;
+}
+#lobby .net-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1.1fr 1.1fr 1.6fr;
+  background: #0e0b19;
+  border-bottom: 1px solid var(--line);
+}
+#lobby .net-tabs button {
+  background: transparent;
+  border: 0;
+  color: var(--muted);
+  padding: 1em .25em;
+}
+#lobby .net-tabs button[aria-pressed=true] {
+  color: var(--gold);
+  background: linear-gradient(transparent, #67342885);
+  box-shadow: inset 0 -3px #ffae3c;
+}
+#lobby #net-quick {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  background: center/cover url(roof.png);
+}
+#lobby[data-arena="4"] #net-quick {
+  background-image: url(moon.png);
+}
+#lobby:is([data-arena="1"],[data-arena="2"],[data-arena="3"]) #net-quick {
+  background-image: url(arenas.png);
+  background-size: 100% 301%;
+}
+#lobby[data-arena="1"] #net-quick { background-position: top; }
+#lobby[data-arena="3"] #net-quick { background-position: bottom; }
+#net-quick::before,
+#net-quick::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background: linear-gradient(90deg, #100916fc 0%, #150c20de 40%, #0e051238 92%);
+}
+#net-quick::after {
+  inset: 0 -15% 0 auto;
+  width: 35%;
+  transform: skew(-19deg);
+  border-left: 6px solid #ffb83680;
+  box-shadow: -8px 0 #f854246b;
+  background: linear-gradient(#ff68123b, #b71e3840);
+}
+#lobby .net-poster,
+#lobby #net-wait {
+  display: grid;
+  justify-items: start;
+  gap: .9em;
+  padding: clamp(24px, 6.5vh, 58px) 6%;
+}
+#lobby .net-caption {
+  font-size: .88em;
+  text-transform: uppercase;
+  letter-spacing: .15em;
+  color: var(--gold);
+  overflow-wrap: anywhere;
+}
+#lobby h3 {
+  font-size: clamp(26px, 4vw, 42px);
+  line-height: 1.12;
+  text-transform: uppercase;
+  text-shadow: 1px 3px #651d14;
+}
+#lobby p {
+  font: 1.05em/1.5 Arial, sans-serif;
+  color: #e1dce9;
+  max-width: 34em;
+}
+#net-quick p {
+  text-shadow: 1px 1px 4px #000;
+}
+#lobby #net-find {
+  font-size: 1.24em;
+  padding: .7em 1.7em;
+}
+#lobby .net-poster .net-row {
+  margin-top: .6em;
+}
+#lobby input:not([type=checkbox],[type=radio]) {
+  font: inherit;
+  color: #fff;
+  background: #090715;
+  border: 1px solid var(--line);
+  min-height: 40px;
+  padding: .6em .8em;
+  min-width: 0;
+  max-width: 100%;
+}
+#lobby input::placeholder {
+  color: #ada5ba;
+}
+#lobby input:is([type=checkbox],[type=radio]) {
+  accent-color: #ffad38;
+  width: 1.15em;
+  height: 1.15em;
+  margin: 0 .45em 0 0;
+  vertical-align: middle;
+}
+#lobby label {
+  cursor: pointer;
+}
+#lobby form {
+  display: grid;
+  gap: .95em;
+  width: min(100%, 460px);
+  padding: 1.65em;
+  margin: auto;
+}
+#lobby #net-code {
+  letter-spacing: .34em;
+  text-align: center;
+  font-size: 1.7em;
+}
+#net-arena,
+#net-total {
+  color: var(--muted);
+}
+#lobby .net-choice {
+  font: 1.04em/1.3 Arial, sans-serif;
+}
+#net-list {
+  padding: 1.2em;
+}
+#net-search {
+  flex: 1 1 11em;
+}
+#net-rooms {
+  min-height: 6em;
+  max-height: 36vh;
+  overflow-y: auto;
+  scrollbar-color: #edac64 #201f34;
+}
+#net-rooms p {
+  padding: 2em .5em;
+  text-align: center;
+  margin: auto;
+}
+#lobby .net-columns,
+#lobby .net-server {
+  display: grid;
+  align-items: center;
+  grid-template-columns: minmax(0, 1fr) 12% 20% 12% 17%;
+  gap: .4em;
+  padding: .7em;
+  border-bottom: 1px solid #554858;
+  font-size: .93em;
+}
+#lobby .net-columns {
+  margin-top: 1em;
+  color: var(--gold);
+  background: #090713b5;
+}
+#lobby .net-server span:first-child {
+  overflow-wrap: anywhere;
+}
+#lobby .net-server small {
+  color: var(--muted);
+  font: .94em/1.4 Arial, sans-serif;
+  letter-spacing: 0;
+}
+#lobby .net-server button {
+  padding-inline: .35em;
+}
+#lobby .net-server:hover {
+  background: #efb75c0d;
+}
+#lobby .net-waiting {
+  color: #7eedd8;
+}
+#lobby .net-playing {
+  color: #ffe198;
+}
+#lobby .net-bottom {
+  justify-content: space-between;
+  margin-top: 1em;
+}
+#lobby #net-error {
+  color: #ffb396;
+  background: #3c1324;
+  padding: .8em 1.2em;
+  overflow-wrap: anywhere;
+}
+#net-number {
+  user-select: all;
+  letter-spacing: .2em;
+  font-size: 2em;
+  color: var(--gold);
+}
+#net-time {
+  min-width: 4em;
+  font-size: 1.45em;
+  color: #82e4ff;
+}
+#net-wait {
+  border-bottom: 3px solid #ff7e2c;
+  background: radial-gradient(ellipse at 100% 90%, #4f2532, transparent 70%);
+}
+@media (max-width: 680px) {
+  #lobby .net-head { padding: .7em; gap: .5em; }
+  #lobby h2 { font-size: 1.1em; }
+  #lobby .net-tabs { grid-template-columns: 1fr 1fr; }
+  #lobby .net-tabs button { padding: .6em .2em; }
+  #lobby .net-columns { display: none; }
+  #lobby .net-row { gap: .65em; }
+  #lobby #net-list { padding: .7em; }
+  #net-search { flex-basis: 100%; }
+  #net-refresh { margin-left: auto; }
+  #lobby .net-server {
+    grid-template-columns: 1fr 1fr 1.2fr;
+    row-gap: .6em;
+    padding: .75em .2em;
+  }
+  #lobby .net-server span:first-child { grid-column: span 2; }
+  #lobby .net-server span:nth-child(2) { text-align: center; }
+  #lobby .net-server span:nth-child(3) { grid-row: 2; }
+  #net-quick::before { background: #100916c9; }
+  #net-quick::after { display: none; }
+}
+@media (max-height: 470px) {
+  #lobby .net-poster, #lobby #net-wait { padding-block: 1em; gap: .55em; }
+  #lobby form { gap: .6em; padding-block: .9em; }
+  #lobby .net-head { padding-block: .4em; }
+  #lobby .net-tabs button { padding-block: .4em; }
+}

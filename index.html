@@ -3,7 +3,9 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
   <title>UFC GIDA • Ночная смена</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23100e1e'/%3E%3Cpath d='M27 6H8L4 26H23L26 14H16L15 18H20L19 21H11L13 11H26Z' fill='%23ffac35'/%3E%3C/svg%3E" />
   <link rel="stylesheet" href="style.css" />
+  <link rel="stylesheet" href="lobby.css" />
   <main id="stage">
     <canvas id="screen" width="960" height="540"></canvas>
     <section id="menu">
@@ -70,12 +72,12 @@
           <td>J L, I, K</td>
         </tr>
         <tr>
-          <td>Рука · голова / корпус</td>
-          <td>↑ / ←</td>
+          <td>Рука · лёгкий / сильный</td>
+          <td>← / ↑</td>
           <td>Num 1 / 2</td>
         </tr>
         <tr>
-          <td>Нога · верх / низ</td>
+          <td>Нога · длинный / лоу-кик</td>
           <td>→ / ↓</td>
           <td>Num 4 / 5</td>
         </tr>
@@ -94,25 +96,12 @@
           <td>R</td>
           <td>Num 9</td>
         </tr>
+        <tr><td>Перекур Полехиной</td><td>Удерживать F</td><td>Num 8</td></tr>
       </table>
-      <p>
-        S + ↑ — апперкот. S + ↓ — подсечка. Серия при попадании ↑ ← →. Блокируй
-        низкие удары сидя. Захват пробивает блок.
-      </p>
-      <p>
-        E стоит 40 энергии, перезарядка 2 с. Белоножко достаёт до края арены 5
-        секунд. Морозов бьёт хлыстом, Иваныч телепортируется за спину,
-        Вальяников бросает яйца.
-      </p>
-      <p>
-        R один раз за матч. Джексон — Voyah (−18 HP), Морозов — конь (+20 HP),
-        Вальяников — двойной урон на 10 секунд, Иваныч — крик с оглушением,
-        Сёмин — до конца раунда уязвим только для ног.
-      </p>
-      <p>
-        После решающей победы нажми спецприём для добивания. Esc — пауза или
-        выход из сетевого боя.
-      </p>
+      <p>S + ↑ — апперкот. S + ↓ — подсечка. В прыжке удар становится летящим. Присед + блок защищает от низких ударов. Захват пробивает блок.</p>
+      <p>Жёлтая шкала — стамина. Бег, спецприёмы и удары по защите расходуют её. Отпусти блок для восстановления. После пробоя нужно 24 ед.</p>
+      <p>Фиолетовая шкала — ульта. Чередуй разные удары в комбо. Максимов набирает агрессию, стоя спокойно. Морозов хватает вблизи, S + R — конь. У Вальяникова S + R — гигант. На втором игроке это K + Num 9.</p>
+      <p>После победы нажми E / Num 3 для добивания. Esc — пауза. По сети бой продолжается, пока открыто меню.</p>
     </dialog>
     <dialog id="popup">
       <h2 id="message"></h2>
@@ -123,6 +112,12 @@
   <script src="ride.js"></script>
   <script src="team.js"></script>
   <script src="portraits.js"></script>
+  <script src="art-roster.js"></script>
+  <script src="balance.js"></script>
   <script src="fight.js"></script>
+  <script src="cast.js"></script>
+  <script src="effects.js"></script>
+  <script src="sound.js"></script>
+  <script src="lobby.js"></script>
   <script src="client.js"></script>
 </html>

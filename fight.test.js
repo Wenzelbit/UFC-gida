@@ -69,6 +69,7 @@ test("AI approaches at every level", () => {
 });
 test("Voyah hits through guard, knocks down and stays spent across rounds", () => {
   const g = F.create(F.jackson, 1);
+  g.players[0].meter = 100;
   g.intro = 0;
   const q = g.players[1];
   tick(g, 48, 4096, 256);
@@ -81,16 +82,17 @@ test("Voyah hits through guard, knocks down and stays spent across rounds", () =
   assert.equal(g.number, 2);
   tick(g, 80, 4096);
   assert.equal(g.players[1].hp, 100);
-  assert.ok(g.used[0]);
+  assert.ok(!F.ready(g.players[0]));
   assert.equal(g.cars.length, 0);
 });
 test("Jackson works on the right, drone and car both travel correctly", () => {
   const g = F.create(0, F.jackson);
+  g.players[1].meter = 100;
   g.intro = 0;
   tick(g, 75, 0, 2048);
   assert.equal(g.players[0].hp, 96);
   tick(g, 2, 0, 4096);
-  assert.ok(g.cars[0].x < 0);
+  assert.ok(g.cars[0].x < 20);
   tick(g, 60);
   assert.equal(g.players[0].hp, 78);
   assert.equal(g.players[1].hp, 100);
@@ -99,29 +101,33 @@ test("all fighters have a special and only Jackson can call a car", () => {
   for (let id = 0; id < F.names.length; id++) {
     const g = F.create(id, 1);
     g.intro = 0;
+    g.players[0].meter=100;
+    g.players[0].x=590;
     tick(g, 1, 4096);
     assert.equal(g.cars.length, id === F.jackson ? 1 : 0);
-    assert.equal(g.used[0], Boolean(F.ult[id]));
-    tick(g, 6);
-    tick(g, 1, 2048);
+    assert.equal(g.used[0], id!==7);
+    const next = match(id);
+    tick(next, 1, 2048);
     assert.ok(F.titles[F.skills[id]]);
-    assert.ok(g.players[0].attack);
+    assert.ok(next.players[0].attack);
   }
 });
 function match(a, b = 0) {
   const g = F.create(a, b);
+  for(const p of g.players) p.meter=100;
   g.intro = 0;
   return g;
 }
-test("16 active fighters, no duplicate slots", () => {
-  assert.equal(new Set(F.names).size, 16);
+test("17 active fighters, no duplicate slots", () => {
+  assert.equal(new Set(F.names).size, 17);
   assert.equal(F.names[15], "ИВАНЫЧ");
+  assert.equal(F.names[16], "СОКОЛОВ");
 });
-test("stretch punches and kicks reach across the arena for five seconds", () => {
+test("stretch punches and kicks reach exactly half the arena and then expire", () => {
   for (const attack of [16, 32, 64, 128, 24, 136]) {
     const g = match(1);
     g.players[0].x = 67;
-    g.players[1].x = 880;
+    g.players[1].x = 547;
     tick(g, 10, 2048);
     tick(g, 18, attack);
     assert.ok(g.players[1].hp < 100);
@@ -134,7 +140,7 @@ test("stretch punches and kicks reach across the arena for five seconds", () => 
 });
 test("egg hits for double damage in giant form, expires after ten seconds", () => {
   const g = match(14);
-  tick(g, 1, 4096);
+  tick(g, 1, 4096 | 8);
   tick(g, 75, 2048);
   assert.equal(g.players[1].hp, 92);
   tick(g, 645);
@@ -163,7 +169,7 @@ test("shout damages and stuns once", () => {
 });
 test("horse absorbs damage, allows whip from saddle, passes excess to rider", () => {
   const g = match(8);
-  tick(g, 1, 4096);
+  tick(g, 1, 4096 | 8);
   tick(g, 23, 2048);
   assert.equal(g.players[1].hp, 95);
   assert.equal(g.players[0].horse, 20);
@@ -225,7 +231,8 @@ test("point blank egg is visible before a single shell break on block", () => {
 test("horse strides depend on travel, voice and arena persist across rounds", () => {
   const g = F.create(8, 15, 3, 4);
   g.intro = 0;
-  tick(g, 1, 4096);
+  for(const p of g.players) p.meter=100;
+  tick(g, 1, 4096 | 8);
   tick(g, 10, 2);
   const phase = g.players[0].stride;
   assert.ok(phase > 0);

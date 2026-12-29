@@ -517,3 +517,34 @@ footer {
 #popup.dock::backdrop {
   background: transparent;
 }
+/* Four staggered rows (4 / 5 / 4 / 4) keep the roster inside the arena. */
+#grid {
+  display:flex;
+  flex-wrap:wrap;
+  justify-content:center;
+  gap:.28cqw;
+  margin:2cqw 1cqw 1.15cqw;
+}
+#grid button {
+  flex:0 0 6.85cqw;
+  height:6.42cqw;
+}
+#grid button:first-child, #grid button:nth-child(10), #grid button:nth-child(14) {
+  margin-left:3cqw;
+}
+#grid button:nth-child(4), #grid button:nth-child(13), #grid button:last-child {
+  margin-right:3cqw;
+}
+#grid button:focus-visible {outline:.25cqw solid white;z-index:2}
+.hero em {font-size:1.04cqw;line-height:1.55;min-height:3.3cqw}
+.hero span {font-size:2.45cqw;bottom:-4%}
+.selected span:before {bottom:5.2cqw}
+#option.network {justify-content:center;font-size:1.19cqw}
+#option button[hidden] {display:none}
+#guide {max-height:92dvh;overflow-y:auto}
+#guide p {text-align:left}
+#guide .close {font-size:1.6em}
+@media (max-height:480px) {
+  #guide {font-size:12px;padding:1em 2em}
+  #guide td {padding:.3em}
+}

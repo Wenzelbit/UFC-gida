@@ -9,7 +9,7 @@ let mode = 0,
   pick = 0,
   opponent = 8,
   side = 0,
-  join = false,
+
   g,
   brain,
   paused = false,
@@ -38,11 +38,11 @@ const arenaNames = [
 let arena = 4,
   voice = Math.floor(Math.random() * 5);
 function selectArena(delta = 0) {
-  if (delta && mode === 2 && join) return;
+
   arena = (arena + delta + arenaNames.length) % arenaNames.length;
   $("#stage").dataset.arena = arena;
   $("#arenaName").textContent =
-    mode === 2 && join ? "ВЫБИРАЕТ ХОСТ" : arenaNames[arena];
+    arenaNames[arena];
   if (delta) sound();
 }
 $("#prior").onclick = () => selectArena(-1);
@@ -124,35 +124,14 @@ function cut(img, x, y, w, h) {
   out.getContext("2d").drawImage(img, -x - left, -y - top);
   return out;
 }
-function roster(images) {
+function roster(images, overrides) {
+  // Existing slots keep their atlas coordinates, including the drone at portraits[16].
   for (const [n, img] of images.slice(0, 4).entries()) {
     const xs = n ? [0, 313, 627, 940, 1254] : [0, 300, 625, 940, 1248];
     const ys = n ? [0, 314, 627, 940, 1254] : [0, 312, 625, 945, 1260];
-    for (let r = 0; r < 4; r++) {
-      const id = n * 4 + r;
-      sprites[id] = xs
-        .slice(0, 4)
-        .map((x, col) =>
-          cut(img, x, ys[r], xs[col + 1] - x, ys[r + 1] - ys[r]),
-        );
-      const idle = sprites[id][0];
-      const shot = canvas(632, 627),
-        o = shot.getContext("2d");
-      o.imageSmoothingEnabled = false;
-      const size = idle.height * 0.55;
-      o.drawImage(idle, (idle.width - size) / 2, 0, size, size, 0, 0, 632, 627);
-      photos.push(shot);
-      const b = document.createElement("button");
-      b.dataset.id = id;
-      b.title = Fight.names[id];
-      const thumb = canvas(138, 138),
-        src = heads[id],
-        w = Math.min(150, (144 * src.width) / src.height);
-      thumb.getContext("2d").drawImage(src, (138 - w) / 2, 3, w, 144);
-      b.appendChild(thumb);
-      b.onclick = () => select(id);
-      $("#grid").appendChild(b);
-    }
+    for (let r = 0; r < 4; r++)
+      sprites[n*4+r] = xs.slice(0,4).map((x,col) =>
+        cut(img,x,ys[r],xs[col+1]-x,ys[r+1]-ys[r]));
   }
   const special = images[4];
   extras.push(
@@ -162,6 +141,32 @@ function roster(images) {
     heads[16],
     cut(special, 700, 627, 554, 627),
   );
+  const updated = [6,12,16];
+  for (const [row,id] of updated.entries()) {
+    const xs=[0,310,600,955,1298,1619], ys=[0,322,647,971];
+    const cells=xs.slice(0,5).map((x,col)=>cut(overrides,x,ys[row],xs[col+1]-x,ys[row+1]-ys[row]));
+    heads[id]=cells.shift();
+    sprites[id]=cells;
+  }
+  for(const [id, name] of Fight.names.entries()) {
+    const idle = sprites[id][0], shot=canvas(632,627), o=shot.getContext("2d");
+    o.imageSmoothingEnabled=false;
+    const size=idle.height*.55;
+    if (updated.includes(id)) {
+      const w=heads[id].width*600/heads[id].height;
+      o.drawImage(heads[id],(632-w)/2,4,w,600);
+    } else o.drawImage(idle,(idle.width-size)/2,0,size,size,0,0,632,627);
+    Cast.portrait(shot,id,false);
+    photos.push(shot);
+    const b=document.createElement("button");
+    b.dataset.id=id;b.title=name;
+    b.setAttribute("aria-label",name);
+    const thumb=canvas(138,138), src=heads[id],w=Math.min(150,144*src.width/src.height);
+    thumb.getContext("2d").drawImage(src,(138-w)/2,3,w,144);
+    Cast.portrait(thumb,id,true);
+    b.appendChild(thumb);b.onclick=()=>select(id);
+    $("#grid").appendChild(b);
+  }
 }
 function refresh() {
   if (!photos.length) return;
@@ -194,9 +199,8 @@ function refresh() {
       "<em>" +
       (remote
         ? "Ожидание"
-        : id === 12
-          ? "Волна + мини"
-          : Fight.titles[Fight.skills[id]]) +
+        : (i && mode===1?"N3":"E")+" · "+Fight.titles[Fight.skills[id]]+"<br>"+
+          (id===7?"":i && mode===1?"N9 · ":"R · ")+Fight.ult[id]) +
       "</em>";
   });
   all("#grid button").forEach((b) => {
@@ -212,14 +216,17 @@ function cycle(d) {
       ids[(ids.indexOf(side ? opponent : pick) + ids.length + d) % ids.length],
     );
 }
-Promise.all([...portraits, ...team, ride].map(prepare)).then((images) => {
+Promise.all([...portraits, ...team, ride, artRoster].map(prepare)).then((images) => {
   heads.push(...images.slice(0, 17));
-  roster(images.slice(17));
-  const atlas = images.at(-1);
+  roster(images.slice(17),images.at(-1));
+  const atlas = images.at(-2);
   for (let j = 0; j < 4; j++)
     extras.push(cut(atlas, (j % 2) * 627, Math.floor(j / 2) * 627, 627, 627));
   $("#start").disabled = false;
   update();
+}).catch((error) => {
+  $("#start").textContent="ОШИБКА РЕСУРСОВ";
+  dialog("Не удалось загрузить бойцов", "Обнови страницу или проверь игровые файлы: "+error.message);
 });
 function update() {
   selectArena();
@@ -228,12 +235,12 @@ function update() {
   $("#setting").innerHTML = [
     "<small>СЛОЖНОСТЬ</small>" + difficulty[level],
     "ИГРОК " + (side + 1),
-    "<small>ЛОКАЛЬНАЯ СЕТЬ</small>" +
-      (join ? "ВОЙТИ ПО КОДУ" : "СОЗДАТЬ КОМНАТУ"),
+    "<small>МУЛЬТИПЛЕЕР</small>ПОИСК И КОМНАТЫ",
   ][mode];
+  $("#prev").hidden=$("#next").hidden=mode===2;
+  $("#option").classList.toggle("network",mode===2);
   if (!$("#start").disabled)
-    $("#start").textContent =
-      mode === 2 ? (join ? "ВОЙТИ" : "СОЗДАТЬ") : "НАЧАТЬ БОЙ";
+    $("#start").textContent = mode===2 ? "В ЛОББИ" : "НАЧАТЬ БОЙ";
 }
 function select(i) {
   if (side) opponent = i;
@@ -244,7 +251,7 @@ function select(i) {
 function switchOption(d) {
   if (!mode) level = (3 + level + d) % 3;
   if (mode === 1) side = 1 - side;
-  if (mode === 2) join = !join;
+  if (mode === 2) return;
   update();
   sound();
 }
@@ -278,9 +285,11 @@ $("#full").onclick = () =>
     ? document.exitFullscreen()
     : document.documentElement.requestFullscreen();
 $("#sound").onclick = () => {
+  FXAudio.reset();
   for (const sample of [...clips, ...voices]) sample.muted = enabled;
   $("#sound").classList.toggle("mute", !(enabled = !enabled));
   sound();
+  if (enabled) FXAudio.unlock();
 };
 function dialog(title, detail, label, action) {
   popup.classList.toggle("dock", !!g);
@@ -295,6 +304,7 @@ function dialog(title, detail, label, action) {
   if (!popup.open) popup.showModal();
 }
 function reset() {
+  FXAudio.reset();
   yell.pause();
   yelling = false;
   online?.close();
@@ -331,7 +341,7 @@ popup.oncancel = (e) => {
   else reset();
 };
 function send(again = false) {
-  if (!online || seat > 1 || !token) return;
+  if (!online || seat > 1 || !token || (g?.done && !again)) return;
   fetch(
     "/input?code=" +
       code +
@@ -349,49 +359,37 @@ function network() {
       "СЕТЕВАЯ ИГРА",
       "Запусти node server.js и открой http://localhost:3000",
     );
-  const room = join ? prompt("Введи шестизначный код комнаты") : "";
-  if (join && !room) return;
-  if (join && !/^\d{6}$/.test(room))
-    return dialog("НЕВЕРНЫЙ КОД", "Код состоит из шести цифр");
-  token = null;
-  dialog("ПОДКЛЮЧЕНИЕ", "Ожидаем сервер…");
-  online = new EventSource(
-    "/stream?id=" + pick + "&arena=" + arena + "&code=" + room,
-  );
-  function fail(reason) {
-    reset();
-    dialog("СЕТЕВАЯ ИГРА", reason);
-  }
-  online.onerror = () => fail("Нет связи с сервером");
-  online.onmessage = (e) => {
-    const m = JSON.parse(e.data);
-    if (m.error) return fail(m.error);
-    if (m.token) {
-      seat = m.seat;
-      code = m.code;
-      token = m.token;
-      dialog(
-        "КОМНАТА " + code,
-        "Ждём соперника. На втором компьютере открой адрес LAN из консоли сервера и выбери «По сети» → «Войти по коду».",
-      );
-    } else {
-      if (!g || (g.done && !m.game.done)) {
-        popup.close();
-        paused = false;
-        menu.hidden = true;
-        started = false;
-        lastFx = null;
-        seenEgg.fill(-1);
-        yelling = false;
-      }
-      g = m.game;
-      $("#stage").dataset.arena = g.arena;
+  function snapshot(game) {
+    if (!g || (g.done && !game.done)) {
+      FXAudio.reset();
+      popup.close();
+      paused = false;
+      menu.hidden = true;
+      started = false;
+      lastFx = null;
+      seenEgg.fill(-1);
+      yelling = false;
     }
-  };
+    g=game;
+    $("#stage").dataset.arena=g.arena;
+  }
+  token=null;
+  window.Lobby.open({
+    pick,arena,
+    onMatch({online: stream,seat: s,code: c,token: t,game}) {
+      online=stream;seat=s;code=c;token=t;seq=0;
+      taps=[0,0];keys=[0,0];
+      snapshot(game);
+    },
+    onGame:snapshot,
+    onError(reason) {reset();dialog("СЕТЕВАЯ ИГРА",reason);}
+  });
 }
 function start() {
   if ($("#start").disabled) return;
+  FXAudio.reset();
   sound(140, 0.33);
+  FXAudio.unlock();
   if (mode === 2) return network();
   taps = [0, 0];
   keys = [0, 0];
@@ -407,11 +405,11 @@ function start() {
 }
 $("#start").onclick = start;
 const maps = [
-  "KeyA KeyD KeyW KeyS ArrowUp ArrowLeft ArrowRight ArrowDown Space ShiftLeft KeyQ KeyE KeyR",
-  "KeyJ KeyL KeyI KeyK Numpad1 Numpad2 Numpad4 Numpad5 Numpad0 NumpadEnter Numpad6 Numpad3 Numpad9",
+  "KeyA KeyD KeyW KeyS ArrowLeft ArrowUp ArrowRight ArrowDown Space ShiftLeft KeyQ KeyE KeyR KeyF",
+  "KeyJ KeyL KeyI KeyK Numpad1 Numpad2 Numpad4 Numpad5 Numpad0 NumpadEnter Numpad6 Numpad3 Numpad9 Numpad8",
 ].map((m) => m.split(" "));
 function input(e) {
-  if (guide.open || popup.open || e.altKey || e.ctrlKey || e.metaKey) return;
+  if (window.Lobby?.active || guide.open || popup.open || e.altKey || e.ctrlKey || e.metaKey) return;
   let down = e.type === "keydown";
   if (!g) {
     if (down && !e.repeat) {
@@ -558,7 +556,19 @@ function splatter(s) {
   c.restore();
 }
 let yelling = false;
-function fighter(p, i) {
+function fighter(p,i) {
+  if (p.effects.hide) return;
+  c.save();
+  Cast.before(p,i);
+  c.restore();
+  spriteBody(p,i);
+  c.save();
+  Cast.after(p,i);
+  c.restore();
+  if (p.combo>=2 && p.chain>0)
+    label(p.combo+" × КОМБО",i?810:150,208,23,"#ffde69");
+}
+function spriteBody(p, i) {
   const m = Fight.moves[p.attack],
     kick = Fight.kicks.includes(p.attack);
   const active = m && m[4] && p.age >= m[1] - 2 && p.age < m[2] - 5 && !g.end;
@@ -571,7 +581,7 @@ function fighter(p, i) {
       ? extras[5 + phase]
       : extras[active ? 1 : 6]
     : p.small
-      ? extras[4]
+      ? sprites[p.id][0]
       : sprites[p.id][pose];
   const height = p.horse
     ? running
@@ -614,6 +624,10 @@ function fighter(p, i) {
   }
   c.translate(p.x, 470 - p.y);
   c.scale(p.dir, 1);
+  if (Cast.body(p,i)) {
+    c.restore();
+    return;
+  }
   if (fallen) {
     c.translate(0, -38);
     c.rotate(-Math.PI / 2);
@@ -645,7 +659,7 @@ function fighter(p, i) {
     const split = kick ? 0.72 : 0.815;
     const a = Math.round(img.width * split),
       b = a + 5;
-    const extra = Math.max(0, far - (w - anchor) - 10);
+    const extra = Math.max(0, Math.min(far,Balance.stats.reach) - (w - anchor) - 10);
     c.drawImage(img, 0, 0, a, img.height, x, y, (a * w) / img.width, height);
     c.drawImage(
       img,
@@ -716,8 +730,6 @@ function fighter(p, i) {
     c.stroke();
   }
   c.restore();
-  if (p.combo >= 2 && p.chain > 0)
-    label(p.combo + " × КОМБО", i ? 805 : 155, 160, 25, "#ffde69");
 }
 function shoutEffect() {
   const p = g.players.find((f) => f.roar > 0);
@@ -749,99 +761,87 @@ function shoutEffect() {
   );
   c.restore();
 }
+const statusNames={
+  guardBreak:"ЩИТ РАЗБИТ", ice:"ЛЁД", hide:"ВНЕ СЕТИ", weak:"УРОН ×½",
+  drunk:"ПЬЯН", demon:"МАСТЕР", slow:"МЕДЛЕННО", confused:"СМУЩЕНИЕ",
+  summon:"РОМЧИК", burst:"ФИШКИ", quad:"КВАДРОБЕР", cow:"МОЛОКО",
+  chicken:"КУРИЦА", blink:"МИРАЖ", overtime:"УРОН +35%", breakFree:"ОТХОД",
+};
 function hud() {
-  rect(0, 0, 960, 45, "#050411c9");
-  g.players.forEach((p, i) => {
-    const x = i ? 535 : 44,
-      col = colors[p.id];
-    rect(x - 3, 65, 387, 24, "#06040d");
-    rect(x, 68, 381, 18, "#651a2d");
-    rect(x + (i ? 381 * (1 - p.hp / 100) : 0), 68, p.hp * 3.81, 18, col);
-    rect(x, 68, 381, 4, "#fff5");
-    rect(x, 91, 381, 6, "#090613");
-    rect(
-      x + (i ? 381 * (1 - p.energy / 100) : 0),
-      91,
-      p.energy * 3.81,
-      6,
-      "#ffee83",
-    );
-    if (p.cooldown)
-      label(
-        "СПЕЦ • " + Math.ceil(p.cooldown / Fight.hz),
-        i ? 602 : 358,
-        118,
-        13,
-        "#fff",
-      );
-    const key = i && mode === 1 ? "NUM 9" : "R";
-    const status = p.big
-      ? "×2 • " + Math.ceil(p.big / Fight.hz) + " С"
-      : p.small
-        ? "ТОЛЬКО НОГИ"
-        : p.stretch
-          ? "ДАЛЬНОСТЬ • " + Math.ceil(p.stretch / Fight.hz) + " С"
-          : p.horse
-            ? "КОНЬ +" + p.horse
-            : Fight.ult[p.id]
-              ? Fight.ult[p.id] + " • " + (g.used[i] ? "0" : key)
-              : "";
-    if (status) label(status, i ? 818 : 142, 119, 15, "#ffdd55");
-    if (p.horse) {
-      rect(x, 127, 150, 6, "#28150e");
-      rect(x, 127, 7.5 * p.horse, 6, "#ffdc6b");
+  rect(0,0,960,45,"#050411dc");
+  g.players.forEach((p,i)=>{
+    const x=i?535:44, col=colors[p.id], edge=i?916:44, align=i?"right":"left";
+    const text=(value,y,size,color="#fff",dx=0)=>label(value,edge+(i?-dx:dx),y,size,color,align);
+    function bar(y,h,value,color) {
+      const w=381*Math.min(1,Math.max(0,value));
+      rect(x-2,y-2,385,h+4,"#090614");
+      rect(x,y,381,h,"#382638");
+      rect(i?x+381-w:x,y,w,h,color);
+      rect(i?x+381-w:x,y,w,Math.min(3,h*.3),"#fff5");
     }
-    const who = online
-      ? seat === i
-        ? "ВЫ"
-        : "P" + (i + 1)
-      : !mode && i
-        ? "ИИ"
-        : "P" + (i + 1);
-    label(
-      Fight.names[p.id] + "  /  " + who,
-      i ? 916 : 44,
-      62,
-      18,
-      "white",
-      i ? "right" : "left",
-    );
-    for (let j = 0; j < 2; j++)
-      label(
-        "◆",
-        (i ? 550 : 410) + (i ? 1 : -1) * 21 * j,
-        60,
-        17,
-        j < g.wins[i] ? "#ffcd42" : "#655b70",
-      );
+    const who=online?(seat===i?"ВЫ":"P"+(i+1)):!mode&&i?"ИИ":"P"+(i+1);
+    text(Fight.names[p.id]+"  /  "+who,62,18);
+    for(let j=0;j<2;j++)label("◆",(i?550:410)+(i?1:-1)*21*j,60,17,j<g.wins[i]?"#ffcd42":"#655b70");
+    bar(67,18,p.hp/Balance.stats.baseHP,col);
+    text(Math.ceil(p.hp)+" HP"+(p.horse?"   КОНЬ +"+Math.ceil(p.horse):""),81,13,"white",7);
+    bar(90,10,p.energy/Balance.stats.maxEnergy,p.manaLock?"#ff553a":"#ffcf40");
+    text(Math.floor(p.energy)+" / "+Balance.stats.maxEnergy,99,10,"#fff8d7",7);
+    const passive=p.id===7, k=i&&mode===1?"NUM 9":"R";
+    const charge=passive?p.anger/Balance.stats.aggression:p.meter/Balance.meter.limit;
+    const charged=passive?charge>=1:Fight.ready(p);
+    bar(106,7,charge,charged?"#40ffd9":"#c88cff");
+    const bonus=passive?"  +"+p.anger*Balance.stats.angerBonus:charged?"  ["+k+"]":p.small?"  ✓":"  "+Math.floor(charge*100)+"%";
+    text(Fight.ult[p.id]+bonus,133,14,charged?"#73ffe9":"#edd6ff");
+    const cd=p.cooldown?Math.ceil(10*p.cooldown/Fight.hz)/10+" с":p.energy<Fight.cost(p)[0]?"НУЖНО "+Fight.cost(p)[0]:"ГОТОВ";
+    label((i&&mode===1?"N3":"E")+"  "+cd,i?540:420,133,13,p.cooldown?"#ffbb86":"#ffe774",i?"left":"right");
+    if (p.cooldown) {
+      const span=82*Math.max(0,1-p.cooldown/(p.cooldownFull||Fight.cost(p)[1]));
+      rect(i?540:338,138,82,3,"#171220");
+      rect(i?540:420-span,138,span,3,"#ffc043");
+    }
+    const buffs=[];
+    if(p.loan) buffs.push("ДОЛГ "+p.loan.debt+" HP   +"+p.loan.rate+"%   ×"+p.loan.remaining);
+    if(p.smoking) buffs.push("ПЕРЕКУР +HP");
+    if(p.manaLock&&!p.effects.guardBreak) buffs.push("БЛОК ОТ "+Balance.guard.recoverAt);
+    if(p.small) buffs.push("ТОЛЬКО НОГИ");
+    if(p.big) buffs.push("×2  "+Math.ceil(p.big/Fight.hz)+" с");
+    if(p.stretch) buffs.push("ДО "+Balance.stats.reach+"  "+Math.ceil(p.stretch/Fight.hz)+" с");
+    if(p.stun&&!p.effects.guardBreak&&!p.effects.ice) buffs.push("СТАН "+(p.stun/Fight.hz).toFixed(1));
+    for(const [key,name] of Object.entries(statusNames))
+      if (p.effects[key]) buffs.push(name+" "+(p.effects[key]/Fight.hz).toFixed(1));
+    for (let j=0;j<Math.min(4,buffs.length);j+=2)
+      text(buffs.slice(j,j+2).join("   •   "),155+j*8,13,"#fff2a1");
+    const n=g.notices[i];
+    if (n && !g.end && g.tick-n.tick<n.ticks && !g.intro) {
+      const dy=Math.max(0,10-(g.tick-n.tick));
+      c.save();c.globalAlpha=Math.min(1,(n.ticks-g.tick+n.tick)/12);
+      const sms=p.effects.hide;
+      const title=sms?"✉   Буду через 5 минут":n.title;
+      const y=sms?217:188;
+      const size=n.big?18:14;
+      c.font="italic "+size+"px Russo, sans-serif";
+      const w=Math.min(414,c.measureText(title).width+29);
+      const origin=i?916-w:44;
+      rect(origin,y-22+dy,w,29,sms?"#184a70ee":"#100c20ea");
+      rect(origin,y-22+dy,4,29,n.big?"#ff753f":col);
+      text(title,y+dy,size,n.big?"#ffe67f":"#fff",12);c.restore();
+    }
+    if (p.effects.toast) {
+      const toast=Balance.toasts[p.line];
+      rect(82,419+i*34,796,30,"#1d1027f0");
+      label(toast,480,440+i*34,16,"#ffdf82");
+    }
   });
-  label(
-    String(Math.ceil(g.time / Fight.hz)).padStart(2, "0"),
-    480,
-    91,
-    46,
-    "#ffda68",
-  );
-  label(
-    online
-      ? "КОМНАТА " + code + (seat === 2 ? "   •   ЗРИТЕЛЬ" : "")
-      : "РАУНД " + g.number,
-    480,
-    28,
-    15,
-  );
-  rect(0, 499, 960, 41, "#060411d9");
-  label(
-    mode === 1
-      ? "P1   WASD   ↑ ← → ↓   ПРОБЕЛ   Q E R        /        P2   IJKL   NUM 1 2 4 5   0 6 3 9"
-      : "WASD ХОД    ↑ ← РУКИ    → ↓ НОГИ    ПРОБЕЛ БЛОК    SHIFT БЕГ    Q ЗАХВАТ    E СПЕЦ    R УЛЬТА    ESC",
-    480,
-    525,
-    13,
-    "#fff3d4",
-  );
+  label(String(Math.ceil(g.time/Fight.hz)).padStart(2,"0"),480,91,46,"#ffda68");
+  label(online?"КОМНАТА "+code+(seat===2?"   •   ЗРИТЕЛЬ":""):"РАУНД "+g.number,480,28,15);
+  rect(0,499,960,41,"#060411d9");
+  label(mode===1?"P1  WASD  ← ↑ → ↓  ПРОБЕЛ  Q E R F    /    P2  IJKL  NUM 1 2 4 5   0 6 3 9 8":
+    "WASD ХОД   ← ЛЁГКИЙ   ↑ СИЛЬНЫЙ   → НОГА   ↓ ЛОУ   ПРОБЕЛ БЛОК   Q ЗАХВАТ   E СПЕЦ   R УЛЬТА   F ПЕРЕКУР",
+    480,525,12,"#fff3d4");
 }
+
 function render() {
+  FXAudio.update();
   c.clearRect(0, 0, 960, 540);
   c.save();
   if (g.freeze) c.translate(Math.sin(g.tick * 4) * 4, Math.cos(g.tick * 3) * 3);
@@ -858,14 +858,22 @@ function render() {
       g.arena === 1 ? "#ffffffdc" : "#ffb438bb",
     );
   }
+  const shake=Effects.shake();
+  if (shake>0) c.translate(shake*Math.sin(g.tick*4),shake*Math.cos(g.tick*2));
+  Effects.behind();
   g.players.forEach(fighter);
   for (const car of g.cars) {
-    if (car.x >= 0 && car.x < 19) sound(125, 0.75);
-    c.drawImage(extras[2], car.x - 305, 359, 305, 120);
-    if (!car.hit) label("САШИНА VOYAH FREE", 480, 181, 25, "#ffe066");
+    if (car.wait>0) {
+      if (car.wait<100) label("↤  ЗАДНИЙ ХОД",824,235,19,"#ffd677");
+      continue;
+    }
+    c.drawImage(extras[2],car.x-305,359,305,120);
+    if (!car.hit) label(car.back?"ЗАДНИЙ ХОД!":"САШИНА VOYAH FREE",480,220,22,"#ffe066");
+    if (car.back) rect(car.x-305,410,9,7,"#ffefce");
   }
   for (const s of g.shots) {
-    if (Fight.skills[g.ids[s.owner]] === "egg") {
+    if (!["egg","drone","fire"].includes(s.kind)) continue;
+    if (s.egg) {
       c.save();
       c.translate(s.x, 354);
       c.rotate(Math.sin(g.tick * 0.15) * 0.37);
@@ -888,7 +896,7 @@ function render() {
       c.restore();
       continue;
     }
-    if (g.ids[s.owner] === Fight.jackson) {
+    if (s.kind==="drone") {
       c.save();
       c.translate(s.x, 354 + Math.sin(g.tick * 0.5) * 4);
       c.scale(Math.sign(s.v), 1);
@@ -901,6 +909,7 @@ function render() {
     for (let j = 5; j >= 0; j--)
       ball(s.x - s.v * j, 354, 20 - j * 3, colors[g.ids[s.owner]]);
   }
+  Effects.front();
   const f = g.fx;
   if (f && g.tick - f.tick < 15) {
     const t = g.tick - f.tick;
@@ -915,9 +924,9 @@ function render() {
               : Fight.kicks.includes(f.attack)
                 ? 5
                 : 6;
-        if (!(f.attack === "fire" && Fight.skills[f.id] === "egg"))
+        if (Fight.moves[f.attack] && !["fire","fold","ice","laugh","hook"].includes(f.attack))
           playHit(n, f.blocked ? 0.33 : 0.72);
-        sound(f.blocked ? 470 : f.heavy ? 96 : 155, 0.14);
+        if (Fight.moves[f.attack]) sound(f.blocked ? 470 : f.heavy ? 96 : 155, 0.14);
       }
       lastFx = f;
     }

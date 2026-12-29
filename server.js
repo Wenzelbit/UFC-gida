@@ -1,169 +1,294 @@
-const http = require("node:http"),
-  fs = require("node:fs"),
-  crypto = require("node:crypto");
+const http = require("node:http");
+const fs = require("node:fs");
+const crypto = require("node:crypto");
 const Fight = require("./fight");
-const rooms = new Map();
-const files = {
-  "/": "index.html",
-  "/index.html": "index.html",
-  "/style.css": "style.css",
-  "/fight.js": "fight.js",
-  "/client.js": "client.js",
-  "/team.js": "team.js",
-  "/portraits.js": "portraits.js",
-  "/shout.wav": "shout.wav",
-  "/roof.png": "roof.png",
-  "/russo.ttf": "russo.ttf",
-};
-for (const file of [
-  "ride.js",
-  "moon.png",
-  "arenas.png",
-  ...Array.from({ length: 10 }, (_, i) => "clip" + i + ".wav"),
-])
-  files["/" + file] = file;
+
 const types = {
-  wav: "audio/wav",
   html: "text/html; charset=utf-8",
-  js: "text/javascript",
-  css: "text/css",
-  png: "image/png",
-  ttf: "font/ttf",
+  js: "text/javascript; charset=utf-8",
+  css: "text/css; charset=utf-8",
+  wav: "audio/wav", ogg: "audio/ogg", mp3: "audio/mpeg",
+  png: "image/png", ttf: "font/ttf",
 };
-function send(res, data) {
-  if (!res.writableNeedDrain)
-    res.write("data: " + JSON.stringify(data) + "\n\n");
-}
-function close(room) {
-  rooms.delete(room.code);
-  for (const c of room.clients) {
-    send(c.res, { error: "Комната закрыта" });
-    c.res.end();
-  }
-}
-function connect(res, url) {
-  let code = url.searchParams.get("code"),
-    id = Fight.names[Number(url.searchParams.get("id"))]
-      ? Number(url.searchParams.get("id"))
-      : 0;
-  res.writeHead(200, {
-    "Content-Type": "text/event-stream",
-    "Cache-Control": "no-store",
-  });
-  function fail(error) {
-    send(res, { error });
-    res.end();
-  }
-  if (!code) {
-    if (rooms.size >= 50) return fail("Нет свободных комнат");
-    do {
-      code = String(crypto.randomInt(100000, 1000000));
-    } while (rooms.has(code));
-    rooms.set(code, {
-      clients: [],
-      arena: /^[0-4]$/.test(url.searchParams.get("arena"))
-        ? Number(url.searchParams.get("arena"))
-        : 4,
-      code,
-      keys: [0, 0],
-      taps: [0, 0],
-      ready: [false, false],
-      last: Date.now(),
+const files = new Set([
+  "index.html", "style.css", "lobby.css", "balance.js", "fight.js", "client.js",
+  "cast.js", "effects.js", "sound.js", "lobby.js", "team.js", "portraits.js",
+  "ride.js", "roof.png", "moon.png", "arenas.png", "russo.ttf",
+]);
+for (const name of fs.readdirSync(__dirname))
+  if (/^(art-[a-z0-9_-]+\.js|[a-z0-9_-]+\.(wav|ogg|mp3))$/i.test(name))
+    files.add(name);
+
+function serveFile(req, res, file) {
+  fs.stat(__dirname + "/" + file, (err, st) => {
+    if (err || !st.isFile()) return res.writeHead(404).end();
+    res.writeHead(200, {
+      "Content-Type": types[file.split(".").pop().toLowerCase()],
+      "Content-Length": st.size,
+      "Cache-Control": "no-cache",
     });
-  }
-  const room = rooms.get(code);
-  if (!room) return fail("Комната не найдена");
-  if (room.clients.length >= 10) return fail("Комната заполнена");
-  const seat = Math.min(2, room.clients.length);
-  const client = { res, id, token: crypto.randomUUID(), seq: 0 };
-  room.clients.push(client);
-  send(res, { seat, code, token: client.token });
-  if (seat === 1)
-    room.game = Fight.create(
-      room.clients[0].id,
-      id,
-      room.arena,
-      crypto.randomInt(5),
-    );
-  res.on("close", () => {
-    if (!rooms.has(code)) return;
-    if (seat < 2) close(room);
-    else room.clients = room.clients.filter((c) => c !== client);
+    if (req.method === "HEAD") return res.end();
+    const src = fs.createReadStream(__dirname + "/" + file);
+    src.on("error", () => res.destroy()).pipe(res);
+    res.on("close", () => src.destroy());
   });
 }
-function handler(req, res) {
-  if (!req.url.startsWith("/")) {
-    res.writeHead(400);
-    return res.end();
-  }
-  const url = new URL("http://localhost" + req.url);
-  const path = url.pathname;
-  if (req.headers["sec-fetch-site"] === "cross-site") {
-    res.writeHead(403);
-    return res.end();
-  }
-  if (req.method === "GET" && Object.hasOwn(files, path)) {
-    const file = files[path];
-    res.setHeader("Content-Type", types[file.split(".").pop()]);
-    return fs.createReadStream(__dirname + "/" + file).pipe(res);
-  }
-  if (path === "/stream" && req.method === "GET") return connect(res, url);
-  if (path === "/input" && req.method === "POST") {
-    const room = rooms.get(url.searchParams.get("code"));
-    const i = room?.clients.findIndex(
-      (c) => c.token === req.headers["x-player"],
-    );
-    if (i === 0 || i === 1) {
-      const n = Number(url.searchParams.get("n"));
-      if (n > room.clients[i].seq) {
-        room.clients[i].seq = n;
-        const old = room.keys[i];
-        room.keys[i] = Number(url.searchParams.get("k")) & 8191;
-        room.taps[i] |= room.keys[i] & ~old;
-        if (room.game?.done && url.searchParams.has("again"))
-          room.ready[i] = true;
-        if (room.ready.every(Boolean)) {
-          room.game = Fight.create(
-            ...room.game.ids,
-            room.arena,
-            room.game.voice,
-          );
-          room.ready = [false, false];
-        }
-      }
-      res.writeHead(204);
-      return res.end();
-    }
-  }
-  res.writeHead(404);
-  res.end();
+
+const maxRooms = 50, seats = 2, maxSpectators = 8;
+const frame = data => "data: " + JSON.stringify(data) + "\n\n";
+const alive = c => !c.res.destroyed && !c.res.writableEnded;
+function send(c, data) {
+  if (alive(c)) c.res.write(frame(data));
 }
-setInterval(
-  () => {
-    const now = Date.now();
-    for (const room of rooms.values()) {
-      if (!room.game) {
-        if (now - room.last > 300000) close(room);
-        continue;
-      }
-      if (!room.game.done) {
-        Fight.step(
-          room.game,
-          room.keys.map((k, i) => k | room.taps[i]),
-        );
-        room.taps.fill(0);
-        room.last = now;
-        for (const c of room.clients) send(c.res, { game: room.game });
-      } else if (now - room.last > 120000) close(room);
+
+// Each process owns its rooms. For testing, use a short deadline or a shorter bout.
+function createServer({ fight = Fight, waitMs = 300000, rematchMs = 120000,
+  idleMs = 45000, pingMs = 10000, inactiveMs = 300000 } = {}) {
+  const rooms = new Map(), queue = new Set(), peers = new Map(), tokens = new Map();
+
+  function directory() {
+    return {
+      queue: queue.size,
+      rooms: [...rooms.values()].filter(r => r.public).map(r => ({
+        name: r.name, code: r.code, arena: r.arena,
+        players: Math.min(seats, r.clients.length), maxPlayers: seats,
+        spectators: Math.max(0, r.clients.length - seats), maxSpectators,
+        status: !r.game ? "waiting" : r.game.done ? "finished" : "playing",
+      })),
+    };
+  }
+  function forget(c, error) {
+    if (!tokens.delete(c.token)) return;
+    if (c.peer) peers.delete(c.peer);
+    queue.delete(c);
+    if (alive(c)) c.res.end(frame({ error }));
+  }
+  function closeRoom(r, error) {
+    if (!rooms.delete(r.code)) return;
+    for (const c of r.clients) forget(c, error);
+  }
+  function disconnect(c, error = "Игрок вышел. Комната закрыта.") {
+    if (!tokens.has(c.token)) return;
+    if (c.room && c.seat < seats) return closeRoom(c.room, error);
+    if (c.room) c.room.clients = c.room.clients.filter(p => p !== c);
+    forget(c, error);
+  }
+  function roomFor(host, name, listed) {
+    let code;
+    do code = String(crypto.randomInt(100000, 1000000));
+    while (rooms.has(code));
+    const r = {
+      code, name: name || "Арена " + code, public: listed, arena: host.arena,
+      clients: [], keys: [0, 0], taps: [0, 0], ready: [false, false],
+      last: performance.now(),
+    };
+    rooms.set(code, r);
+    return r;
+  }
+  function start(r) {
+    const [a, b] = r.clients;
+    r.game = fight.create(a.id, b.id, r.arena, crypto.randomInt(5));
+    r.keys.fill(0);
+    r.taps.fill(0);
+    r.ready.fill(false);
+    r.last = performance.now();
+    broadcast(r);
+  }
+  function broadcast(r) {
+    // Drop intermediate images for a slow spectator, never the final state.
+    const msg = frame({ game: r.game });
+    for (const c of r.clients)
+      if (alive(c) && (!c.res.writableNeedDrain || r.game.done)) c.res.write(msg);
+  }
+  function enter(r, c) {
+    queue.delete(c);
+    c.room = r;
+    c.seat = Math.min(seats, r.clients.length);
+    r.clients.push(c);
+    send(c, { seat: c.seat, token: c.token, code: r.code, name: r.name });
+    if (c.seat === 1) start(r);
+    else if (c.seat === seats) send(c, { game: r.game });
+  }
+  function match() {
+    // Pair only current queue members. This runs synchronously, with no awaits
+    // between removal from the queue and assignment to an authoritative room.
+    const pool = [...queue].filter(alive);
+    while (pool.length > 1 && rooms.size < maxRooms) {
+      const first = pool.shift();
+      const [second] = pool.splice(crypto.randomInt(pool.length), 1);
+      const room = roomFor(first, "Быстрая игра", false);
+      enter(room, first);
+      enter(room, second);
     }
-  },
-  Math.round(1000 / Fight.hz),
-);
-const port = Number(process.env.PORT || 3000);
-http.createServer(handler).listen(port, "0.0.0.0", () => {
-  console.log("UFC GIDA   http://localhost:" + port);
-  for (const list of Object.values(require("node:os").networkInterfaces()))
-    for (const ip of list)
-      if (ip.family === "IPv4" && !ip.internal)
-        console.log("LAN   http://" + ip.address + ":" + port);
-});
+  }
+  function connect(res, params) {
+    res.writeHead(200, {
+      "Content-Type": "text/event-stream; charset=utf-8",
+      "Cache-Control": "no-store, no-transform",
+      "X-Accel-Buffering": "no",
+    });
+    const fail = error => res.end(frame({ error }));
+    const mode = params.get("mode") || (params.get("code") ? "join" : "create");
+    const peer = params.get("peer"), code = params.get("code");
+    if (!["queue", "join", "create", "play", "watch"].includes(mode))
+      return fail("Неизвестный режим сети.");
+    // Old /stream?id=...&arena=...&code=... clients still work without peer.
+    if ((params.has("mode") || peer !== null) && !/^[\w-]{12,80}$/.test(peer || ""))
+      return fail("Не удалось определить игрока. Обновите страницу.");
+    if (peers.has(peer)) return fail("Вы уже в очереди или в комнате. Проверьте другие вкладки.");
+    const id = Number(params.get("id"));
+    if (!Number.isInteger(id) || id < 0 || id >= fight.names.length)
+      return fail("Боец не найден. Обновите страницу.");
+    let room;
+    if (mode === "queue" || mode === "create") {
+      if (rooms.size >= maxRooms || (mode === "queue" && queue.size >= maxRooms * seats))
+        return fail("Все комнаты заняты. Попробуйте позже.");
+    } else {
+      room = rooms.get(code);
+      if (!room) return fail("Комната не найдена. Проверьте код или обновите список.");
+      if (room.game?.done) return fail("Матч уже завершён.");
+      if (mode === "play" && room.game) return fail("Место уже занято. Можно смотреть бой.");
+      if (mode === "watch" && !room.game) return fail("Матч ещё не начался.");
+      if (room.clients.length >= seats + maxSpectators) return fail("Комната заполнена.");
+    }
+    const now = performance.now();
+    const c = {
+      res, id, peer, token: crypto.randomUUID(), seq: 0, joined: now, seen: now, ping: now,
+      arena: /^[0-4]$/.test(params.get("arena")) ? Number(params.get("arena")) : 4,
+    };
+    tokens.set(c.token, c);
+    if (peer) peers.set(peer, c);
+    res.on("close", () => disconnect(c));
+    if (mode === "queue") {
+      queue.add(c);
+      send(c, { queued: true, queue: queue.size, token: c.token });
+    } else {
+      if (!room) {
+        const name = (params.get("name") || "").replace(/[\p{C}\s]+/gu, " ").trim().slice(0, 32);
+        room = roomFor(c, name, params.get("visibility") === "public");
+      }
+      enter(room, c);
+    }
+  }
+  function input(req, res, params) {
+    const c = tokens.get(req.headers["x-player"]), r = c?.room;
+    if (!r || r.code !== params.get("code") || c.seat >= seats)
+      return res.writeHead(404).end();
+    const n = Number(params.get("n")), k = Number(params.get("k"));
+    if (!Number.isSafeInteger(n) || !Number.isSafeInteger(k))
+      return res.writeHead(400).end();
+    c.seen = performance.now();
+    if (n > c.seq) {
+      c.seq = n;
+      if (r.game?.done) {
+        if (params.has("again")) r.ready[c.seat] = true;
+        if (r.ready.every(Boolean)) start(r);
+      } else if (r.game) {
+        r.last = c.seen;
+        const old = r.keys[c.seat];
+        r.keys[c.seat] = k & 16383; // All 14 controls, including the 8192 hold.
+        r.taps[c.seat] |= r.keys[c.seat] & ~old;
+      }
+    }
+    res.writeHead(204).end();
+  }
+  function handler(req, res) {
+    if (!req.url.startsWith("/")) return res.writeHead(400).end();
+    if (req.headers["sec-fetch-site"] === "cross-site") return res.writeHead(403).end();
+    const { pathname, searchParams } = new URL("http://localhost" + req.url);
+    const file = pathname === "/" ? "index.html" : pathname.slice(1);
+    if (["GET","HEAD"].includes(req.method) && files.has(file)) return serveFile(req, res, file);
+    if (req.method === "GET" && pathname === "/rooms") {
+      res.writeHead(200, { "Content-Type": "application/json", "Cache-Control": "no-store" });
+      return res.end(JSON.stringify(directory()));
+    }
+    if (req.method === "GET" && pathname === "/stream") return connect(res, searchParams);
+    if (req.method === "POST") {
+      if (pathname === "/input") return input(req, res, searchParams);
+      const c = tokens.get(req.headers["x-player"]);
+      if (pathname === "/leave") {
+        // The EventSource may have closed before this request arrived.
+        if (c) disconnect(c);
+        return res.writeHead(204).end();
+      }
+      if (c && pathname === "/alive") {
+        c.seen = performance.now();
+        return res.writeHead(204).end();
+      }
+    }
+    res.writeHead(404).end();
+  }
+
+  let nextQueueUpdate = 0, nextMatch = 0;
+  function housekeeping(now) {
+    for (const c of tokens.values()) {
+      if (!alive(c)) disconnect(c);
+      else if (c.peer && now - c.seen >= idleMs)
+        disconnect(c, "Потеряно соединение с игроком.");
+      else if (now - c.ping >= pingMs) {
+        c.ping = now;
+        if (c.peer) send(c, { ping: true });
+        else c.res.write(": keep-alive\n\n");
+      }
+    }
+    for (const c of queue)
+      if (now - c.joined >= waitMs) forget(c, "Время поиска истекло. Попробуйте ещё раз.");
+    for (const r of rooms.values()) {
+      if (!r.game && now - r.last >= waitMs) closeRoom(r, "Время ожидания соперника истекло.");
+      else if (r.game?.done && now - r.last >= rematchMs)
+        closeRoom(r, "Время ожидания реванша истекло.");
+      else if (r.game && !r.game.done && now - r.last >= inactiveMs)
+        closeRoom(r, "Матч закрыт из-за бездействия обоих игроков.");
+    }
+    if (now >= nextMatch) {
+      nextMatch = now + 250;
+      if (queue.size >= 2) match();
+    }
+    if (now >= nextQueueUpdate) {
+      nextQueueUpdate = now + 1000;
+      for (const c of queue) send(c, { queued: true, queue: queue.size });
+    }
+  }
+  // Accumulate fractional time instead of rounding 1000 / 72 to 14 ms.
+  // Limit catch-up to avoid a burst of stale frames after a long OS stall.
+  const dt = 1000 / fight.hz;
+  let timer, last = 0, bank = 0, nextCheck = 0;
+  function tick() {
+    const now = performance.now();
+    bank += Math.min(100, now - last);
+    last = now;
+    const steps = Math.floor(bank / dt);
+    bank -= steps * dt;
+    if (steps) for (const r of rooms.values()) {
+      if (!r.game || r.game.done) continue;
+      for (let i = 0; i < steps && !r.game.done; i++) {
+        fight.step(r.game, [r.keys[0] | r.taps[0], r.keys[1] | r.taps[1]]);
+        r.taps.fill(0);
+      }
+      if (r.game.done) r.last = now;
+      broadcast(r);
+    }
+    if (now >= nextCheck) {
+      nextCheck = now + 100;
+      housekeeping(now);
+    }
+    timer = setTimeout(tick, Math.max(1, dt - bank - (performance.now() - now)));
+  }
+  const server = http.createServer(handler);
+  server.on("listening", () => { last = performance.now(); tick(); });
+  server.on("close", () => clearTimeout(timer));
+  return server;
+}
+
+module.exports = { createServer, clientFiles:[...files] };
+if (require.main === module) {
+  const server = createServer();
+  server.listen(Number(process.env.PORT || 3000), "0.0.0.0", () => {
+    const { port } = server.address();
+    console.log("UFC GIDA   http://localhost:" + port);
+    for (const list of Object.values(require("node:os").networkInterfaces()))
+      for (const ip of list)
+        if (ip.family === "IPv4" && !ip.internal)
+          console.log("LAN   http://" + ip.address + ":" + port);
+  });
+}
