@@ -27,21 +27,21 @@ const Fight = (() => {
   // input bits: left right jump crouch punch body highKick lowKick guard run grab special
   const moves = {
     //           pose startup duration reach damage height
-    jab: [1, 4, 16, 167, 6, 171],
-    body: [1, 6, 20, 161, 8, 105],
-    kick: [2, 10, 29, 183, 12, 172],
-    low: [4, 7, 24, 172, 8, 52],
-    sweep: [4, 11, 34, 196, 12, 32],
-    upper: [3, 8, 34, 130, 16, 120],
-    throw: [1, 5, 32, 110, 14, 100],
-    air: [9, 4, 24, 189, 12, 66],
-    fire: [1, 12, 38, 0, 13, 116],
+    jab: [1, 4, 16, 167, 2, 171],
+    body: [1, 6, 20, 161, 3, 105],
+    kick: [2, 10, 29, 183, 4, 172],
+    low: [4, 7, 24, 172, 3, 52],
+    sweep: [4, 11, 34, 196, 4, 32],
+    upper: [3, 8, 34, 130, 5, 120],
+    throw: [1, 5, 32, 110, 5, 100],
+    air: [9, 4, 24, 189, 4, 66],
+    fire: [1, 12, 38, 0, 4, 116],
     stretch: [0, 0, 9, 0, 0, 0],
     teleport: [0, 0, 12, 0, 0, 0],
-    whip: [1, 9, 28, 450, 16, 112],
-    shout: [0, 0, 0, 960, 25, 130],
-    car: [0, 0, 0, 0, 50, 65],
-    dash: [9, 6, 31, 145, 14, 121],
+    whip: [1, 9, 28, 450, 5, 112],
+    shout: [0, 0, 0, 960, 10, 130],
+    car: [0, 0, 0, 0, 18, 65],
+    dash: [9, 6, 31, 145, 5, 121],
   };
   function round(g) {
     g.players = [0, 1].map((i) => ({
@@ -59,6 +59,8 @@ const Fight = (() => {
       flash: 0,
       roar: 0,
       energy: 100,
+      cooldown: 0,
+      stride: 0,
       stun: 0,
       attack: "",
       age: 0,
@@ -78,11 +80,14 @@ const Fight = (() => {
       freeze: 0,
       end: 0,
       shots: [],
+      splats: [],
       fx: null,
     });
   }
-  function create(a = 0, b = 1) {
+  function create(a = 0, b = 1, arena = 4, voice = 0) {
     const g = {
+      arena,
+      voice,
       used: [false, false],
       ids: [a, b],
       wins: [0, 0],
@@ -118,7 +123,8 @@ const Fight = (() => {
     else if (d > 165 && !p.stretch) {
       keys = forward | (level ? 512 : 0);
       if (r < 0.12) keys = forward | 4;
-      else if (r < 0.12 + 0.11 * (level + 1) && p.energy >= 35) keys = 2048;
+      else if (r < 0.12 + 0.11 * (level + 1) && p.energy >= 40 && !p.cooldown)
+        keys = 2048;
     } else if (enemy.guard && d < 110 && level) keys = 1024;
     else if (r < 0.12) keys = 3 - forward;
     else if (r > [0.38, 0.22, 0.12][level])
@@ -177,6 +183,7 @@ const Fight = (() => {
           p.walk = d * (k & 512 && p.energy >= 1.2 ? 7 : 4);
           if (Math.abs(p.walk) > 4) p.energy -= 1.2;
           p.x += p.walk;
+          if (p.horse) p.stride += Math.abs(p.walk);
           if (press & 4) {
             p.dy = 15;
             p.dx = p.walk;
@@ -187,7 +194,7 @@ const Fight = (() => {
           p.buffer = 0;
           if (p.y || p.dy) p.attack = "air";
           else if (c & 2048) {
-            if (p.energy >= 35) {
+            if (p.energy >= 40 && !p.cooldown) {
               const skill = skills[p.id];
               p.attack = ["stretch", "teleport", "whip", "dash"].includes(skill)
                 ? skill
@@ -205,7 +212,8 @@ const Fight = (() => {
                 p.x = q.x + behind * 100;
                 p.dir = -behind;
               }
-              p.energy -= 35;
+              p.energy -= 40;
+              p.cooldown = hz * 2;
             }
           } else
             p.attack =
@@ -246,7 +254,7 @@ const Fight = (() => {
       q.guard &&
       a !== "throw" &&
       (m[5] > 60 || q.duck);
-    let damage = blocked ? 1 : m[4];
+    let damage = blocked ? 0 : m[4];
     if (!blocked) {
       p.combo++;
       p.chain = 37;
@@ -265,11 +273,11 @@ const Fight = (() => {
         (a === "fire" && skill === "shock")) &&
       !blocked;
     if (a === "car") {
-      damage = 50;
+      damage = m[4];
       q.duck = false;
     }
     if (a === "fire" && !blocked && skill === "drain" && p.hp)
-      p.hp = Math.min(100, p.hp + 5);
+      p.hp = Math.min(100, p.hp + 2);
     if (p.big && !blocked) damage *= 2;
     const absorbed = Math.min(q.horse, damage);
     q.horse -= absorbed;
@@ -287,6 +295,7 @@ const Fight = (() => {
     }
     g.freeze = blocked ? 1 : launch ? 5 : 3;
     g.fx = {
+      attack: a,
       x: q.x + (x < q.x ? -36 : 36),
       y: 470 - y,
       tick: g.tick,
@@ -298,12 +307,14 @@ const Fight = (() => {
   function step(g, keys) {
     if (g.done) return;
     g.tick++;
+    g.splats = g.splats.filter((s) => g.tick - s.tick < 44);
     if (g.intro) {
       g.intro--;
       return;
     }
     if (!g.end)
       for (const p of g.players) {
+        if (p.cooldown) p.cooldown--;
         if (p.big) p.big--;
         if (p.stretch) p.stretch--;
       }
@@ -359,7 +370,7 @@ const Fight = (() => {
             g.cars.push({ owner: i, x: -36, hit: false });
             break;
           case "КОНЬ":
-            p.horse = 50;
+            p.horse = 20;
             break;
           case "МИНИ":
             p.small = true;
@@ -368,7 +379,9 @@ const Fight = (() => {
             p.big = hz * 10;
             break;
           case "КРИК":
-            p.roar = 180;
+            p.roar = 240;
+            p.line = g.voice;
+            g.voice = (g.voice + 1) % 5;
             hits.push([i, "shout", p.x, 130]);
             break;
         }
@@ -397,7 +410,14 @@ const Fight = (() => {
         m = moves[a];
       if (!m || !m[4] || p.hit || p.age < m[1]) return;
       if (a === "fire") {
-        g.shots.push({ x: p.x + p.dir * 68, v: p.dir * 10, owner: i });
+        const egg = skills[p.id] === "egg";
+        g.shots.push({
+          x: p.x + p.dir * (egg ? 32 : 68),
+          v: p.dir * (egg ? 7 : 10),
+          owner: i,
+          egg,
+          born: g.tick,
+        });
         p.hit = true;
         return;
       }
@@ -418,7 +438,10 @@ const Fight = (() => {
     g.shots = g.shots.filter((s) => {
       s.x += s.v;
       let q = ps[1 - s.owner];
+      if (s.egg && g.tick - s.born < 9) return true;
       if (Math.abs(q.x - s.x) < 42 && q.y < 116) {
+        if (s.egg)
+          g.splats.push({ x: s.x, y: 354, tick: g.tick, owner: s.owner });
         hits.push([s.owner, "fire", s.x, 116]);
         return false;
       }

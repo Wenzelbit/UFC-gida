@@ -13,12 +13,12 @@ function tick(g, n, k = 0, b = 0) {
 }
 test("block, duck, throw and low guard", () => {
   for (const [a, b, hp] of [
-    [16, 0, 94],
-    [16, 256, 99],
+    [16, 0, 98],
+    [16, 256, 100],
     [16, 8, 100],
-    [1024, 256, 86],
-    [136, 256, 88],
-    [136, 264, 99],
+    [1024, 256, 95],
+    [136, 256, 96],
+    [136, 264, 100],
   ]) {
     const g = setup();
     tick(g, 18, a, b);
@@ -30,7 +30,7 @@ test("down forward punch, projectile and energy", () => {
   tick(g, 1, 8);
   tick(g, 1, 2);
   tick(g, 20, 16);
-  assert.equal(g.players[1].hp, 87);
+  assert.equal(g.players[1].hp, 96);
   assert.ok(g.players[0].energy < 80);
 });
 test("two wins and finisher", () => {
@@ -72,7 +72,7 @@ test("Voyah hits through guard, knocks down and stays spent across rounds", () =
   g.intro = 0;
   const q = g.players[1];
   tick(g, 48, 4096, 256);
-  assert.equal(q.hp, 50);
+  assert.equal(q.hp, 82);
   assert.ok(q.knocked && q.y > 0);
   tick(g, 30);
   assert.ok(!q.y && q.stun > 0);
@@ -88,11 +88,11 @@ test("Jackson works on the right, drone and car both travel correctly", () => {
   const g = F.create(0, F.jackson);
   g.intro = 0;
   tick(g, 75, 0, 2048);
-  assert.equal(g.players[0].hp, 87);
+  assert.equal(g.players[0].hp, 96);
   tick(g, 2, 0, 4096);
   assert.ok(g.cars[0].x < 0);
   tick(g, 60);
-  assert.equal(g.players[0].hp, 37);
+  assert.equal(g.players[0].hp, 78);
   assert.equal(g.players[1].hp, 100);
 });
 test("all fighters have a special and only Jackson can call a car", () => {
@@ -136,11 +136,11 @@ test("egg hits for double damage in giant form, expires after ten seconds", () =
   const g = match(14);
   tick(g, 1, 4096);
   tick(g, 75, 2048);
-  assert.equal(g.players[1].hp, 74);
+  assert.equal(g.players[1].hp, 92);
   tick(g, 645);
   assert.equal(g.players[0].big, 0);
   tick(g, 75, 2048);
-  assert.equal(g.players[1].hp, 61);
+  assert.equal(g.players[1].hp, 88);
 });
 test("teleport behind either player even when cornered", () => {
   for (const side of [0, 1]) {
@@ -155,22 +155,22 @@ test("teleport behind either player even when cornered", () => {
 test("shout damages and stuns once", () => {
   const g = match(15);
   tick(g, 1, 4096);
-  assert.equal(g.players[1].hp, 75);
+  assert.equal(g.players[1].hp, 90);
   assert.equal(g.players[1].stun, 72);
   tick(g, 120);
   tick(g, 1, 4096);
-  assert.equal(g.players[1].hp, 75);
+  assert.equal(g.players[1].hp, 90);
 });
 test("horse absorbs damage, allows whip from saddle, passes excess to rider", () => {
   const g = match(8);
   tick(g, 1, 4096);
   tick(g, 23, 2048);
-  assert.equal(g.players[1].hp, 84);
-  assert.equal(g.players[0].horse, 50);
+  assert.equal(g.players[1].hp, 95);
+  assert.equal(g.players[0].horse, 20);
   g.players[0].horse = 10;
   tick(g, 30);
   tick(g, 60, 0, 4096);
-  assert.equal(g.players[0].hp, 60);
+  assert.equal(g.players[0].hp, 92);
   assert.equal(g.players[0].horse, 0);
 });
 test("mini form ignores punches, throw, whip, projectiles, car and shout but not kicks", () => {
@@ -199,4 +199,42 @@ test("mini form ignores punches, throw, whip, projectiles, car and shout but not
   g.time = 1;
   tick(g, 120);
   assert.equal(g.players[0].small, false);
+});
+test("special cannot be repeated during its two second cooldown", () => {
+  const g = match(0);
+  tick(g, 1, 2048);
+  tick(g, 60);
+  tick(g, 1, 2048);
+  assert.equal(g.players[0].attack, "");
+  tick(g, 83);
+  tick(g, 1, 2048);
+  assert.equal(g.players[0].attack, "fire");
+});
+test("point blank egg is visible before a single shell break on block", () => {
+  const g = match(14);
+  g.players[0].x = 610;
+  tick(g, 19, 2048, 256);
+  assert.equal(g.shots[0].egg, true);
+  assert.equal(g.splats.length, 0);
+  tick(g, 5, 0, 256);
+  assert.equal(g.splats.length, 1);
+  assert.equal(g.players[1].hp, 100);
+  tick(g, 44);
+  assert.equal(g.splats.length, 0);
+});
+test("horse strides depend on travel, voice and arena persist across rounds", () => {
+  const g = F.create(8, 15, 3, 4);
+  g.intro = 0;
+  tick(g, 1, 4096);
+  tick(g, 10, 2);
+  const phase = g.players[0].stride;
+  assert.ok(phase > 0);
+  tick(g, 5);
+  assert.equal(g.players[0].stride, phase);
+  tick(g, 1, 0, 4096);
+  assert.equal(g.players[1].line, 4);
+  g.time = 1;
+  tick(g, 135);
+  assert.equal(g.arena, 3);
+  assert.equal(g.voice, 0);
 });

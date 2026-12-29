@@ -30,8 +30,13 @@
         <button id="start" disabled>ЗАГРУЗКА</button>
       </div>
       <footer>
-        <button id="choose"><kbd>Tab</kbd> СМЕНИТЬ СТОРОНУ</button
-        ><button id="help"><kbd>?</kbd> УПРАВЛЕНИЕ</button>
+        <button id="choose"><kbd>Tab</kbd> СМЕНИТЬ СТОРОНУ</button>
+        <div id="arenas">
+          <button id="prior" aria-label="Предыдущая арена">❮</button>
+          <div><small>АРЕНА · A / D</small><span id="arenaName"></span></div>
+          <button id="after" aria-label="Следующая арена">❯</button>
+        </div>
+        <button id="help"><kbd>?</kbd> УПРАВЛЕНИЕ</button>
       </footer>
     </section>
     <header>
@@ -95,11 +100,12 @@
         низкие удары сидя. Захват пробивает блок.
       </p>
       <p>
-        E стоит 35 энергии. Белоножко достаёт до края арены 5 секунд. Морозов
-        бьёт хлыстом, Иваныч телепортируется за спину, Вальяников бросает яйца.
+        E стоит 40 энергии, перезарядка 2 с. Белоножко достаёт до края арены 5
+        секунд. Морозов бьёт хлыстом, Иваныч телепортируется за спину,
+        Вальяников бросает яйца.
       </p>
       <p>
-        R один раз за матч. Джексон — Voyah (−50 HP), Морозов — конь (+50 HP),
+        R один раз за матч. Джексон — Voyah (−18 HP), Морозов — конь (+20 HP),
         Вальяников — двойной урон на 10 секунд, Иваныч — крик с оглушением,
         Сёмин — до конца раунда уязвим только для ног.
       </p>
@@ -114,6 +120,7 @@
       <button id="resume"></button> <button id="leave">В МЕНЮ</button>
     </dialog>
   </main>
+  <script src="ride.js"></script>
   <script src="team.js"></script>
   <script src="portraits.js"></script>
   <script src="fight.js"></script>

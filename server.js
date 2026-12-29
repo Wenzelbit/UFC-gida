@@ -15,6 +15,13 @@ const files = {
   "/roof.png": "roof.png",
   "/russo.ttf": "russo.ttf",
 };
+for (const file of [
+  "ride.js",
+  "moon.png",
+  "arenas.png",
+  ...Array.from({ length: 10 }, (_, i) => "clip" + i + ".wav"),
+])
+  files["/" + file] = file;
 const types = {
   wav: "audio/wav",
   html: "text/html; charset=utf-8",
@@ -54,6 +61,9 @@ function connect(res, url) {
     } while (rooms.has(code));
     rooms.set(code, {
       clients: [],
+      arena: /^[0-4]$/.test(url.searchParams.get("arena"))
+        ? Number(url.searchParams.get("arena"))
+        : 4,
       code,
       keys: [0, 0],
       taps: [0, 0],
@@ -68,7 +78,13 @@ function connect(res, url) {
   const client = { res, id, token: crypto.randomUUID(), seq: 0 };
   room.clients.push(client);
   send(res, { seat, code, token: client.token });
-  if (seat === 1) room.game = Fight.create(room.clients[0].id, id);
+  if (seat === 1)
+    room.game = Fight.create(
+      room.clients[0].id,
+      id,
+      room.arena,
+      crypto.randomInt(5),
+    );
   res.on("close", () => {
     if (!rooms.has(code)) return;
     if (seat < 2) close(room);
@@ -107,7 +123,11 @@ function handler(req, res) {
         if (room.game?.done && url.searchParams.has("again"))
           room.ready[i] = true;
         if (room.ready.every(Boolean)) {
-          room.game = Fight.create(...room.game.ids);
+          room.game = Fight.create(
+            ...room.game.ids,
+            room.arena,
+            room.game.voice,
+          );
           room.ready = [false, false];
         }
       }

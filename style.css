@@ -433,3 +433,87 @@ footer {
   margin-left: 5.2cqw;
   margin-right: 5.2cqw;
 }
+main[data-arena="4"] {
+  background-image: url(moon.png);
+}
+main:is([data-arena="1"], [data-arena="2"], [data-arena="3"]) {
+  background-image: url(arenas.png);
+  background-size: 100% 301%;
+  background-repeat: no-repeat;
+}
+main[data-arena="1"] {
+  background-position: center top;
+}
+main[data-arena="2"] {
+  background-position: center center;
+}
+main[data-arena="3"] {
+  background-position: center bottom;
+}
+footer {
+  bottom: 1.55%;
+  justify-content: space-between;
+  left: 8%;
+  right: 8%;
+}
+#arenas {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: #0b0917de;
+  border: 1px solid #ad8d65;
+  width: 29cqw;
+  height: 4.2cqw;
+  text-align: center;
+  font-size: 1.35cqw;
+  color: #fff4db;
+}
+#arenas small {
+  font-size: 0.77cqw;
+  color: #ffba53;
+}
+#arenas button {
+  width: 20%;
+  height: 100%;
+  font-size: 1.5cqw;
+  color: #ffb442;
+}
+footer {
+  height: 4.2cqw;
+}
+#popup.dock[open] {
+  top: auto;
+  bottom: max(0px, calc((100dvh - 56.25vw) / 2));
+  width: min(100vw, 177.77dvh);
+  max-width: 100vw;
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2cqw;
+  padding: 0.85cqw;
+  background: #080615f5;
+  border: 0;
+  border-top: 2px solid #ffa426;
+  font-size: 1.3cqw;
+}
+#popup.dock h2,
+#popup.dock p {
+  margin: 0;
+}
+#popup.dock h2 {
+  font-size: 1.7cqw;
+}
+#popup.dock p {
+  max-width: 30%;
+}
+#popup.dock button {
+  padding: 0.7cqw 1.4cqw;
+  margin-bottom: 0.3cqw;
+}
+#popup.dock::backdrop {
+  background: transparent;
+}
