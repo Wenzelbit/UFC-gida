@@ -17,6 +17,8 @@ const files = {
 };
 for (const file of [
   "ride.js",
+  "special.js",
+  ...Array.from({ length: 10 }, (_, i) => "toast" + i + ".wav"),
   "moon.png",
   "arenas.png",
   ...Array.from({ length: 10 }, (_, i) => "clip" + i + ".wav"),
@@ -84,6 +86,7 @@ function connect(res, url) {
       id,
       room.arena,
       crypto.randomInt(5),
+      crypto.randomInt(10),
     );
   res.on("close", () => {
     if (!rooms.has(code)) return;
@@ -127,6 +130,7 @@ function handler(req, res) {
             ...room.game.ids,
             room.arena,
             room.game.voice,
+            room.game.toastIndex,
           );
           room.ready = [false, false];
         }

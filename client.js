@@ -212,15 +212,20 @@ function cycle(d) {
       ids[(ids.indexOf(side ? opponent : pick) + ids.length + d) % ids.length],
     );
 }
-Promise.all([...portraits, ...team, ride].map(prepare)).then((images) => {
-  heads.push(...images.slice(0, 17));
-  roster(images.slice(17));
-  const atlas = images.at(-1);
-  for (let j = 0; j < 4; j++)
-    extras.push(cut(atlas, (j % 2) * 627, Math.floor(j / 2) * 627, 627, 627));
-  $("#start").disabled = false;
-  update();
-});
+Promise.all([...portraits, ...team, ride, specialSheet].map(prepare)).then(
+  (images) => {
+    heads.push(...images.slice(0, 17));
+    roster(images.slice(17));
+    const atlas = images.at(-2);
+    const sheet = images.at(-1);
+    for (let i = 0; i < 9; i++)
+      poses.push(cut(sheet, (i % 3) * 418, Math.floor(i / 3) * 418, 418, 418));
+    for (let j = 0; j < 4; j++)
+      extras.push(cut(atlas, (j % 2) * 627, Math.floor(j / 2) * 627, 627, 627));
+    $("#start").disabled = false;
+    update();
+  },
+);
 function update() {
   selectArena();
   tabs.forEach((b, i) => b.classList.toggle("on", i === mode));
@@ -278,7 +283,7 @@ $("#full").onclick = () =>
     ? document.exitFullscreen()
     : document.documentElement.requestFullscreen();
 $("#sound").onclick = () => {
-  for (const sample of [...clips, ...voices]) sample.muted = enabled;
+  for (const sample of [...clips, ...voices, ...speech]) sample.muted = enabled;
   $("#sound").classList.toggle("mute", !(enabled = !enabled));
   sound();
 };
@@ -295,6 +300,7 @@ function dialog(title, detail, label, action) {
   if (!popup.open) popup.showModal();
 }
 function reset() {
+  silence();
   yell.pause();
   yelling = false;
   online?.close();
@@ -315,6 +321,7 @@ function pause() {
   taps = [0, 0];
   keys = [0, 0];
   send();
+  if (!online && speaking) speaking.pause();
   paused = true;
   dialog(
     online ? "ВЫЙТИ ИЗ БОЯ?" : "ПАУЗА",
@@ -322,7 +329,10 @@ function pause() {
       ? "Сетевой матч продолжается. Выход игрока закроет комнату."
       : "Ночная смена",
     "ПРОДОЛЖИТЬ",
-    () => (paused = false),
+    () => {
+      paused = false;
+      if (!online && speaking) speaking.play().catch(() => {});
+    },
   );
 }
 popup.oncancel = (e) => {
@@ -402,7 +412,8 @@ function start() {
   seenEgg.fill(-1);
   yelling = false;
   menu.hidden = true;
-  g = Fight.create(pick, opponent, arena, voice);
+  g = Fight.create(pick, opponent, arena, voice, nextToast);
+  if ([pick, opponent].includes(5)) nextToast = (nextToast + 1) % 10;
   voice = (voice + 1) % 5;
 }
 $("#start").onclick = start;
@@ -557,8 +568,161 @@ function splatter(s) {
   }
   c.restore();
 }
+const poses = [];
+const toastLines = [
+  "За пятницу! И за тех, кто до неё дожил!",
+  "За деньги! И пусть их будет много!",
+  "За то, чтобы дедлайны убегали первыми!",
+  "За короткий день и длинный отпуск!",
+  "За нас! Пусть премия будет больше ипотеки!",
+  "За то, чтобы на Луне тоже был выходной!",
+  "За друзей, которые всегда прикроют спину!",
+  "За удачу! Она нам сегодня пригодится!",
+  "За то, чтобы кофе был крепким, а начальство добрым!",
+  "За победу! А кто проиграл, тот моет бокалы!",
+];
+const speech = toastLines.map((_, i) => new Audio("toast" + i + ".wav"));
+let nextToast = Math.floor(Math.random() * speech.length);
+let speaking = null;
+function silence() {
+  if (speaking) speaking.pause();
+  speaking = null;
+}
+function specialUI() {
+  const speaker = g.players.find((p) => p.toast);
+  if (!speaker) silence();
+  else {
+    const clip = speech[speaker.toastId];
+    if (clip !== speaking) {
+      silence();
+      speaking = clip;
+      clip.currentTime = 5 - speaker.toast / Fight.hz;
+      clip.play().catch(() => {});
+      sound(1700, 0.23);
+    }
+    const y = g.players.some((p) => p.away) ? 260 : 188;
+    const line = toastLines[speaker.toastId];
+    c.save();
+    c.font = "italic 19px Russo";
+    const w = Math.min(860, c.measureText(line).width + 44);
+    rect(480 - w / 2, y - 26, w, 40, "#130c19ed");
+    rect(
+      480 - w / 2,
+      y + 12,
+      (w * speaker.toast) / (Fight.hz * 5),
+      3,
+      "#ffbe39",
+    );
+    label(line, 480, y, 19, "#ffe4a0");
+    c.restore();
+  }
+  g.players.forEach((p, i) => {
+    if (p.away) {
+      const x = i ? 670 : 16;
+      c.save();
+      c.translate(x, 149);
+      c.fillStyle = "#101d32";
+      c.strokeStyle = "#5bc7fe";
+      c.lineWidth = 2;
+      c.beginPath();
+      c.roundRect(0, 0, 274, 81, 13);
+      c.fill();
+      c.stroke();
+      rect(12, 72, (250 * p.away) / (2 * Fight.hz), 3, "#51e391");
+      c.textAlign = "left";
+      c.fillStyle = "#75d9ff";
+      c.font = "14px Russo";
+      c.fillText("СМС   •   ПОЛЕХИНА", 16, 25);
+      c.fillStyle = "#fff";
+      c.font = "20px Russo";
+      c.fillText("буду через 5 минут", 16, 55);
+      c.restore();
+      return;
+    }
+    const tags = [];
+    if (p.drunk) tags.push("ПЬЯН • " + Math.ceil(p.drunk / Fight.hz) + " С");
+    if (p.weak) tags.push("УРОН ×½ • " + Math.ceil(p.weak / Fight.hz) + " С");
+    if (p.master) tags.push("ПЬЯНЫЙ МАСТЕР");
+    else if (p.id === 5 && p.hp <= 30) tags.push("НАБЕРИ 100 ЭНЕРГИИ");
+    tags.forEach((tag, j) =>
+      label(tag, i ? 813 : 146, 142 + 19 * j, 14, "#85eeff"),
+    );
+    if (p.burn != null && g.tick - p.burn < 22)
+      label("−HP", p.x, 285 - (g.tick - p.burn) * 2, 22, "#ff8728");
+    if (p.drunk || p.launchTime || p.stun > 30) {
+      for (let j = 0; j < 4; j++) {
+        const a = g.tick * 0.13 + (j * Math.PI) / 2;
+        label(
+          p.drunk ? "✦" : "★",
+          p.x + 50 * Math.cos(a),
+          217 - p.y + Math.sin(a) * 10,
+          20,
+          "#ffda48",
+        );
+      }
+    }
+  });
+}
+function drawPool(pool) {
+  c.save();
+  c.translate(pool.x, 468);
+  c.globalAlpha = Math.min(1, (pool.until - g.tick) / 30);
+  c.fillStyle = "#491c06";
+  c.strokeStyle = "#ffae32";
+  c.lineWidth = 3;
+  c.beginPath();
+  c.ellipse(0, 0, 72, 13, 0, 0, Math.PI * 2);
+  c.fill();
+  c.stroke();
+  c.fillStyle = "#db6911";
+  c.beginPath();
+  c.ellipse(-4, -2, 61, 8, 0, 0, Math.PI * 2);
+  c.fill();
+  for (let n = 0; n < 11; n++) {
+    const a = (g.tick + 13 * n) % 38;
+    rect(-55 + n * 11, -2 - a * 0.52, 3, 4, "#ffe191");
+  }
+  c.restore();
+}
+function drawFold(p) {
+  const x = p.x + p.dir * 96,
+    y = 299;
+  c.save();
+  c.translate(x, y);
+  c.scale(p.dir, 1);
+  if (p.attack === "fold") {
+    c.fillStyle = "#131332";
+    c.strokeStyle = "#edefff";
+    c.lineWidth = 2;
+    for (let j = 0; j < 2; j++) {
+      c.save();
+      if (j) c.rotate(Math.PI * Math.min(1, p.age / 10));
+      else c.rotate(Math.PI);
+      c.fillRect(-12, 0, 24, 34);
+      c.strokeRect(-12, 0, 24, 34);
+      rect(-9, 2, 18, 29, j ? "#aa74ff" : "#6794ff");
+      c.restore();
+    }
+  }
+  if (p.blast) {
+    for (let j = 0; j < 3; j++) {
+      const r = (25 - p.blast) * 40 - j * 78;
+      if (r < 1) continue;
+      c.lineWidth = 6 - j;
+      c.strokeStyle = ["#fff", "#63dfff", "#984dff"][j];
+      c.beginPath();
+      c.arc(0, 0, r, -0.72, 0.72);
+      c.stroke();
+    }
+  }
+  c.restore();
+  if (p.blast)
+    label("ХЛОП!", Math.min(876, Math.max(84, x)), y - 45, 24, "#a3ecff");
+}
+
 let yelling = false;
 function fighter(p, i) {
+  if (p.away) return;
   const m = Fight.moves[p.attack],
     kick = Fight.kicks.includes(p.attack);
   const active = m && m[4] && p.age >= m[1] - 2 && p.age < m[2] - 5 && !g.end;
@@ -566,13 +730,32 @@ function fighter(p, i) {
   const pose = active ? (kick ? 2 : 1) : p.duck ? 3 : 0;
   const phase = Math.floor(p.stride / 28) % 4;
   const running = p.horse && p.walk && !p.y && !active && !fallen && !g.end;
-  const img = p.horse
-    ? running
-      ? extras[5 + phase]
-      : extras[active ? 1 : 6]
-    : p.small
-      ? extras[4]
-      : sprites[p.id][pose];
+  const unique = fallen
+    ? null
+    : p.attack === "spill"
+      ? poses[7]
+      : p.attack === "fold"
+        ? poses[8]
+        : p.toast > 5 * Fight.hz - 42 && !p.attack && !p.master
+          ? poses[6]
+          : p.master
+            ? poses[
+                p.attack === "spit"
+                  ? 5
+                  : pose === 0 && Math.sin(g.tick * 0.105) > 0
+                    ? 4
+                    : pose
+              ]
+            : null;
+  const img =
+    unique ||
+    (p.horse
+      ? running
+        ? extras[5 + phase]
+        : extras[active ? 1 : 6]
+      : p.small
+        ? extras[4]
+        : sprites[p.id][pose]);
   const height = p.horse
     ? running
       ? [240, 269, 266, 244][phase]
@@ -614,6 +797,12 @@ function fighter(p, i) {
   }
   c.translate(p.x, 470 - p.y);
   c.scale(p.dir, 1);
+  if (!fallen && p.drunk) c.rotate(0.1 * Math.sin(g.tick * 0.15));
+  if (p.master && !fallen && !active) {
+    c.rotate(0.09 * Math.sin(g.tick * 0.105));
+    c.shadowColor = "#ce30ff";
+    c.shadowBlur = 14;
+  }
   if (fallen) {
     c.translate(0, -38);
     c.rotate(-Math.PI / 2);
@@ -858,13 +1047,36 @@ function render() {
       g.arena === 1 ? "#ffffffdc" : "#ffb438bb",
     );
   }
+  for (const pool of g.pools) drawPool(pool);
   g.players.forEach(fighter);
+  for (const p of g.players)
+    if (!p.away && (p.attack === "fold" || p.blast)) drawFold(p);
   for (const car of g.cars) {
     if (car.x >= 0 && car.x < 19) sound(125, 0.75);
     c.drawImage(extras[2], car.x - 305, 359, 305, 120);
     if (!car.hit) label("САШИНА VOYAH FREE", 480, 181, 25, "#ffe066");
   }
   for (const s of g.shots) {
+    if (s.food) {
+      c.save();
+      c.translate(s.x, 354);
+      for (let n = 0; n < 22; n++) {
+        c.fillStyle = ["#ff6633", "#dff186", "#fff4c9", "#b96925"][n % 4];
+        c.beginPath();
+        c.ellipse(
+          -Math.sign(s.v) * (n % 7) * 7,
+          Math.sin(n * 23 + g.tick * 0.25) * 14,
+          6,
+          3,
+          n,
+          0,
+          Math.PI * 2,
+        );
+        c.fill();
+      }
+      c.restore();
+      continue;
+    }
     if (Fight.skills[g.ids[s.owner]] === "egg") {
       c.save();
       c.translate(s.x, 354);
@@ -915,6 +1127,10 @@ function render() {
               : Fight.kicks.includes(f.attack)
                 ? 5
                 : 6;
+        if (f.attack === "fold") {
+          sound(980, 0.08);
+          playHit(8, 0.58);
+        }
         if (!(f.attack === "fire" && Fight.skills[f.id] === "egg"))
           playHit(n, f.blocked ? 0.33 : 0.72);
         sound(f.blocked ? 470 : f.heavy ? 96 : 155, 0.14);
@@ -939,6 +1155,7 @@ function render() {
   for (const s of g.splats) splatter(s);
   hud();
   shoutEffect();
+  specialUI();
   if (g.finish) {
     const t = 135 - g.end;
     if (g.ids[g.winner] === Fight.jackson) {

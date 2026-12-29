@@ -7,12 +7,22 @@ const Fight = (() => {
       " ",
     );
   const skills =
-    "drone stretch drain shock dash dash shock fire whip drain dash drain shock fire egg teleport".split(
+    "drone stretch drain shock dash spill shock fire whip drain dash fold shock fire egg teleport".split(
       " ",
     );
-  const ult = { 0: "VOYAH", 8: "КОНЬ", 12: "МИНИ", 14: "ГИГАНТ", 15: "КРИК" };
+  const ult = {
+    5: "ТОСТ",
+    11: "СМС",
+    0: "VOYAH",
+    8: "КОНЬ",
+    12: "МИНИ",
+    14: "ГИГАНТ",
+    15: "КРИК",
+  };
   const kicks = ["kick", "low", "sweep", "air", "dash"];
   const titles = {
+    spill: "Разлив + тост",
+    fold: "Galaxy Fold + СМС",
     stretch: "Длинные удары · 5 с",
     whip: "Хлыст + конь",
     egg: "Яйца + гигант",
@@ -27,6 +37,9 @@ const Fight = (() => {
   // input bits: left right jump crouch punch body highKick lowKick guard run grab special
   const moves = {
     //           pose startup duration reach damage height
+    spill: [1, 9, 29, 0, 0, 0],
+    spit: [1, 8, 28, 0, 5, 120],
+    fold: [1, 10, 34, 960, 3, 118],
     jab: [1, 4, 16, 167, 2, 171],
     body: [1, 6, 20, 161, 3, 105],
     kick: [2, 10, 29, 183, 4, 172],
@@ -52,6 +65,13 @@ const Fight = (() => {
       dy: 0,
       dir: i ? -1 : 1,
       hp: 100,
+      away: 0,
+      weak: 0,
+      drunk: 0,
+      toast: 0,
+      master: false,
+      blast: 0,
+      launchTime: 0,
       horse: 0,
       small: false,
       big: 0,
@@ -74,6 +94,7 @@ const Fight = (() => {
       buffer: 0,
     }));
     Object.assign(g, {
+      pools: [],
       cars: [],
       time: hz * 60,
       intro: 90,
@@ -84,9 +105,10 @@ const Fight = (() => {
       fx: null,
     });
   }
-  function create(a = 0, b = 1, arena = 4, voice = 0) {
+  function create(a = 0, b = 1, arena = 4, voice = 0, toastIndex = 0) {
     const g = {
       arena,
+      toastIndex,
       voice,
       used: [false, false],
       ids: [a, b],
@@ -104,6 +126,7 @@ const Fight = (() => {
     if (g.intro || g.end) return 0;
     if (ult[p.id] && !g.used[1] && p.hp < 60 && !p.stun && !p.attack && !p.y)
       return 4096;
+    if (p.away || enemy.away) return 0;
     if (brain.wait > 0 && brain.wait--)
       return brain.keys & ~(16 | 32 | 64 | 128 | 1024 | 2048 | 4);
     brain.wait =
@@ -119,6 +142,15 @@ const Fight = (() => {
     )
       keys =
         256 | (enemy.duck || ["low", "sweep"].includes(enemy.attack) ? 8 : 0);
+    else if (p.id === 5 && !p.master && p.hp <= 30)
+      keys = d < 180 ? 256 : forward;
+    else if (
+      (p.id === 11 || (p.id === 5 && d < 200)) &&
+      !p.cooldown &&
+      p.energy >= 40 &&
+      r < 0.6
+    )
+      keys = 2048;
     else if (enemy.small && d < 175) keys = 128;
     else if (d > 165 && !p.stretch) {
       keys = forward | (level ? 512 : 0);
@@ -137,6 +169,10 @@ const Fight = (() => {
     p.prev = k;
     if (p.chain > 0 && !--p.chain) p.combo = 0;
     if (p.stun) {
+      if (p.launchTime) {
+        p.x += (p.launchTo - p.x) / p.launchTime--;
+        p.dx = 0;
+      }
       p.stun--;
       p.x += p.dx;
       p.dx *= 0.89;
@@ -195,12 +231,20 @@ const Fight = (() => {
           if (p.y || p.dy) p.attack = "air";
           else if (c & 2048) {
             if (p.energy >= 40 && !p.cooldown) {
-              const skill = skills[p.id];
-              p.attack = ["stretch", "teleport", "whip", "dash"].includes(skill)
+              const skill = p.master ? "spit" : skills[p.id];
+              p.attack = [
+                "spill",
+                "spit",
+                "fold",
+                "stretch",
+                "teleport",
+                "whip",
+                "dash",
+              ].includes(skill)
                 ? skill
                 : "fire";
               if (skill === "stretch") p.stretch = hz * 5;
-              if (skill === "teleport") {
+              if (skill === "teleport" && !q.away) {
                 const behind = -q.dir;
                 p.origin = p.x;
                 p.flash = 24;
@@ -241,13 +285,62 @@ const Fight = (() => {
       p.x += p.dir * 14;
     if (Math.abs(p.walk) < 5) p.energy = Math.min(100, p.energy + 0.32);
   }
+  // All damage uses the same multipliers. Keep fractional HP until rendering.
+  function deal(p, q, base) {
+    const damage =
+      base *
+      (p.big ? 2 : 1) *
+      (p.master ? 1.5 : 1) *
+      (p.weak ? 0.5 : 1) *
+      (q.master ? 0.5 : 1);
+    const absorbed = Math.min(q.horse, damage);
+    q.horse -= absorbed;
+    q.hp = Math.max(0, q.hp - damage + absorbed);
+  }
+  function awaken(p) {
+    if (p.id === 5 && p.hp > 0 && p.hp <= 30 && p.energy >= 100 && !p.master) {
+      p.master = true;
+      p.flash = 24;
+      p.origin = p.x;
+    }
+  }
+  // Rotate the 12 reusable controls; never spend a one-use ultimate by accident.
+  function confused(k, pattern) {
+    const offset = [5, 7, 3, 9, 4, 8, 2, 10, 6, 11][pattern];
+    const bits = k & 4095;
+    return (((bits << offset) | (bits >>> (12 - offset))) & 4095) | (k & 4096);
+  }
+  function effects(g) {
+    const ps = g.players;
+    for (const player of ps) if (player.weak) player.weak--;
+    ps.forEach((p, i) => {
+      if (p.drunk) p.drunk--;
+      if (p.toast) p.toast--;
+
+      if (p.blast) p.blast--;
+      if (p.away) {
+        p.away--;
+        p.hp = Math.min(
+          100,
+          p.beforeHeal + Math.floor(((2 * hz - p.away) * 50) / (2 * hz)),
+        );
+        if (!p.away) {
+          ps[1 - i].weak = 5 * hz;
+          p.flash = 20;
+          p.origin = p.x;
+        }
+      }
+      awaken(p);
+    });
+  }
   function hit(g, i, a, x, y) {
     const p = g.players[i],
       q = g.players[1 - i],
       m = moves[a];
-    if (q.small && !kicks.includes(a)) return;
+    if (q.away || (q.small && !kicks.includes(a))) return;
     const skill = skills[p.id];
     const blocked =
+      a !== "fold" &&
       a !== "shout" &&
       a !== "car" &&
       !q.turnDelay &&
@@ -278,10 +371,8 @@ const Fight = (() => {
     }
     if (a === "fire" && !blocked && skill === "drain" && p.hp)
       p.hp = Math.min(100, p.hp + 2);
-    if (p.big && !blocked) damage *= 2;
-    const absorbed = Math.min(q.horse, damage);
-    q.horse -= absorbed;
-    q.hp = Math.max(0, q.hp - damage + absorbed);
+    deal(p, q, damage);
+    if (a !== "fold") q.launchTime = 0;
     q.knocked = a === "car";
     q.stun =
       a === "shout" ? 72 : blocked ? 8 : launch ? 32 : a === "jab" ? 13 : 17;
@@ -293,7 +384,15 @@ const Fight = (() => {
       q.dy = 11;
       q.stun = 53;
     }
-    g.freeze = blocked ? 1 : launch ? 5 : 3;
+    if (a === "fold") {
+      q.launchTo = q.x >= p.x ? 894 : 66;
+      q.launchTime = 14;
+      q.stun = hz;
+      q.dx = 0;
+      q.dy = 0;
+      q.y = 0;
+    }
+    g.freeze = a === "fold" ? 0 : blocked ? 1 : launch ? 5 : 3;
     g.fx = {
       attack: a,
       x: q.x + (x < q.x ? -36 : 36),
@@ -312,6 +411,7 @@ const Fight = (() => {
       g.intro--;
       return;
     }
+    if (!g.end) effects(g);
     if (!g.end)
       for (const p of g.players) {
         if (p.cooldown) p.cooldown--;
@@ -353,7 +453,14 @@ const Fight = (() => {
     }
     const ps = g.players,
       hits = [];
+    keys = ps.map((p, i) =>
+      p.drunk ? confused(keys[i] || 0, p.pattern) : keys[i] || 0,
+    );
     ps.forEach((p, i) => {
+      if (p.away) {
+        p.prev = keys[i];
+        return;
+      }
       for (const key of ["flash", "roar", "turnDelay"]) if (p[key]) p[key]--;
       if (
         ult[p.id] &&
@@ -366,6 +473,25 @@ const Fight = (() => {
       ) {
         g.used[i] = true;
         switch (ult[p.id]) {
+          case "ТОСТ": {
+            const q = ps[1 - i];
+            p.toast = 5 * hz;
+            p.toastId = g.toastIndex;
+            g.toastIndex = (g.toastIndex + 1) % 10;
+            if (!q.away) {
+              q.drunk = p.toast;
+              q.pattern = p.toastId;
+              q.buffer = 0;
+            }
+            break;
+          }
+          case "СМС":
+            p.away = hz * 2;
+            p.beforeHeal = p.hp;
+            p.guard = p.duck = false;
+            p.walk = p.buffer = 0;
+            p.prev = keys[i];
+            return;
           case "VOYAH":
             g.cars.push({ owner: i, x: -36, hit: false });
             break;
@@ -399,7 +525,7 @@ const Fight = (() => {
       p.x = Math.max(66, Math.min(894, p.x));
     });
     let [l, r] = ps[0].x <= ps[1].x ? ps : [ps[1], ps[0]];
-    if (r.x - l.x < 91 && Math.abs(r.y - l.y) < 100) {
+    if (!l.away && !r.away && r.x - l.x < 91 && Math.abs(r.y - l.y) < 100) {
       l.x = Math.max(66, Math.min(803, (l.x + r.x - 91) / 2));
       r.x = l.x + 91;
     }
@@ -408,14 +534,33 @@ const Fight = (() => {
       const q = ps[1 - i],
         a = p.attack,
         m = moves[a];
-      if (!m || !m[4] || p.hit || p.age < m[1]) return;
-      if (a === "fire") {
+      if (!m || p.hit || p.age < m[1] || p.away) return;
+      if (a === "spill") {
+        g.pools = g.pools.filter((pool) => pool.owner !== i);
+        g.pools.push({
+          x: Math.min(894, Math.max(66, p.x + p.dir * 105)),
+          owner: i,
+          until: g.tick + hz * 4,
+          next: g.tick,
+        });
+        p.hit = true;
+        return;
+      }
+      if (!m[4]) return;
+      if (a === "fold") {
+        p.hit = true;
+        p.blast = 25;
+        hits.push([i, a, p.x, 118]);
+        return;
+      }
+      if (a === "fire" || a === "spit") {
         const egg = skills[p.id] === "egg";
         g.shots.push({
           x: p.x + p.dir * (egg ? 32 : 68),
           v: p.dir * (egg ? 7 : 10),
           owner: i,
           egg,
+          food: a === "spit",
           born: g.tick,
         });
         p.hit = true;
@@ -439,22 +584,38 @@ const Fight = (() => {
       s.x += s.v;
       let q = ps[1 - s.owner];
       if (s.egg && g.tick - s.born < 9) return true;
-      if (Math.abs(q.x - s.x) < 42 && q.y < 116) {
+      if (!q.away && Math.abs(q.x - s.x) < 42 && q.y < 116) {
         if (s.egg)
           g.splats.push({ x: s.x, y: 354, tick: g.tick, owner: s.owner });
-        hits.push([s.owner, "fire", s.x, 116]);
+        hits.push([s.owner, s.food ? "spit" : "fire", s.x, 116]);
         return false;
       }
       return s.x > 0 && s.x < 960;
     });
     for (const car of g.cars) {
       const target = ps[1 - car.owner];
-      if (!car.hit && car.x >= target.x - 32) {
+      if (!target.away && !car.hit && car.x >= target.x - 32) {
         car.hit = true;
         hits.push([car.owner, "car", target.x - 60, 65 + target.y]);
       }
     }
     for (const h of hits) hit(g, ...h);
+    g.pools = g.pools.filter((pool) => pool.until > g.tick);
+    for (const pool of g.pools) {
+      const q = ps[1 - pool.owner];
+      if (
+        !q.away &&
+        !q.small &&
+        !q.y &&
+        Math.abs(q.x - pool.x) <= 71 &&
+        g.tick >= pool.next
+      ) {
+        deal(ps[pool.owner], q, 2);
+        pool.next = g.tick + hz / 2;
+        q.burn = g.tick;
+      }
+    }
+    ps.forEach(awaken);
     g.time--;
     if (!g.time || !ps[0].hp || !ps[1].hp) {
       g.winner =
@@ -464,6 +625,11 @@ const Fight = (() => {
             ? 0
             : 1;
       if (g.winner >= 0) g.wins[g.winner]++;
+      for (const player of ps) {
+        player.away = 0;
+        player.toast = 0;
+        player.drunk = 0;
+      }
       g.end = 116;
     }
   }

@@ -102,7 +102,7 @@ test("all fighters have a special and only Jackson can call a car", () => {
     tick(g, 1, 4096);
     assert.equal(g.cars.length, id === F.jackson ? 1 : 0);
     assert.equal(g.used[0], Boolean(F.ult[id]));
-    tick(g, 6);
+    tick(g, id === 11 ? 145 : 6);
     tick(g, 1, 2048);
     assert.ok(F.titles[F.skills[id]]);
     assert.ok(g.players[0].attack);
@@ -237,4 +237,113 @@ test("horse strides depend on travel, voice and arena persist across rounds", ()
   tick(g, 135);
   assert.equal(g.arena, 3);
   assert.equal(g.voice, 0);
+});
+test("toast cycles ten variants and mixes reusable controls for five seconds", () => {
+  for (let i = 0; i < 10; i++) {
+    const g = F.create(5, 1, 2, 0, i);
+    g.intro = 0;
+    tick(g, 1, 4096);
+    const [p, q] = g.players;
+    assert.equal(p.toastId, i);
+    assert.equal(g.toastIndex, (i + 1) % 10);
+    assert.equal(q.drunk, 360);
+    const changes = new Set();
+    for (let n = 0; n < 12; n++) {
+      tick(g, 1, 0, 1 << n);
+      assert.notEqual(q.prev, 1 << n);
+      changes.add(q.prev);
+    }
+    assert.equal(changes.size, 12);
+    tick(g, 348);
+    assert.equal(q.drunk, 0);
+    tick(g, 1, 0, 1);
+    assert.equal(q.prev, 1);
+  }
+});
+test("liquor pool only hurts grounded opponent on the spot, expires", () => {
+  const g = match(5);
+  const [p, q] = g.players;
+  q.x = p.x + 105;
+  tick(g, 10, 2048);
+  assert.equal(q.hp, 98);
+  assert.equal(p.hp, 100);
+  tick(g, 36);
+  assert.equal(q.hp, 96);
+  q.x = 720;
+  tick(g, 40);
+  assert.equal(q.hp, 96);
+  q.x = p.x + 105;
+  tick(g, 1, 0, 4);
+  assert.equal(q.hp, 96);
+  q.x = 720;
+  tick(g, 240);
+  assert.equal(g.pools.length, 0);
+});
+test("master form requires both thresholds, replaces spill, stacks exact fractions", () => {
+  const g = match(5);
+  const [p, q] = g.players;
+  p.hp = 31;
+  tick(g, 1);
+  assert.equal(p.master, false);
+  p.energy = 98;
+  p.hp = 30;
+  tick(g, 1);
+  assert.equal(p.master, false);
+  tick(g, 10);
+  assert.ok(p.master);
+  tick(g, 12, 2048);
+  assert.ok(g.shots[0].food);
+  assert.equal(g.pools.length, 0);
+  tick(g, 55);
+  assert.equal(q.hp, 92.5);
+  q.x = p.x + 108;
+  tick(g, 10, 0, 32);
+  assert.equal(p.hp, 28.5);
+  tick(g, 25);
+  assert.ok(p.master);
+});
+test("SMS removes Polekhina, heals over 144 ticks, debuff lasts 360 ticks", () => {
+  for (const id of [0, 1]) {
+    const g = match(id ? 0 : 11, id ? 11 : 0);
+    const p = g.players[id],
+      q = g.players[1 - id];
+    p.hp = 32;
+    const run = (n, k = 0, b = 0) => tick(g, n, id ? b : k, id ? k : b);
+    run(1, 4096, 4096);
+    assert.equal(p.away, 144);
+    run(72, 16);
+    assert.equal(p.attack, "");
+    assert.equal(p.hp, 57);
+    assert.equal(q.weak, 0);
+    run(72);
+    assert.equal(p.hp, 82);
+    assert.equal(q.weak, 360);
+    q.x = p.x + (id ? -105 : 105);
+    run(9, 0, 32);
+    assert.equal(p.hp, 80.5);
+    run(351);
+    assert.equal(q.weak, 0);
+  }
+});
+test("SMS is capped, and pool cannot damage an absent fighter", () => {
+  const g = match(5, 11);
+  const [p, q] = g.players;
+  q.x = p.x + 105;
+  q.hp = 83;
+  tick(g, 1, 2048, 4096);
+  tick(g, 80);
+  assert.equal(q.hp, 100);
+  assert.equal(q.burn, undefined);
+});
+test("Galaxy Fold launches left and right through block and stuns exactly one second", () => {
+  for (const id of [0, 1]) {
+    const g = match(id ? 0 : 11, id ? 11 : 0);
+    const q = g.players[1 - id];
+    tick(g, 11, id ? 256 : 2048, id ? 2048 : 256);
+    assert.equal(q.stun, 72);
+    tick(g, 14);
+    assert.equal(q.x, id ? 66 : 894);
+    tick(g, 58);
+    assert.equal(q.stun, 0);
+  }
 });
