@@ -517,7 +517,7 @@ footer {
 #popup.dock::backdrop {
   background: transparent;
 }
-/* Four staggered rows (4 / 5 / 4 / 4) keep the roster inside the arena. */
+/* Four staggered rows (5 / 5 / 5 / 4) keep the roster inside the arena. */
 #grid {
   display:flex;
   flex-wrap:wrap;
@@ -529,12 +529,7 @@ footer {
   flex:0 0 6.85cqw;
   height:6.42cqw;
 }
-#grid button:first-child, #grid button:nth-child(10), #grid button:nth-child(14) {
-  margin-left:3cqw;
-}
-#grid button:nth-child(4), #grid button:nth-child(13), #grid button:last-child {
-  margin-right:3cqw;
-}
+main[data-arena="5"] { background-image:url(terrace.png) }
 #grid button:focus-visible {outline:.25cqw solid white;z-index:2}
 .hero em {font-size:1.04cqw;line-height:1.55;min-height:3.3cqw}
 .hero span {font-size:2.45cqw;bottom:-4%}

@@ -48,190 +48,6 @@ const Effects = (() => {
 
   // Distinct silhouettes at gameplay size. The origin of every prop is its
   // collision centre. Horizontal props face right and mirror with velocity.
-  function slipper() {
-    box(-27,-13,55,26,"#ff6a42",13);
-    box(-25,-14,49,22,"#ffe5ac",10);
-    poly("#ff5136", [0,-14, 14,-17, 18,-11, 16,9, 3,13, -2,7]);
-    line("#fff1b7",3, 5,-10, 4,7);
-    line("#f6af65",2,-18,-6,-10,-6);
-  }
-  function fridge() {
-    box(-30,-50,60,101,"#566480",5);
-    box(-30,-50,50,33,"#c0f9f8",4);
-    box(-30,-16,50,64,"#caebf7",4);
-    line("#fff",4,-25,-44,12,-44);
-    line("#fff",3,-25,-7,-25,38);
-    for(const y of [-40,-10]) box(-22,y,5,17,"#7193ae");
-    box(-10,-8,19,23,"#ffdc6b",1);
-    line("#b06436",2,-7,0,4,0,-7,5,1,5);
-    oval(0,-8,4,4,"#ff474d");
-    box(-4,-38,11,8,"#4caee9");
-    rect(23,-44,3,84,"#8498b7");
-  }
-  function taxi(t) {
-    poly("#ffad0b",[-65,10,-61,-6,-38,-11,-22,-31,17,-31,41,-10,
-      60,-6,67,7,67,17,-65,17]);
-    poly("#31405e", [-28,-12,-19,-26,13,-26,31,-12]);
-    line("#86d3e6",3,-18,-21,-8,-21);
-    line(ink,4,0,-26,0,-12);
-    box(-13,-39,23,9,"#ffef9c");
-    for(let i=0;i<10;i++) rect(-21+i*4,-5+(i%2)*4,4,4,ink);
-    box(51,-4,12,8,snow);
-    box(-66,-3,10,7,"#ff3e42");
-    box(-67,10,136,7,"#5b7192");
-    for (const x of [-40,39]) {
-      oval(x,15,14,14,ink);
-      oval(x,15,9,9,"#a4ced5");
-      line("#fff",3,x+6*sin(t),15+6*cos(t),x-6*sin(t),15-6*cos(t));
-    }
-  }
-  function melon() {
-    oval(0,0,29,25,"#24714a");
-    for(let i=-1;i<=1;i++) oval(i*15,0,5,i?18:23,"#9fdd48",null);
-    arc(0,0,20,3.8,4.4,"#e8ffc5",4);
-    line("#804732",4,25,0,33,-4,35,-1);
-  }
-  function goose(t) {
-    for(const d of [-1,1]) {
-      const k=sin(t*0.52)*9*d;
-      line("#f69a29",5,0,9,k,21,k+9,21);
-    }
-    oval(-7,1,24,14,snow);
-    line(ink,14,9,3,13,-14,25,-20);
-    line(snow,9,9,3,13,-14,25,-20);
-    oval(23,-21,10,9,snow);
-    poly("#ff9911",[30,-23,48,-17,30,-15]);
-    line(ink,3,23,-25,29,-22);
-    oval(25,-21,1.8,1.8,ink,null);
-    const y=-15+13*sin(t*0.39);
-    poly("#d4e5e9",[3,-1,-31,y-4,-23,y+5,-30,y+5,-17,8,2,6]);
-  }
-  function oven(t) {
-    box(-36,-24,72,48,"#d4d7de");
-    box(-30,-18,46,36,"#303143");
-    const glow = 0.5 + 0.4 * cos(t*0.23);
-    oval(-7,1,16,11,"rgba(255,111,10,"+glow+")",null);
-    poly("#ffda45",[-6,-15,-15,2,-7,2,-10,15,3,-4,-4,-4],null);
-    box(21,-18,10,8,"#77ffe0");
-    for (const y of [-3,10]) oval(26,y,5,5,"#9aa7ad");
-  }
-  function chair(t) {
-    box(-22,-36,19,43,"#6246af",8);
-    line("#c49bff",3,-17,-30,-17,-10);
-    line(ink,6,0,5,0,23,-19,27,0,23,19,27);
-    line("#bed8e3",2,0,5,0,23,-19,27,0,23,19,27);
-    box(-20,-2,43,11,"#966cf4",4);
-    line(ink,4,3,-3,3,-14,15,-14);
-    for(const x of [-19,0,19]) {
-      oval(x,29,5,5,"#587184");
-      oval(x+sin(t)*2,29+cos(t)*2,1.6,1.6,snow,null);
-    }
-  }
-  function piano() {
-    box(-46,-36,92,55,"#51283a");
-    box(-40,-31,80,40,"#854652");
-    box(-48,-8,96,23,"#fff8df");
-    for(let j=1;j<12;j++) {
-      const x=-48+j*8;
-      rect(x,-7,1,21,ink);
-      if(![3,7,10].includes(j))rect(x-2,-8,5,13,ink);
-    }
-    for (const x of [-44,34]) box(x,15,10,20,"#703744");
-    line("#ffdc7f",3,-36,-22,35,-22);
-    oval(0,-21,10,6,"#ffcc6d");
-  }
-  function keyboard() {
-    box(-40,-15,80,30,"#464867",4);
-    for(let j=0;j<3;j++)
-      for(let i=0;i<10;i++)
-        rect(-36+i*7.4,-11+j*6,5,4,["#fa809f","#ffd14d","#70e9fa"][j]);
-    rect(-15,8,32,4,snow);
-  }
-  function bag(t) {
-    oval(0,-12,14,18,null,ink,9);
-    oval(0,-12,14,18,null,snow,4);
-    poly("#f6f1e4",[-23,-13,23,-13,27,19,19,26,-18,26,-26,20]);
-    rect(-21,-7,43,9,"#f14637");
-    rect(-21,4,43,12,"#6fb839");
-    oval(0,5,14,14,snow);
-    c.save();
-    c.rotate(0.1*sin(t));
-    poly("#ee3831",[-8,-5,7,-5,7,0,-2,0,-2,2,7,2,6,9,-7,9,-7,5,2,5,2,4,-8,4],null);
-    c.restore();
-  }
-  function banana() {
-    poly("#ffe047",[-32,3,-22,8,-9,4,1,-17,6,-18,10,1,23,5,34,-1,
-      28,10,14,14,3,10,1,18,-10,18,-4,10,-20,15,-31,10]);
-    line("#fff3a0",3,-18,10,-7,4,1,-7,7,4,18,8);
-    line("#814124",4,3,-17,2,-23);
-  }
-  function remote() {
-    box(-12,-27,24,54,"#333843",6);
-    oval(-5,-19,3,3,"#ff4747",null);
-    oval(0,-5,8,8,"#757e95");
-    oval(0,-5,3,3,"#7ce4ea");
-    for(let j=0;j<3;j++)
-      for(let i=0;i<3;i++)rect(-7+6*i,6+j*5,3,3,snow);
-  }
-  function clock(t) {
-    line(ink,5,-12,12,-16,21,0,0,16,21);
-    for(const d of [-1,1])
-      oval(d*15,-16,12,8,"#fb384e",ink,3,d*0.65);
-    oval(0,0,21,21,"#ef475f");
-    oval(0,0,16,16,snow);
-    line(ink,3,0,-11,0,0,sin(t*0.55)*12,-cos(t*0.55)*12);
-    for(const d of [-1,1])line("#ffdf39",3,d*24,-8,d*34,-15,d*30,-6,d*40,-10);
-  }
-  function duck(t) {
-    oval(0,10,40,25,"#ffcb1e");
-    poly("#ffcc1b",[-30,17,-46,-6,-23,0],ink);
-    oval(16,-17,23,22,"#ffe12d");
-    oval(-6,13+sin(t*0.34)*3,20,10,"#ff9b0a","#bd6c23",2,-0.26);
-    oval(27,-22,5,6,ink);
-    oval(28,-24,2,2,"#fff",null);
-    poly("#ff7012",[33,-15,55,-16,49,-7,35,-6]);
-    arc(16,-17,16,3.85,4.55,snow,4);
-  }
-  function satellite(t) {
-    // Corona and heat streaks follow the falling chassis, not the reticle.
-    for(let i=0;i<5;i++){
-      const x=(i-2)*9;
-      const h=65+47*cos(11*i+t*0.4);
-      poly(i%2?"#ffd032aa":"#f95417ac",[x-13,0,x+6,-h,x+15,0],null);
-    }
-    c.rotate(0.17*sin(t*0.28));
-    for(const d of [-1,1]) {
-      c.save();
-      c.scale(d,1);
-      box(14,-4,18,8,"#a4bbc8");
-      box(29,-19,53,38,"#b6e8fe");
-      for(let j=0;j<4;j++)for(let i=0;i<3;i++)
-        rect(32+12*j,-16+11*i,10,9,(i+j)%3===0?"#326aba":"#243372");
-      line("#fff9",3,40,13,57,-14);
-      c.restore();
-    }
-    box(-21,-28,42,49,"#ffbf3d",4);
-    box(-22,-29,44,10,"#73888f");
-    box(-23,12,46,10,"#d1d6db");
-    for(let j=-1;j<2;j++)line("#de7221",3,j*12,-15,j*12,6);
-    arc(0,21,24,0,Math.PI,"#27122d",9);
-    arc(0,21,24,0,Math.PI,"#dbe9f5",5);
-    line(ink,4,0,20,0,50);
-    oval(0,50,5,5,"#fa3c63");
-    star(-14,-18,8,snow);
-  }
-  function bottle() {
-    c.rotate(0.8);
-    box(-6,-28,12,20,"#a4e7fd");
-    box(-7,-30,14,7,"#4088c5");
-    box(-14,-14,28,44,"#c0f1ff",6);
-    box(-14,-5,28,23,snow,0,"#3362a3",2);
-    rect(-14,12,28,4,"#e73541");
-    line("#fff",3,-8,21,-8,24);
-    for(let j=0;j<3;j++)
-      line("#316abd",2,7*cos(j*1.05),4+7*sin(j*1.05),
-        -7*cos(j*1.05),4-7*sin(j*1.05));
-  }
   function chip(t) {
     c.scale(max(0.36, abs(cos(t*0.4))),1);
     oval(0,0,12,12,"#e83048");
@@ -335,11 +151,20 @@ const Effects = (() => {
       c.restore();
     }
   }
-  const props = {
-    slipper, fridge, taxi, melon, goose, microwave:oven, chair, piano,
-    keyboard, bag, banana, remote, alarm:clock, duck, satellite, ice:bottle,
-    burp, wind, food:spit, chip,
-  };
+  // The dimensions follow the collision radii, not the source sheet size.
+  const props={burp,wind,food:spit,chip};
+  const items=["slipper","fridge","taxi","melon","goose","microwave","chair","piano",
+    "keyboard","bag","banana","remote","alarm","duck","satellite","ice"];
+  const spans=[51,149,164,64,100,92,105,166,81,73,71,84,86,143,184,76];
+  items.forEach((name,index)=>{
+    props[name]=t=>{
+      const img=actions[3][index], scale=spans[index]/max(img.width,img.height);
+      const w=img.width*scale,h=img.height*scale;
+      const bounce=["goose","duck","taxi"].includes(name)?-abs(sin(t*.32))*5:0;
+      c.imageSmoothingEnabled=false;
+      c.drawImage(img,-w/2,-h/2+bounce,w,h);
+    };
+  });
   const rotations={slipper:0.21, melon:0.16, ice:0.24, food:0.22, keyboard:0.31, remote:0.3, chip:0.25};
   const falls = ["satellite","fridge","piano"];
   const propTint = {

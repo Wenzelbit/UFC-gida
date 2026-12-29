@@ -12,7 +12,7 @@ async function check() {
   const errors = [];
   let browser;
   try {
-    browser = await chromium.launch({channel:"chrome", headless:true});
+    browser = await chromium.launch({...(process.env.CHROME_PATH?{executablePath:process.env.CHROME_PATH}:{channel:"chrome"}), headless:true});
     async function player() {
       const page = await browser.newPage({ viewport:{ width:1280, height:720 } });
       page.on("pageerror", e => errors.push(e.message));
@@ -21,7 +21,7 @@ async function check() {
       await page.goto(url);
       await page.waitForSelector("#start:enabled");
       await page.evaluate(() => document.fonts.ready.then(() => true));
-      assert.equal(await page.locator("#grid button").count(), 17);
+      assert.equal(await page.locator("#grid button").count(), 19);
       return page;
     }
     const a=await player();
@@ -49,13 +49,36 @@ async function check() {
       await a.waitForFunction(name=>g.players[0].attack===name,attack);
       await a.waitForFunction(()=>!g.players[0].attack);
     }
+    // Check both physical bindings for the extra hold action, then the
+    // alternate ultimate. Start far apart so no accidental hit interrupts it.
+    for(const [side,key] of [[0,"f"],[1,"Numpad8"]]){
+      await a.evaluate(side=>{
+        g=Fight.create(11,11);g.intro=0;g.players[side].hp=50;
+      },side);
+      await a.keyboard.down(key);
+      await a.waitForFunction(i=>g.players[i].smoking&&g.players[i].hp>50,side);
+      await a.keyboard.up(key);
+      await a.waitForFunction(i=>!g.players[i].smoking,side);
+    }
     await a.evaluate(()=>{
+      g=Fight.create(8,14);g.intro=0;
+      g.players.forEach(p=>p.meter=100);
+    });
+    for(const [duck,ult] of [["s","r"],["k","Numpad9"]]){
+      await a.keyboard.down(duck);await a.keyboard.press(ult);await a.keyboard.up(duck);
+    }
+    await a.waitForFunction(()=>g.players[0].horse&&g.players[1].big);
+    await a.evaluate(()=>{
+      if (!actions.every(row=>row.every(img=>img.width>5&&img.height>5))) throw Error("Action crop");
       if (!sprites.every(row=>row.every(img=>img.width>5&&img.height>5))) throw Error("Sprite crop");
       for(let id=0;id<Fight.names.length;id++) {
         g=Fight.create(id,(id+1)%Fight.names.length);
         g.intro=0;
         g.players[0].x=330;g.players[1].x=460;
         g.players[0].meter=100;
+        for(const attack of ["low","sweep"]){
+          const p=g.players[0];p.attack=attack;p.age=Fight.moves[attack][1];render();p.attack="";p.age=0;
+        }
         for(let t=0;t<270;t++){
           Fight.step(g,[t===0?2048:t===65?4096:0,0]);
           if(t%24===0) render();
@@ -83,7 +106,7 @@ async function check() {
     await a.locator("#home").click();
     await b.waitForFunction(()=>!g && document.querySelector("#popup").open);
     assert.deepEqual(errors,[]);
-    console.log("17 fighters, 3 viewports, arrows, quick match, synchronized hit and disconnect OK");
+    console.log("19 fighters, 3 viewports, arrows, F/Num8, both alt ultimates, quick match, synchronized hit and disconnect OK");
   } finally {
     await browser?.close();
     host.close();

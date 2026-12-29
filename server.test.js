@@ -151,7 +151,7 @@ test("rematch requires both votes, resets controls, preserves fighters and arena
     return g;
   } };
   const { stream, directory } = await fixture(t, { fight, rematchMs: 650 });
-  const a = await stream(0, "create", { visibility: "public", arena: 3 });
+  const a = await stream(0, "create", { visibility: "public", arena: 5 });
   const b = await stream(1, "join", { code: a.code });
   await Promise.all([a.nextGame(g => g.done), b.nextGame(g => g.done)]);
   await a.input(1, 0, true);
@@ -160,7 +160,7 @@ test("rematch requires both votes, resets controls, preserves fighters and arena
   await b.input(1, 0, true);
   const again = await a.nextGame(g => !g.done);
   assert.deepEqual(again.ids, [0, 1]);
-  assert.equal(again.arena, 3);
+  assert.equal(again.arena, 5);
   assert.equal(again.tick, 0);
   assert.deepEqual(again, await b.nextGame(g => !g.done));
   assert.match((await a.until(m => m.error)).error, /реванша/);

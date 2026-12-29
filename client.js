@@ -33,7 +33,7 @@ const arenaNames = [
   "СНЕЖНЫЙ ХРАМ",
   "НОЧНОЙ ОФИС",
   "ДИКИЙ ЗАПАД",
-  "НПО НА ЛУНЕ",
+  "НПО НА ЛУНЕ","ВИТРАЖНАЯ ТЕРРАСА",
 ];
 let arena = 4,
   voice = Math.floor(Math.random() * 5);
@@ -124,6 +124,392 @@ function cut(img, x, y, w, h) {
   out.getContext("2d").drawImage(img, -x - left, -y - top);
   return out;
 }
+// Shin outlines and shoe labels in the original four Belonozhko pose frames.
+const kit = [
+  [
+    [
+      [9, 257, 32, 260, 61, 214, 36, 201],
+      [129, 258, 166, 255, 158, 201, 125, 203],
+    ],
+    [
+      [17, 274, 0],
+      [158, 272, 0],
+    ],
+  ],
+  [
+    [
+      [9, 235, 41, 249, 84, 214, 70, 190],
+      [170, 248, 207, 244, 191, 180, 156, 187],
+    ],
+    [
+      [24, 260, 0.48],
+      [202, 261, 0],
+    ],
+  ],
+  [
+    [
+      [32, 249, 66, 253, 84, 197, 54, 190],
+      [220, 77, 220, 110, 156, 124, 151, 95],
+    ],
+    [
+      [56, 277, 0],
+      [239, 79, -1.55],
+    ],
+  ],
+  [
+    [
+      [10, 195, 43, 201, 76, 151, 42, 148],
+      [107, 190, 139, 201, 174, 152, 152, 142],
+    ],
+    [
+      [17, 214, 0],
+      [130, 209, 0],
+    ],
+  ],
+];
+function socks(img, i) {
+  const o = img.getContext("2d"),
+    pixels = o.getImageData(0, 0, img.width, img.height),
+    a = pixels.data;
+  for (const [x, y, u, v, r, s, t, h] of kit[i][0]) {
+    const mask = new Path2D();
+    mask.moveTo(x, y);
+    mask.lineTo(u, v);
+    mask.lineTo(r, s);
+    mask.lineTo(t, h);
+    mask.closePath();
+    for (let j = Math.min(s, h); j <= Math.max(y, v); j++)
+      for (let k = Math.min(x, t); k <= Math.max(u, r); k++) {
+        const n = 4 * (j * img.width + k);
+        if (!a[n + 3] || !o.isPointInPath(mask, k, j)) continue;
+        const light = a[n] * 0.64 + a[n + 1] * 0.36;
+        if (light < 45) continue;
+        a[n] = light * 0.8 + 62;
+        a[n + 1] = a[n] + 4;
+        a[n + 2] = a[n] + 15;
+      }
+  }
+  o.putImageData(pixels, 0, 0);
+}
+function trainers(p, pose, x, y, w, h, img, extra) {
+  (pose===4 ? [[img.width*.26,img.height*.94,0],[img.width*.91,img.height*.64,0]] : kit[pose][1]).forEach(([u, v, angle], i) => {
+    c.save();
+    c.translate(
+      x + (w * u) / img.width + (i && (pose === 2 || pose===4) ? extra : 0),
+      y + (h * v) / img.height,
+    );
+    c.rotate(angle);
+    c.scale(p.dir, 1);
+    c.fillStyle = "#10111d";
+    c.beginPath();
+    c.roundRect(-17, -6, 34, 12, 4);
+    c.fill();
+    c.font = "bold 10px sans-serif";
+    c.textAlign = "center";
+    c.textBaseline = "middle";
+    c.fillStyle = i ? "#91eaff" : "#ffcf98";
+    c.fillText(i ? "codex" : "Claude", 0, 0, 32);
+    c.restore();
+  });
+}
+const priest = [];
+function censer(p, img, x, y, w, h) {
+  const [u, v] = [
+    [0.53, 0.26],
+    [0.84, 0.5],
+    [0.96, 0.21],
+    [0.48, 0.21],
+    [0.47, 0.38],
+    [0.49, 0.33],
+    [0.77, 0.16],
+    [0.73, 0.27],
+    [0.88, 0.05],
+  ][priest.indexOf(img)] || [.4,.25];
+  c.save();
+  c.translate(x + u * w, y + v * h);
+  c.rotate(0.28 * Math.sin(g.tick * 0.13) - (p.attack?.length ? 0.62 : 0));
+  c.lineWidth = 1.6;
+  c.strokeStyle = "#ffe5a0";
+  for (const dx of [-10, 0, 10]) {
+    c.beginPath();
+    c.moveTo(0, 0);
+    c.lineTo(dx, 44);
+    c.stroke();
+  }
+  c.translate(0, 46);
+  c.shadowColor = "#ff9126";
+  c.shadowBlur = 10;
+  const gold = c.createLinearGradient(-12, 0, 12, 0);
+  ["#6d3217", "#ffc453", "#fffacc", "#ae5609", "#ffda62"].forEach((col, i) =>
+    gold.addColorStop(i / 4, col),
+  );
+  c.fillStyle = gold;
+  c.beginPath();
+  c.ellipse(0, 0, 11, 14, 0, 0, Math.PI * 2);
+  c.fill();
+  c.fillRect(-13, -3, 26, 4);
+  c.fillRect(-5, 12, 10, 4);
+  for (let j = -1; j < 2; j++) ball(j * 5, 4, 1.7, "#682000");
+  for (let j = 0; j < 10; j++) {
+    const t = (g.tick + j * 6) % 60;
+    ball(
+      9 + Math.sin(t * 0.15) * 6,
+      -t,
+      2 + t * 0.09,
+      "rgba(255,244,221," + (0.48 - t * 0.008) + ")",
+    );
+  }
+  c.restore();
+}
+const prayerLine = "Господи, услышь!";
+const synth = window.speechSynthesis;
+let praying = false;
+function voicePrayer() {
+  const active = g.players.some((p) => p.prayer) && !g.end;
+  if (active && !praying && enabled && synth) {
+    const voice = synth
+      .getVoices()
+      .find((v) => v.localService && /^ru([-_]|$)/i.test(v.lang));
+    if (voice) {
+      const line = new SpeechSynthesisUtterance(prayerLine);
+      line.voice = voice;
+      line.lang = voice.lang;
+      line.rate = 1.2;
+      line.pitch = 0.84;
+      synth.speak(line);
+    }
+  }
+  praying = active;
+}
+function blessing(p) {
+  if (p.prayer) {
+    label(prayerLine, p.x < 160 ? 160 : Math.min(800, p.x), 222, 17, "#ffe5a0");
+    c.save();
+    c.strokeStyle = "#ffdc75";
+    c.lineWidth = 3;
+    c.shadowBlur = 14;
+    c.shadowColor = "gold";
+    c.beginPath();
+    c.ellipse(p.x, 465, 65, 13, 0, 0, Math.PI * 2 * (1 - p.prayer / Fight.hz));
+    c.stroke();
+    c.restore();
+  }
+  if (p.tea)
+    for (let i = 0; i < 5; i++) {
+      const t = (g.tick + i * 18) % 90,
+        u = p.x + 55 * Math.sin(i * 12.3 + t * 0.04),
+        v = 460 - p.y - 2 * t;
+      rect(u - 5, v - 1, 11, 3, "#55ffab");
+      rect(u - 1, v - 5, 3, 11, "#55ffab");
+    }
+  if (!p.bolt) return;
+  c.save();
+  c.globalAlpha = Math.min(1, p.bolt / 10);
+  const bottom = 365 - p.y;
+  c.shadowBlur = 24;
+  c.shadowColor = "#508bff";
+  c.lineJoin = "round";
+  for (let j = 0; j < 3; j++) {
+    c.beginPath();
+    for (let i = 0; i <= 22; i++) {
+      const dx =
+        (22 - i) * (j - 1) * 4 +
+        Math.sin(i * 37 + j * 4 + Math.floor(g.tick / 3) * 11) *
+          24 *
+          (i === 22 ? 0 : 1);
+      c.lineTo(p.x + dx, (bottom * i) / 22);
+    }
+    c.strokeStyle = "#539cff";
+    c.lineWidth = j ? 3 : 12;
+    c.stroke();
+    c.strokeStyle = "white";
+    c.lineWidth = j ? 1 : 5;
+    c.stroke();
+  }
+  c.restore();
+}
+
+const kuzin = [];
+// Fixed 5×7 Cyrillic matrix. Keep the route readable when the bus faces left.
+function routeSign() {
+  const glyphs = {
+    К: [17, 18, 20, 24, 20, 18, 17],
+    А: [14, 17, 17, 31, 17, 17, 17],
+    Л: [7, 9, 9, 9, 9, 9, 17],
+    У: [17, 17, 17, 15, 1, 2, 12],
+    Г: [31, 16, 16, 16, 16, 16, 16],
+    В: [30, 17, 17, 30, 17, 17, 30],
+    О: [14, 17, 17, 17, 17, 17, 14],
+    Р: [30, 17, 17, 30, 16, 16, 16],
+    Т: [31, 4, 4, 4, 4, 4, 4],
+    Ы: [17, 17, 17, 29, 21, 21, 29],
+    Н: [17, 17, 17, 31, 17, 17, 17],
+    С: [14, 17, 16, 16, 16, 17, 14],
+    "-": [0, 0, 0, 31, 0, 0, 0],
+  };
+  const sign = canvas(110, 15),
+    pen = sign.getContext("2d");
+  pen.fillStyle = "#090922";
+  pen.fillRect(0, 0, 110, 15);
+  pen.fillStyle = "#a5a9df";
+  pen.fillRect(1, 1, 108, 13);
+  pen.fillStyle = "#18142b";
+  pen.fillRect(2, 2, 106, 11);
+  let x = 5;
+  for (const char of "КАЛУГА - ВОРОТЫНСК") {
+    if (char === " ") {
+      x += 3;
+      continue;
+    }
+    glyphs[char].forEach((bits, y) => {
+      pen.fillStyle = y < 4 ? "#fff1a8" : "#ffba42";
+      for (let j = 0; j < 5; j++)
+        if (bits & (16 >> j)) pen.fillRect(x + j, 4 + y, 1, 1);
+    });
+    x += 6;
+  }
+  return sign;
+}
+const route = routeSign();
+let paz;
+let busPhase = 0;
+function busArrival(p, i) {
+  const t = 270 - g.intro;
+  const phase = t < 58 ? 1 : t < 118 ? 2 : 3;
+  if (phase !== busPhase) {
+    busPhase = phase;
+    if (phase === 2) sound(600, 0.39, true);
+    else {
+      sound(117, 0.88);
+      sound(72, 0.95);
+    }
+  }
+  const scale = g.ids.every((id) => id === 18) ? 0.78 : 1;
+  const w = 548 * scale,
+    h = (w * paz.height) / paz.width;
+  const center = p.x + p.dir * (scale < 1 ? -5 : 26);
+  const start = i ? 960 + w / 2 : -w / 2;
+  const x =
+    t < 58
+      ? center + (start - center) * (1 - t / 58) ** 2
+      : t < 118
+        ? center
+        : center + (start - center) * ((t - 118) / 62) ** 2;
+  c.save();
+  c.translate(Math.round(x), Math.round(472 - h));
+  c.imageSmoothingEnabled = false;
+  c.scale(scale, scale);
+  c.save();
+  c.scale(p.dir, 1);
+  c.drawImage(paz, -274, 0, 548, h / scale);
+  c.restore();
+  c.drawImage(route, -94 * p.dir - 110, 24, 220, 30);
+  c.restore();
+}
+const spraySound = [false, false];
+function mist(p, i) {
+  const self = p.buffTime > 5 * Fight.hz - 31;
+  const spray = p.attack === "perfume" && p.age >= 5 && p.age < 32;
+  if ((spray || self) && !spraySound[i]) sound(2600, 0.32, true);
+  spraySound[i] = spray || self;
+  if (!spray && !self && !p.poison) return;
+  c.save();
+  c.translate(p.x, 470 - p.y);
+  c.scale(p.dir, 1);
+  for (let n = 0; n < 90; n++) {
+    const f = ((g.tick * 3 + n * 19) % 90) / 90;
+    const angle = n * 5.7;
+    const dist = f * Math.min(238, Math.max(0, p.age - 4) * 36);
+    const x = spray ? 73 + dist : Math.cos(angle) * (self ? 54 : 69);
+    const y = spray
+      ? -189 + dist * (0.25 + 0.34 * Math.sin(angle))
+      : self
+        ? -165 + Math.sin(angle) * f * 88
+        : -f * 225;
+    c.globalAlpha = (1 - f) * 0.85;
+    rect(
+      x,
+      y,
+      n % 5 ? 3 : 6,
+      n % 5 ? 3 : 6,
+      self ? "#ffe784" : n % 3 ? "#ff8cec" : "#fff",
+    );
+  }
+  c.restore();
+}
+function scentCard(p, i) {
+  if (!p.buffTime) return;
+  const scent = Fight.scents[p.scent];
+  const x =
+    g.players[1 - i].buffTime || p.buff === "ghost"
+      ? i
+        ? 739
+        : 221
+      : Math.max(211, Math.min(749, p.x));
+  c.save();
+  c.translate(x, 205);
+  rect(-202, -30, 404, 58, "#15091ff0");
+  rect(-202, -30, 404, 2, "#f7ce80");
+  label(scent.name, 0, -7, 16, "#ffe7b0");
+  label(
+    scent.buff + "  •  " + Math.ceil(p.buffTime / Fight.hz) + " С",
+    0,
+    17,
+    18,
+    "#f4a3ff",
+  );
+  rect(-202, 26, (404 * p.buffTime) / (Fight.hz * 5), 3, "#f096ff");
+  c.restore();
+}
+// Grayscale the entire stage, then paint only the marked fighter and censer in color.
+const accent = canvas(960, 540);
+accent.style.cssText = "pointer-events:none;backdrop-filter:grayscale(1)";
+accent.hidden = true;
+ctx.canvas.after(accent);
+let gold = [];
+function judgment() {
+  const caster = g.players.findIndex((p) => p.judgment);
+  accent.hidden = caster < 0;
+  if (caster < 0) return;
+  c = accent.getContext("2d");
+  c.clearRect(0, 0, 960, 540);
+  c.save();
+  if (g.freeze) c.translate(Math.sin(g.tick * 4) * 4, Math.cos(g.tick * 3) * 3);
+  fighter(g.players[1 - caster], 1 - caster);
+  c.restore();
+  c.save();
+  c.globalCompositeOperation = "source-atop";
+  rect(0, 0, 960, 540, "#ff0013a8");
+  c.restore();
+  for (const [transform, args] of gold) {
+    c.save();
+    c.setTransform(transform);
+    censer(...args);
+    c.restore();
+  }
+  c = ctx;
+}
+
+
+const poses = [], actions = [];
+// Artwork has uneven gutters. Split on the empty strips before alpha trimming.
+const layouts=[
+  [[0,400,811,1254],[0,412,838,1254]],
+  [[0,390,818,1254],[0,415,832,1254]],
+  [[0,412,844,1254],[0,325,744,1254],[0,412,775,1254]],
+  [[0,324,619,946,1254],[0,315,636,928,1254]],
+  [[0,431,803,1254],[0,408,847,1254]],
+  [[0,309,614,933,1254],[0,312,625,940,1254]],
+];
+function splitSheet(image, [xs,ys,last] = [[0,418,836,1254],[0,418,836,1254]]) {
+  const cells=[];
+  for(let row=0; row<ys.length-1; row++){
+    const edges=last && row===ys.length-2?last:xs;
+    for(let col=0;col<edges.length-1;col++)
+      cells.push(cut(image,edges[col],ys[row],edges[col+1]-edges[col],ys[row+1]-ys[row]));
+  }
+  return cells;
+}
 function roster(images, overrides) {
   // Existing slots keep their atlas coordinates, including the drone at portraits[16].
   for (const [n, img] of images.slice(0, 4).entries()) {
@@ -148,22 +534,22 @@ function roster(images, overrides) {
     heads[id]=cells.shift();
     sprites[id]=cells;
   }
+  sprites[1].forEach(socks);
+  sprites[17]=[priest[0],priest[2],priest[3],priest[4]];
+  sprites[18]=kuzin.slice(0,4);
   for(const [id, name] of Fight.names.entries()) {
     const idle = sprites[id][0], shot=canvas(632,627), o=shot.getContext("2d");
     o.imageSmoothingEnabled=false;
     const size=idle.height*.55;
-    if (updated.includes(id)) {
-      const w=heads[id].width*600/heads[id].height;
-      o.drawImage(heads[id],(632-w)/2,4,w,600);
-    } else o.drawImage(idle,(idle.width-size)/2,0,size,size,0,0,632,627);
-    Cast.portrait(shot,id,false);
+    o.drawImage(idle,(idle.width-size)/2,0,size,size,0,0,632,627);
+
     photos.push(shot);
     const b=document.createElement("button");
-    b.dataset.id=id;b.title=name;
+    b.dataset.id=id;b.title=id===17?"Сергей Моисеев":id===18?"Никита Кузин":name;
     b.setAttribute("aria-label",name);
     const thumb=canvas(138,138), src=heads[id],w=Math.min(150,144*src.width/src.height);
     thumb.getContext("2d").drawImage(src,(138-w)/2,3,w,144);
-    Cast.portrait(thumb,id,true);
+
     b.appendChild(thumb);b.onclick=()=>select(id);
     $("#grid").appendChild(b);
   }
@@ -216,8 +602,15 @@ function cycle(d) {
       ids[(ids.indexOf(side ? opponent : pick) + ids.length + d) % ids.length],
     );
 }
-Promise.all([...portraits, ...team, ride, artRoster].map(prepare)).then((images) => {
-  heads.push(...images.slice(0, 17));
+Promise.all([...portraits, ...team, ride, artRoster, specialSheet,priestSheet,kuzinSheet,pazSheet,duoHeads,...actionSheets].map(prepare)).then((images) => {
+  actions.push(...images.splice(-actionSheets.length).map((sheet,i)=>splitSheet(sheet,layouts[i])));
+  const faces=images.pop(), bus=images.pop();
+  paz=cut(bus,0,0,bus.width,bus.height);
+  kuzin.push(...splitSheet(images.pop()));
+  priest.push(...splitSheet(images.pop()));
+  poses.push(...splitSheet(images.pop()));
+  heads.push(...images.slice(0, 17),cut(faces,0,0,887,887),cut(faces,887,0,887,887));
+  FXAudio.setKwon(Balance.toasts.map((_,i)=>`toast${i}.wav`));
   roster(images.slice(17),images.at(-1));
   const atlas = images.at(-2);
   for (let j = 0; j < 4; j++)
@@ -284,7 +677,7 @@ $("#full").onclick = () =>
   document.fullscreenElement
     ? document.exitFullscreen()
     : document.documentElement.requestFullscreen();
-$("#sound").onclick = () => {
+$("#sound").onclick = () => {if(enabled)synth?.cancel();
   FXAudio.reset();
   for (const sample of [...clips, ...voices]) sample.muted = enabled;
   $("#sound").classList.toggle("mute", !(enabled = !enabled));
@@ -303,7 +696,7 @@ function dialog(title, detail, label, action) {
   };
   if (!popup.open) popup.showModal();
 }
-function reset() {
+function reset() {accent.hidden=true;synth?.cancel();praying=false;
   FXAudio.reset();
   yell.pause();
   yelling = false;
@@ -451,7 +844,7 @@ window.onblur = () => {
   send();
   if (!online) pause();
 };
-const c = ctx;
+let c = ctx;
 function rect(x, y, w, h, col) {
   c.fillStyle = col;
   c.fillRect(x, y, w, h);
@@ -557,6 +950,11 @@ function splatter(s) {
 }
 let yelling = false;
 function fighter(p,i) {
+  if (p.id === 18 && g.intro > 174) return;
+  if (p.buff === "ghost" && !g.end) {
+    if ((online && seat !== i) || (!online && mode === 0 && i === 1)) return;
+  }
+
   if (p.effects.hide) return;
   c.save();
   Cast.before(p,i);
@@ -576,20 +974,50 @@ function spriteBody(p, i) {
   const pose = active ? (kick ? 2 : 1) : p.duck ? 3 : 0;
   const phase = Math.floor(p.stride / 28) % 4;
   const running = p.horse && p.walk && !p.y && !active && !fallen && !g.end;
-  const img = p.horse
+  const low=active && (p.attack==="low"||p.attack==="sweep") && !p.horse && !p.small && !p.effects.demon;
+  const unique = fallen
+    ? null
+    : low ? (p.id<16?actions[5][p.id]:actions[6][p.id-16])
+    : p.id === 18
+      ? g.end && g.winner === i
+        ? kuzin[8]
+        : p.attack === "perfume"
+          ? kuzin[4]
+          : p.buffTime > 5 * Fight.hz - 25 && !p.attack
+            ? kuzin[5]
+            : p.stun && !p.guard
+              ? kuzin[7]
+              : p.walk && !p.attack && Math.sin(g.tick * 0.23) > 0
+                ? kuzin[6]
+                : null
+      : p.id === 17
+        ? g.end && g.winner === i
+          ? priest[8]
+          : p.prayer
+            ? priest[7]
+            : p.attack === "tea"
+              ? priest[6]
+              : p.stun && !p.guard
+                ? priest[5]
+                : p.walk && !p.attack && !p.duck && Math.sin(g.tick * 0.24) > 0
+                  ? priest[1]
+                  : null
+        : p.attack==="puddle"?poses[7]:p.attack==="fold"?actions[1][p.age<15?3:4]:
+        p.effects.toast?poses[6]:p.effects.demon?poses[p.attack==="food"?5:pose===0&&Math.sin(g.tick*.105)>0?4:pose]:null;
+  const img = unique || (p.horse
     ? running
       ? extras[5 + phase]
       : extras[active ? 1 : 6]
     : p.small
-      ? sprites[p.id][0]
-      : sprites[p.id][pose];
+      ? actions[4][p.attack==="burp"?8:7]
+      : sprites[p.id][pose]);
   const height = p.horse
     ? running
       ? [240, 269, 266, 244][phase]
       : 269
     : p.small
       ? 102
-      : (pose === 3 ? 155 : 220) * (p.big ? 1.52 : 1);
+      : (low ? p.attack==="sweep"?124:177 : pose === 3 ? 155 : 220) * (p.big ? 1.52 : 1);
   const w = (height * img.width) / img.height,
     anchor =
       w *
@@ -601,15 +1029,24 @@ function spriteBody(p, i) {
     g.end < 55;
   if (erase && g.end < 40) return;
   c.save();
+  if (p.buff === "ghost" && p.buffTime < 5 * Fight.hz - 20)
+    c.globalAlpha = mode === 1 ? 0.06 : 0.23;
+  if (p.id === 18 && g.intro > 146) {
+    const f = (g.intro - 146) / 28;
+    c.translate(-p.dir * 57 * f, -Math.sin(f * Math.PI) * 29);
+    c.globalAlpha = 1 - f;
+  }
   if (erase) {
     c.beginPath();
     c.rect(0, 0, 960, (470 * (g.end - 40)) / 15);
     c.clip();
   }
-  c.fillStyle = "#090417ac";
-  c.beginPath();
-  c.ellipse(p.x, 470, w * 0.5, 12, 0, 0, Math.PI * 2);
-  c.fill();
+  if (c === ctx) {
+    c.fillStyle = "#090417ac";
+    c.beginPath();
+    c.ellipse(p.x, 470, w * 0.5, 12, 0, 0, Math.PI * 2);
+    c.fill();
+  }
   if (p.flash) {
     for (const x of [p.x, p.origin]) {
       for (let j = 0; j < 20; j++)
@@ -654,12 +1091,14 @@ function spriteBody(p, i) {
   const x = -anchor,
     y = -height;
   const far = Math.abs(p.x - g.players[1 - i].x);
+  let extension=0;
   if (p.stretch && active && p.attack !== "throw") {
     // Keep the torso and fist or boot intact, extending the sleeve or shin.
     const split = kick ? 0.72 : 0.815;
     const a = Math.round(img.width * split),
       b = a + 5;
     const extra = Math.max(0, Math.min(far,Balance.stats.reach) - (w - anchor) - 10);
+    extension=extra;
     c.drawImage(img, 0, 0, a, img.height, x, y, (a * w) / img.width, height);
     c.drawImage(
       img,
@@ -700,6 +1139,12 @@ function spriteBody(p, i) {
       );
     }
     c.drawImage(img, x, y, w, height);
+  }
+  if (p.id === 1) trainers(p, low ? 4 : pose, x, y, w, height, img, extension);
+  if (p.censer && c === ctx) {
+    if (g.players.some((a) => a.judgment))
+      gold.push([c.getTransform(), [p, img, x, y, w, height]]);
+    else censer(p, img, x, y, w, height);
   }
   if (p.horse && active && kick) {
     c.strokeStyle = "#ffde88";
@@ -800,6 +1245,9 @@ function hud() {
       rect(i?540:420-span,138,span,3,"#ffc043");
     }
     const buffs=[];
+    if(p.tea)buffs.push("ЧАЙ + "+Math.ceil(p.tea/Fight.hz)+" С");
+    if(p.censer)buffs.push("КАДИЛО +5");
+    if(p.poison)buffs.push("ДУХИ −2 • "+Math.ceil(p.poison/Fight.hz)+" С");
     if(p.loan) buffs.push("ДОЛГ "+p.loan.debt+" HP   +"+p.loan.rate+"%   ×"+p.loan.remaining);
     if(p.smoking) buffs.push("ПЕРЕКУР +HP");
     if(p.manaLock&&!p.effects.guardBreak) buffs.push("БЛОК ОТ "+Balance.guard.recoverAt);
@@ -812,7 +1260,7 @@ function hud() {
     for (let j=0;j<Math.min(4,buffs.length);j+=2)
       text(buffs.slice(j,j+2).join("   •   "),155+j*8,13,"#fff2a1");
     const n=g.notices[i];
-    if (n && !g.end && g.tick-n.tick<n.ticks && !g.intro) {
+    if (!p.buffTime && n && !g.end && g.tick-n.tick<n.ticks && !g.intro) {
       const dy=Math.max(0,10-(g.tick-n.tick));
       c.save();c.globalAlpha=Math.min(1,(n.ticks-g.tick+n.tick)/12);
       const sms=p.effects.hide;
@@ -826,7 +1274,7 @@ function hud() {
       rect(origin,y-22+dy,4,29,n.big?"#ff753f":col);
       text(title,y+dy,size,n.big?"#ffe67f":"#fff",12);c.restore();
     }
-    if (p.effects.toast) {
+    if (p.effects.toast || (p.id===5 && g.players[1-i].effects.drunk>3*Fight.hz && p.line!==undefined)) {
       const toast=Balance.toasts[p.line];
       rect(82,419+i*34,796,30,"#1d1027f0");
       label(toast,480,440+i*34,16,"#ffdf82");
@@ -841,7 +1289,7 @@ function hud() {
 }
 
 function render() {
-  FXAudio.update();
+  gold=[]; FXAudio.update();
   c.clearRect(0, 0, 960, 540);
   c.save();
   if (g.freeze) c.translate(Math.sin(g.tick * 4) * 4, Math.cos(g.tick * 3) * 3);
@@ -861,14 +1309,19 @@ function render() {
   const shake=Effects.shake();
   if (shake>0) c.translate(shake*Math.sin(g.tick*4),shake*Math.cos(g.tick*2));
   Effects.behind();
+  if(g.intro<=90)busPhase=0;
+  if(g.intro>90)g.players.forEach((p,i)=>{if(p.id===18)busArrival(p,i)});
   g.players.forEach(fighter);
+  g.players.forEach(mist);
+  g.players.forEach(blessing);
+  voicePrayer();
   for (const car of g.cars) {
     if (car.wait>0) {
       if (car.wait<100) label("↤  ЗАДНИЙ ХОД",824,235,19,"#ffd677");
       continue;
     }
     c.drawImage(extras[2],car.x-305,359,305,120);
-    if (!car.hit) label(car.back?"ЗАДНИЙ ХОД!":"САШИНА VOYAH FREE",480,220,22,"#ffe066");
+    if (!car.hit) label(car.back?"ЗАДНИЙ ХОД!":"МАШИНА VOYAH FREE",480,220,22,"#ffe066");
     if (car.back) rect(car.x-305,410,9,7,"#ffefce");
   }
   for (const s of g.shots) {
@@ -924,6 +1377,7 @@ function render() {
               : Fight.kicks.includes(f.attack)
                 ? 5
                 : 6;
+        if (f.attack==="lightning"){sound(65,.78,true);sound(72,.64)}
         if (Fight.moves[f.attack] && !["fire","fold","ice","laugh","hook"].includes(f.attack))
           playHit(n, f.blocked ? 0.33 : 0.72);
         if (Fight.moves[f.attack]) sound(f.blocked ? 470 : f.heavy ? 96 : 155, 0.14);
@@ -997,7 +1451,7 @@ function render() {
     rect(-270, -47, 540, 94, "#9b1212");
     label(g.ids[g.winner] === 15 ? "УВОЛЕН" : "ДОСТУП ЗАКРЫТ", 0, 20, 56);
     c.restore();
-  } else if (g.intro || g.end) {
+  } else if ((g.intro && g.intro<=90) || g.end) {
     const msg = g.intro
       ? g.intro > 35
         ? "РАУНД " + g.number
@@ -1024,6 +1478,8 @@ function render() {
         );
     }
   }
+  g.players.forEach(scentCard);
+  judgment();
 }
 let then = performance.now(),
   acc = 0;

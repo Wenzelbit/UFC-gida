@@ -1,9 +1,10 @@
 // Physical quantities are in arena units and simulation ticks. Changing hz requires retiming poses.
 const Balance = (() => {
   const hz = 72;
-  const names = "ДЖЕКСОН БЕЛОНОЖКО БОГАТОВ ЧЕЧЁТКИН КОЗЛОВ КВОН МАКАРОВ МАКСИМОВ МОРОЗОВ МОСИН ПОДОСЁНОВ ПОЛЕХИНА СЁМИН ШЕСТИТКА ВАЛЬЯНИКОВ ИВАНЫЧ СОКОЛОВ".split(" ");
-  const skills = "drone stretch drain shock random puddle shock fire whip ice laugh fold shock fire egg teleport satellite".split(" ");
+  const names = "ДЖЕКСОН БЕЛОНОЖКО БОГАТОВ ЧЕЧЁТКИН КОЗЛОВ КВОН МАКАРОВ МАКСИМОВ МОРОЗОВ МОСИН ПОДОСЁНОВ ПОЛЕХИНА СЁМИН ШЕСТИТКА ВАЛЬЯНИКОВ ИВАНЫЧ СОКОЛОВ МОИСЕЕВ КУЗИН".split(" ");
+  const skills = "drone stretch drain shock random puddle shock fire whip ice laugh fold shock fire egg teleport satellite tea perfume".split(" ");
   const titles = {
+    tea:"Чай",perfume:"Духи",
     drone:"Дрон", stretch:"Руки до обеда", drain:"Вампиризм", shock:"Ударная волна",
     random:"Абсолютный рандом", puddle:"Разлил", fire:"Огненный шар", whip:"Хлыст",
     ice:"Ледяная водка", laugh:"Смех", fold:"Samsung Galaxy Fold", egg:"Яйцо",
@@ -12,21 +13,41 @@ const Balance = (() => {
   const ult = ["VOYAH", "Сверхурочные", "ЛИПТОН!", "Квадробер", "Двойной рандом",
     "За здоровье!", "Танцевальный баттл", "Пассивная агрессия", "Неловкое рукопожатие",
     "Дезориентация", "Ромчик, разнеси их!", "Буду через 5 минут", "Мини", "Молочный пулемёт",
-    "Ипотека", "Крик", "Фишкомёт"];
-  const toasts = [
-    "Чтобы у нас всё было и нам за это ничего не было!",
-    "За здоровье! Остальное купим!",
-    "Чтобы печень была крепче наших нервов!",
-    "За тех, кто сегодня не смог, а завтра не вспомнит!",
-    "Чтобы желания совпадали с возможностями, а возможности — с зарплатой!",
-    "За любовь! Без нее даже пить неинтересно!",
-    "Чтобы завтра было не стыдно, а если стыдно — то не одному!",
-    "За стабильность! Чтобы наливали регулярно!",
-    "Чтобы враги нас боялись, а друзья не забывали наливать!",
-    "Ну, за всё хорошее против всего плохого!",
+    "Ипотека", "Крик", "Фишкомёт","Молитва","Парфюм"];
+  const scents = [
+    { name: "Шумух", buff: "Невидимость", key: "ghost" },
+    {
+      name: "Клайв Кристиан № 1 Империал Маджести",
+      buff: "Сила ×2",
+      key: "power",
+    },
+    {
+      name: "Ди-Кей-Эн-Уай Голден Делишес",
+      buff: "Бесконечная энергия",
+      key: "energy",
+    },
+    { name: "Шанель № 5 Гран Экстре", buff: "Скорость ×1,6", key: "speed" },
+    {
+      name: "Баккара Ле Ларм Сакре де Теб",
+      buff: "Вампиризм 50%",
+      key: "vampire",
+    },
   ];
+  const toasts = [
+  "За пятницу! И за тех, кто до неё дожил!",
+  "За деньги! И пусть их будет много!",
+  "За то, чтобы дедлайны убегали первыми!",
+  "За короткий день и длинный отпуск!",
+  "За нас! Пусть премия будет больше ипотеки!",
+  "За то, чтобы на Луне тоже был выходной!",
+  "За друзей, которые всегда прикроют спину!",
+  "За удачу! Она нам сегодня пригодится!",
+  "За то, чтобы кофе был крепким, а начальство добрым!",
+  "За победу! А кто проиграл, тот моет бокалы!",
+];
   // pose, wind-up, duration, horizontal reach, damage, height
   const moves = {
+    tea:[0,26,48,0,0,0],perfume:[1,10,37,310,20,125],lightning:[0,0,0,960,12,150],
     jab:[1,4,16,167,2,171], body:[1,8,24,164,5,126], kick:[2,10,29,203,4,172],
     low:[4,7,24,172,3,52], sweep:[4,11,34,196,4,32], upper:[3,8,34,130,5,120],
     throw:[1,5,32,110,5,100], air:[9,4,24,189,4,66], fire:[1,12,38,0,4,116],
@@ -37,7 +58,7 @@ const Balance = (() => {
     satellite:[1,22,47,0,13,0], hook:[1,7,39,0,6,142], toss:[1,11,32,0,1,110],
   };
   // E cost, recovery. Default projectile specials use the same release as fire.
-  const costs = {default:[40,144],stretch:[36,360],ice:[42,216],fold:[56,288],
+  const costs = {tea:[40,10*hz],perfume:[40,12*hz],default:[40,144],stretch:[36,360],ice:[42,216],fold:[56,288],
     satellite:[68,350],random:[38,163],puddle:[38,216],burp:[32,170],laugh:[45,185]};
   // object id, display name, behavior, damage, speed, height, radius, preview, stun
   const chaos = [
@@ -84,6 +105,6 @@ const Balance = (() => {
     chipEvery:6, chipDamage:0.85, windEvery:119, windDamage:4, puddleEvery:45,
     horseHP:20, foldStun:hz, maxShots:90, miniSlow:0.55,
   };
-  return {hz,names,skills,titles,ult,toasts,moves,costs,chaos,duration,meter,guard,stats};
+  return {scents,hz,names,skills,titles,ult,toasts,moves,costs,chaos,duration,meter,guard,stats};
 })();
 if (typeof module !== "undefined") module.exports = Balance;

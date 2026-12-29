@@ -27,6 +27,7 @@ const Fight = (() => {
     const saved = g.players;
     g.players = g.ids.map((id,i) => ({
       id, x:i ? 701 : 259, y:0, dx:0, dy:0, dir:i ? -1 : 1,
+      tea:0,prayer:0,judgment:0,bolt:0,censer:false,poison:0,buff:"",buffTime:0,scent:-1,
       hp:S.baseHP, horse:0, small:false, big:0, stretch:0, flash:0, roar:0,
       energy:S.maxEnergy, cooldown:0, stride:0, stun:0, attack:"", age:0, hit:false,
       guard:false, duck:false, walk:0, prev:0, combo:0, chain:0, buffer:0,
@@ -34,7 +35,7 @@ const Fight = (() => {
       effects:{}, trails:[], smoking:false, smokeLeft:S.smokeCap, demonUsed:false,
       manaLock:false, hurtTicks:0, repeats:0, lastChaos:saved?.[i].lastChaos ?? -1,
     }));
-    Object.assign(g,{cars:[], time:S.round, intro:90, freeze:0, end:0,
+    Object.assign(g,{cars:[], time:S.round, intro:g.number===1 && g.ids.includes(18)?270:90, freeze:0, end:0,
       shots:[], splats:[], fx:null, events:[], notices:[null,null], scene:null,
       finish:false, winner:-1, used:[false,false]});
   }
@@ -47,6 +48,11 @@ const Fight = (() => {
     const [enemy,p]=g.players;
     if (g.end && g.winner===1 && g.end===90) return 2048;
     if (g.intro || g.end || g.scene || p.effects.hide) return 0;
+    if (enemy.buff==="ghost") {
+      if (brain.wait>0 && brain.wait--) return brain.keys & (1|2|256);
+      brain.wait=12;
+      return brain.keys=[1,2,16,128,64,256][Math.floor(Math.random()*6)];
+    }
     const d=close(enemy,p), forward=p.dir===1 ? 2 : 1;
     if (ready(p) && free(p) && !(p.prev&4096) && !enemy.effects.hide
       && (p.id!==8 || d<=S.handshakeRange) && (p.id!==11 || p.hp<=60)
@@ -60,11 +66,12 @@ const Fight = (() => {
     else if (((enemy.attack && d<220) || g.shots.some(s=>s.owner===0 && Math.abs(s.x-p.x)<255))
       && r<[.16,.52,.86][level] && !p.manaLock)
       keys=256|(enemy.duck || ["low","sweep"].includes(enemy.attack) ? 8 : 0);
+    else if ((p.id===17&&p.hp<=88||p.id===18&&d<=310)&&!p.cooldown&&p.energy>=40) keys=2048;
     else if (enemy.small && d<175) keys=128;
     else if (d>165 && !(p.stretch && d<=S.reach)) {
       keys=forward|(level?512:0);
       if (r<.12) keys=forward|4;
-      else if (r<.12+.11*(level+1) && p.energy>=cost(p)[0] && !p.cooldown) keys=2048;
+      else if (r<.12+.11*(level+1) && p.id!==18 && (p.id!==17||p.hp<=88) && p.energy>=cost(p)[0] && !p.cooldown) keys=2048;
     } else if (enemy.guard && d<110 && level) keys=1024;
     else if (r<.12) keys=3-forward;
     else if (r>[.38,.22,.12][level]) keys=[16,32,64,128,24,136,16,32][Math.floor(Math.random()*8)];
@@ -98,6 +105,12 @@ const Fight = (() => {
     const p=g.players[i], q=g.players[1-i], e=p.effects;
     for (const key of ["flash","roar","turnDelay"]) if (p[key]>0) p[key]--;
     if (p.manaLock && p.energy>=G.recoverAt && !e.guardBreak) p.manaLock=false;
+    if (p.bolt) p.bolt--;
+    if (p.judgment) p.judgment--;
+    if (p.buffTime && !--p.buffTime) p.buff="";
+    if (p.tea && --p.tea%(hz/2)===0 && p.hp) heal(p,1);
+    if (p.poison && --p.poison%hz===0 && !e.hide && !p.small)
+      loseHP(q,p,2*(q.effects.weak?S.resist:1)*(e.demon?S.resist:1));
     if (p.loan && --p.loan.next<=0) {
       p.loan.next=S.paymentEvery; pay(g,i);
     }
@@ -257,8 +270,8 @@ const Fight = (() => {
     return !car.back || car.x>=-30;
   }
   const height = p => p.small?101:p.duck||p.effects.quad?138:p.big?323:p.id===10?263:222;
-  function free(p) {return !p.stun && !p.attack && !p.y && !p.effects.hide && !p.effects.summon && !p.effects.burst && !p.effects.cow;}
-  function canPair(q) {return !q.y && !q.effects.breakFree && !q.effects.summon && !q.effects.cow && !q.effects.burst;}
+  function free(p) {return !p.prayer && !p.stun && !p.attack && !p.y && !p.effects.hide && !p.effects.summon && !p.effects.burst && !p.effects.cow;}
+  function canPair(q) {return !q.prayer && !q.y && !q.effects.breakFree && !q.effects.summon && !q.effects.cow && !q.effects.burst;}
   function superMove(g,i,k,hits) {
     const p=g.players[i],q=g.players[1-i];
     if (!ready(p) || !free(p)) return;
@@ -315,6 +328,12 @@ const Fight = (() => {
       case 15:
         p.roar=240;p.line=g.voice;g.voice=(g.voice+1)%5;
         emit(g,"shout",i);hits.push([i,"shout",p.x,130,{ultimate:true}]);break;
+      case 17:
+        p.prayer=hz; p.judgment=3*hz; p.walk=p.buffer=0; p.duck=p.guard=false; break;
+      case 18:
+        p.scent=rnd(g,B.scents.length); p.buff=B.scents[p.scent].key; p.buffTime=5*hz;
+        if (p.buff==="energy") p.energy=S.maxEnergy;
+        break;
       case 16:apply(p,"burst");emit(g,"burst",i);break;
     }
   }
@@ -373,7 +392,7 @@ const Fight = (() => {
         p.x=q.x+behind*100;p.dir=-behind;emit(g,"teleport",i);
       }
       if (skill==="whip" || skill==="laugh" || skill==="fold") emit(g,skill,i);
-      p.energy-=price;p.cooldown=p.cooldownFull=cooldown;
+      if(p.buff!=="energy") p.energy-=price;p.cooldown=p.cooldownFull=cooldown;
       if (!g.notices[i]?.big || g.tick-g.notices[i].tick>60) notice(g,i,titles[skill],false,54);
     } else {
       p.attack=cmd&1024?"throw":cmd&16?(cmd&8?"upper":"jab"):cmd&32?(cmd&8?"upper":"body"):cmd&64?"kick":cmd&8?"sweep":"low";
@@ -394,6 +413,7 @@ const Fight = (() => {
         if (++p.idle>=hz) {p.anger=Math.min(S.aggression,p.anger+1);p.idle=0;}
       } else p.idle=0;
     }
+    if (p.prayer && !p.stun) return;
     if (e.hide || e.summon || e.cow || e.burst) {p.walk=0;p.smoking=false;return;}
     if (p.stun) {
       p.x+=p.dx;p.dx*=.89;p.smoking=false;
@@ -418,11 +438,12 @@ const Fight = (() => {
         const d=(k&2?1:0)-(k&1?1:0);
         const running=d && k&512 && p.energy>=G.run;
         let speed=running?S.sprint:S.speed;
+        if (p.buff==="speed") speed*=1.6;
         speed*=p.id===10?S.heavySpeed:p.id===16?S.sokolovSpeed:1;
         speed*=e.slow?S.miniSlow:1;
         speed*=e.quad?S.quadSpeed:e.blink?S.blinkSpeed:e.demon?S.demonSpeed+S.demonSway*Math.sin(g.tick*.37):e.chicken?S.chickenSpeed:1;
         p.walk=d*speed;
-        if (running) p.energy-=G.run;
+        if (running && p.buff!=="energy") p.energy-=G.run;
         p.x+=p.walk;
         if (p.horse) p.stride+=Math.abs(p.walk);
         if (press&4) {
@@ -437,6 +458,11 @@ const Fight = (() => {
       p.x+=p.dir*Math.min(14,Math.max(0,close(p,q)-S.spacing));
     if (p.id===6 && p.attack==="kick" && p.age<9) p.x+=p.dir*4;
     if (!p.guard && !(k&512 && p.walk)) p.energy=Math.min(S.maxEnergy,p.energy+G.regen);
+  }
+  function loseHP(p,q,damage) {
+    const absorbed=Math.min(q.horse,damage), before=q.hp;
+    q.horse-=absorbed;q.hp=Math.max(0,q.hp-(damage-absorbed));
+    if(p.buff==="vampire" && p.hp) heal(p,(before-q.hp)/2);
   }
   function hit(g,i,a,x,y,o={}) {
     const p=g.players[i],q=g.players[1-i],e=q.effects;
@@ -454,7 +480,7 @@ const Fight = (() => {
     if (blocked) {
       damage=0;
       const drain=rapid?base*G.perDamage:G.base+base*G.perDamage+(high?G.heavy:0);
-      q.energy=Math.max(0,q.energy-drain);
+      if(q.buff!=="energy") q.energy=Math.max(0,q.energy-drain);
       push=rapid?0:3;stun=rapid?0:8;
       if (!q.energy) {
         q.guard=false;q.manaLock=true;
@@ -470,6 +496,10 @@ const Fight = (() => {
         if (p.id===7) {damage+=p.anger*S.angerBonus;p.anger=0;}
       }
       if (!pool && !rapid && !o.ultimate && p.id===10) damage*=S.heavyPower;
+      if (a==="perfume") {damage=base;q.poison=5*hz;}
+      if (a==="lightning") q.bolt=26;
+      else if (p.censer && !pool && !rapid) damage+=5;
+      if (p.buff==="power") damage*=2;
       if (p.effects.demon) damage*=S.demonPower;
       if (p.effects.weak) damage*=S.resist;
       if (p.effects.overtime || p.effects.chicken) damage*=S.buffPower;
@@ -492,8 +522,7 @@ const Fight = (() => {
         q.smoking=false;
         if (damage>=S.smokeInterrupt) apply(q,"smokeLock");
       }
-      const absorbed=Math.min(q.horse,damage);
-      q.horse-=absorbed;q.hp=Math.max(0,q.hp-(damage-absorbed));
+      loseHP(p,q,damage);
       if (launch || !q.hp) q.dy=a==="upper"?12:a==="car"?11:7;
       if (!pool && !rapid) q.knocked=a==="car" || a==="slam";
     }
@@ -531,6 +560,11 @@ const Fight = (() => {
   }
   function detect(g,i,hits) {
     const p=g.players[i], q=g.players[1-i], a=p.attack,m=moves[a];
+    if (p.prayer && !--p.prayer) {
+      p.censer=true;
+      hits.push([i,"lightning",p.x,150+q.y,{ultimate:true,pierce:true}]);
+    }
+    if (a==="tea" && !p.hit && p.age>=m[1]) {p.tea=6*hz;p.hit=true;}
     if (!m || !m[4] || p.hit || p.age<m[1]) return;
     if (!m[3]) {
       cast(g,i,a,hits);p.hit=true;return;
@@ -578,6 +612,7 @@ const Fight = (() => {
     if (g.end===180) emit(g,"dance",g.winner);
     g.shots=[];g.cars=[];g.scene=null;g.notices=[null,null];delete g.pending;
     for (const p of g.players) {
+      p.prayer=p.judgment=p.poison=p.tea=p.bolt=p.buffTime=0;p.buff="";
       p.effects={};p.trails=[];p.smoking=p.guard=p.duck=false;
       p.stun=p.walk=p.roar=p.stretch=p.big=p.chain=p.combo=0;
       p.attack="";p.anger=0;p.flash=0;
@@ -647,6 +682,6 @@ const Fight = (() => {
     g.time--;
     if (!g.time || g.players.some(p=>!p.hp)) endRound(g);
   }
-  return {ult,kicks,hz,jackson,skills,titles,create,step,bot,names,moves,ready,special,cost,remap,balance:B};
+  return {scents:B.scents,ult,kicks,hz,jackson,skills,titles,create,step,bot,names,moves,ready,special,cost,remap,balance:B};
 })();
 if (typeof module!=="undefined") module.exports=Fight;

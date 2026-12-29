@@ -330,3 +330,4 @@
   #lobby .net-head { padding-block: .4em; }
   #lobby .net-tabs button { padding-block: .4em; }
 }
+#lobby[data-arena="5"] #net-quick { background-image:url(terrace.png) }

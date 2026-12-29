@@ -37,8 +37,8 @@ function checkState(g) {
   }
 }
 
-test("all arrow attacks, E and R for 17 slots, with passive anger instead of R",()=>{
-  assert.equal(F.names.length,17);
+test("all arrow attacks, E and R for 19 slots, with passive anger instead of R",()=>{
+  assert.equal(F.names.length,19);
   for (let id=0;id<F.names.length;id++) {
     for (const [key,attack] of [[16,"jab"],[32,"body"],[64,"kick"],[128,"low"]]) {
       const g=match(id);
@@ -424,4 +424,73 @@ test("all 289 pairs of simultaneous R commands stay deterministic after snapshot
     assert.equal(JSON.stringify(g),JSON.stringify(copy),"snapshot drift in "+i+"/"+j);
     assert.ok(!g.scene);
   }
+});
+
+test("Sokolov, Moiseev and Kuzin occupy separate slots, only Kuzin triggers the opening bus",()=>{
+  assert.deepEqual(F.names.slice(16),["СОКОЛОВ","МОИСЕЕВ","КУЗИН"]);
+  assert.equal(F.create(16,17).intro,90);
+  const g=F.create(17,18,5);
+  assert.equal(g.intro,270);
+  tick(g,270);assert.equal(g.time,S.round);
+  g.time=1;tick(g,117);
+  assert.equal(g.intro,90);
+});
+
+test("Tea restores up to twelve, capped at full HP, with no stacking",()=>{
+  for(const hp of [51,96]){
+    const g=match(17),p=g.players[0]; p.hp=hp;
+    tick(g,27,E);assert.equal(p.hp,hp);
+    tick(g,36);assert.equal(p.hp,hp+1);
+    tick(g,396,E);assert.equal(p.hp,Math.min(100,hp+12));assert.ok(p.cooldown>0);
+  }
+});
+
+test("Prayer respects the main meter and SMS, censer adds five only on clean contact",()=>{
+  const g=match(17),[p,q]=g.players;
+  p.meter=0;tick(g,1,R);assert.equal(p.prayer,0);
+  tick(g);p.meter=100;
+  tick(g,71,R);assert.equal(q.hp,100);
+  tick(g);assert.equal(q.hp,88);assert.ok(p.censer);
+  tick(g,144);assert.equal(p.judgment,1);tick(g);assert.equal(p.judgment,0);
+  p.x=q.x-100; tick(g,20,LIGHT,BLOCK);assert.equal(q.hp,88);
+  tick(g,8);p.x=q.x-100;tick(g,20,LIGHT);assert.equal(q.hp,81);
+  g.time=1;tick(g,130);assert.equal(g.players[0].censer,false);
+  for(const side of [0,1]){
+    const game=side?match(11,17):match(17,11);
+    const keys=[0,0];keys[side]=R;tick(game,71,...keys);
+    keys.reverse();tick(game,1,...keys);
+    assert.equal(game.players[1-side].hp,100);
+    assert.equal(game.players[1-side].bolt,0);
+  }
+});
+
+test("Kuzin spray hits for 20 and five ticks of two, block and range protect",()=>{
+  for(const [distance,block] of [[250,0],[250,BLOCK],[350,0]]){
+    const g=match(18,0,distance),[p,q]=g.players;
+    tick(g,11,E,block);const hit=!block&&distance<=310;
+    assert.equal(q.hp,hit?80:100);
+    for(let n=1;n<=5;n++){tick(g,72);assert.equal(q.hp,hit?80-2*n:100);}
+    assert.equal(q.poison,0);assert.ok(p.cooldown>0);
+  }
+});
+
+test("All five perfumes use the match seed and expire after five seconds",()=>{
+  const seen=new Set();
+  for(let seed=0;seed<40;seed++){
+    const g=match(18,0,110,seed*739),[p,q]=g.players;
+    p.energy=42;p.hp=60;tick(g,1,R);
+    const copy=match(18,0,110,seed*739);tick(copy,1,R);
+    assert.equal(p.scent,copy.players[0].scent);
+    assert.equal(p.buff,F.scents[p.scent].key);
+    if(seen.has(p.buff))continue;
+    seen.add(p.buff);
+    if(p.buff==="speed"){const x=p.x;tick(g,1,RIGHT);assert.ok(p.x-x>6);}
+    if(p.buff==="energy"){tick(g,3,513);tick(g,1,E);assert.equal(p.energy,100);}
+    if(["power","vampire"].includes(p.buff)){
+      tick(g,6,LIGHT);assert.equal(q.hp,p.buff==="power"?96:98);
+      assert.equal(p.hp,p.buff==="vampire"?61:60);
+    }
+    tick(g,360-g.tick);assert.ok(p.buff);tick(g);assert.equal(p.buff,"");
+  }
+  assert.equal(seen.size,5);
 });
