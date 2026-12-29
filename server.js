@@ -21,6 +21,7 @@ for (const file of [
   ...Array.from({ length: 10 }, (_, i) => "toast" + i + ".wav"),
   "moon.png",
   "priest.js",
+  "kuzin.js",
   "terrace.png",
   "arenas.png",
   ...Array.from({ length: 10 }, (_, i) => "clip" + i + ".wav"),

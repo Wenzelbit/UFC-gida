@@ -330,19 +330,141 @@ function blessing(p) {
   c.restore();
 }
 
+const kuzin = [];
+let paz;
+let busPhase = 0;
+function busArrival(p, i) {
+  const t = 270 - g.intro;
+  const phase = t < 58 ? 1 : t < 118 ? 2 : 3;
+  if (phase !== busPhase) {
+    busPhase = phase;
+    if (phase === 2) sound(600, 0.39, true);
+    else {
+      sound(117, 0.88);
+      sound(72, 0.95);
+    }
+  }
+  const scale = g.ids.every((id) => id === 17) ? 0.78 : 1;
+  const w = 548 * scale,
+    h = (w * paz.height) / paz.width;
+  const center = p.x + p.dir * 26;
+  const start = i ? 960 + w / 2 : -w / 2;
+  const x =
+    t < 58
+      ? center + (start - center) * (1 - t / 58) ** 2
+      : t < 118
+        ? center
+        : center + (start - center) * ((t - 118) / 62) ** 2;
+  c.save();
+  c.translate(x, 472 - h);
+  c.scale(scale, scale);
+  c.save();
+  c.scale(p.dir, 1);
+  c.drawImage(paz, -274, 0, 548, h / scale);
+  c.restore();
+  rect(-117, 18, 234, 32, "#201b16");
+  rect(-114, 21, 228, 26, "#ffecb6");
+  label("Калуга - Воротынск", 0, 41, 19, "#fff");
+  c.restore();
+}
+const spraySound = [false, false];
+function mist(p, i) {
+  const self = p.buffTime > 5 * Fight.hz - 31;
+  const spray = p.attack === "perfume" && p.age >= 5 && p.age < 32;
+  if ((spray || self) && !spraySound[i]) sound(2600, 0.32, true);
+  spraySound[i] = spray || self;
+  if (!spray && !self && !p.poison) return;
+  c.save();
+  c.translate(p.x, 470 - p.y);
+  c.scale(p.dir, 1);
+  for (let n = 0; n < 90; n++) {
+    const f = ((g.tick * 3 + n * 19) % 90) / 90;
+    const angle = n * 5.7;
+    const dist = f * Math.min(238, Math.max(0, p.age - 4) * 36);
+    const x = spray ? 73 + dist : Math.cos(angle) * (self ? 54 : 69);
+    const y = spray
+      ? -189 + dist * (0.25 + 0.34 * Math.sin(angle))
+      : self
+        ? -165 + Math.sin(angle) * f * 88
+        : -f * 225;
+    c.globalAlpha = (1 - f) * 0.85;
+    rect(
+      x,
+      y,
+      n % 5 ? 3 : 6,
+      n % 5 ? 3 : 6,
+      self ? "#ffe784" : n % 3 ? "#ff8cec" : "#fff",
+    );
+  }
+  c.restore();
+}
+function scentCard(p, i) {
+  if (!p.buffTime) return;
+  const scent = Fight.scents[p.scent];
+  const x =
+    g.players[1 - i].buffTime || p.buff === "ghost"
+      ? i
+        ? 739
+        : 221
+      : Math.max(211, Math.min(749, p.x));
+  c.save();
+  c.translate(x, 188);
+  rect(-202, -30, 404, 58, "#15091ff0");
+  rect(-202, -30, 404, 2, "#f7ce80");
+  label(scent.name, 0, -7, 16, "#ffe7b0");
+  label(
+    scent.buff + "  •  " + Math.ceil(p.buffTime / Fight.hz) + " С",
+    0,
+    17,
+    18,
+    "#f4a3ff",
+  );
+  rect(-202, 26, (404 * p.buffTime) / (Fight.hz * 5), 3, "#f096ff");
+  c.restore();
+}
+// Grayscale the entire stage, then paint only the marked fighter and censer in color.
+const accent = canvas(960, 540);
+accent.style.cssText = "pointer-events:none;backdrop-filter:grayscale(1)";
+accent.hidden = true;
+ctx.canvas.after(accent);
+let gold = [];
+function judgment() {
+  const caster = g.players.findIndex((p) => p.judgment);
+  accent.hidden = caster < 0;
+  if (caster < 0) return;
+  c = accent.getContext("2d");
+  c.clearRect(0, 0, 960, 540);
+  c.save();
+  if (g.freeze) c.translate(Math.sin(g.tick * 4) * 4, Math.cos(g.tick * 3) * 3);
+  fighter(g.players[1 - caster], 1 - caster);
+  c.restore();
+  c.save();
+  c.globalCompositeOperation = "source-atop";
+  rect(0, 0, 960, 540, "#ff0013a8");
+  c.restore();
+  for (const [transform, args] of gold) {
+    c.save();
+    c.setTransform(transform);
+    censer(...args);
+    c.restore();
+  }
+  c = ctx;
+}
+
 function addCard(id) {
   const idle = sprites[id][0];
   const shot = canvas(632, 627),
     o = shot.getContext("2d");
   o.imageSmoothingEnabled = false;
-  const size = idle.height * (id === 16 ? 0.41 : 0.55);
+  const size = idle.height * (id >= 16 ? 0.41 : 0.55);
   o.drawImage(idle, (idle.width - size) / 2, 0, size, size, 0, 0, 632, 627);
   photos.push(shot);
   const b = document.createElement("button");
   b.dataset.id = id;
-  b.title = id === 16 ? "Сергей Моисеев" : Fight.names[id];
+  b.title =
+    id === 17 ? "Никита Кузин" : id === 16 ? "Сергей Моисеев" : Fight.names[id];
   const thumb = canvas(138, 138),
-    src = id === 16 ? shot : heads[id],
+    src = id >= 16 ? shot : heads[id],
     w = Math.min(150, (144 * src.width) / src.height);
   thumb.getContext("2d").drawImage(src, (138 - w) / 2, 3, w, 144);
   b.appendChild(thumb);
@@ -423,8 +545,20 @@ function cycle(d) {
     );
 }
 Promise.all(
-  [...portraits, ...team, ride, specialSheet, priestSheet].map(prepare),
+  [
+    ...portraits,
+    ...team,
+    ride,
+    specialSheet,
+    priestSheet,
+    kuzinSheet,
+    pazSheet,
+  ].map(prepare),
 ).then((images) => {
+  paz = cut(images.pop(), 0, 0, 1717, 916);
+  const atlasK = images.pop();
+  for (let n = 0; n < 9; n++)
+    kuzin.push(cut(atlasK, (n % 3) * 418, Math.floor(n / 3) * 418, 418, 418));
   heads.push(...images.slice(0, 17));
   roster(images.slice(17));
   const atlas = images.at(-3);
@@ -433,6 +567,8 @@ Promise.all(
     priest.push(cut(robe, (i % 3) * 418, Math.floor(i / 3) * 418, 418, 418));
   sprites[16] = [priest[0], priest[2], priest[3], priest[4]];
   addCard(16);
+  sprites[17] = kuzin.slice(0, 4);
+  addCard(17);
   const sheet = images.at(-2);
   for (let i = 0; i < 9; i++)
     poses.push(cut(sheet, (i % 3) * 418, Math.floor(i / 3) * 418, 418, 418));
@@ -516,6 +652,7 @@ function dialog(title, detail, label, action) {
   if (!popup.open) popup.showModal();
 }
 function reset() {
+  accent.hidden = true;
   synth?.cancel();
   praying = false;
   silence();
@@ -683,7 +820,7 @@ window.onblur = () => {
   send();
   if (!online) pause();
 };
-const c = ctx;
+let c = ctx;
 function rect(x, y, w, h, col) {
   c.fillStyle = col;
   c.fillRect(x, y, w, h);
@@ -859,6 +996,8 @@ function specialUI() {
       return;
     }
     const tags = [];
+    if (p.poison)
+      tags.push("ДУХИ −2 • " + Math.ceil(p.poison / Fight.hz) + " С");
     if (p.tea) tags.push("ЧАЙ + " + Math.ceil(p.tea / Fight.hz) + " С");
     if (p.censer) tags.push("КАДИЛО +5");
     if (p.drunk) tags.push("ПЬЯН • " + Math.ceil(p.drunk / Fight.hz) + " С");
@@ -943,6 +1082,10 @@ function drawFold(p) {
 
 let yelling = false;
 function fighter(p, i) {
+  if (p.id === 17 && g.intro > 174) return;
+  if (p.buff === "ghost" && !g.end) {
+    if ((online && seat !== i) || (!online && mode === 0 && i === 1)) return;
+  }
   if (p.away) return;
   const m = Fight.moves[p.attack],
     kick = Fight.kicks.includes(p.attack);
@@ -953,33 +1096,45 @@ function fighter(p, i) {
   const running = p.horse && p.walk && !p.y && !active && !fallen && !g.end;
   const unique = fallen
     ? null
-    : p.id === 16
+    : p.id === 17
       ? g.end && g.winner === i
-        ? priest[8]
-        : p.prayer
-          ? priest[7]
-          : p.attack === "tea"
-            ? priest[6]
+        ? kuzin[8]
+        : p.attack === "perfume"
+          ? kuzin[4]
+          : p.buffTime > 5 * Fight.hz - 25 && !p.attack
+            ? kuzin[5]
             : p.stun && !p.guard
-              ? priest[5]
-              : p.walk && !p.attack && !p.duck && Math.sin(g.tick * 0.24) > 0
-                ? priest[1]
+              ? kuzin[7]
+              : p.walk && !p.attack && Math.sin(g.tick * 0.23) > 0
+                ? kuzin[6]
                 : null
-      : p.attack === "spill"
-        ? poses[7]
-        : p.attack === "fold"
-          ? poses[8]
-          : p.toast > 5 * Fight.hz - 42 && !p.attack && !p.master
-            ? poses[6]
-            : p.master
-              ? poses[
-                  p.attack === "spit"
-                    ? 5
-                    : pose === 0 && Math.sin(g.tick * 0.105) > 0
-                      ? 4
-                      : pose
-                ]
-              : null;
+      : p.id === 16
+        ? g.end && g.winner === i
+          ? priest[8]
+          : p.prayer
+            ? priest[7]
+            : p.attack === "tea"
+              ? priest[6]
+              : p.stun && !p.guard
+                ? priest[5]
+                : p.walk && !p.attack && !p.duck && Math.sin(g.tick * 0.24) > 0
+                  ? priest[1]
+                  : null
+        : p.attack === "spill"
+          ? poses[7]
+          : p.attack === "fold"
+            ? poses[8]
+            : p.toast > 5 * Fight.hz - 42 && !p.attack && !p.master
+              ? poses[6]
+              : p.master
+                ? poses[
+                    p.attack === "spit"
+                      ? 5
+                      : pose === 0 && Math.sin(g.tick * 0.105) > 0
+                        ? 4
+                        : pose
+                  ]
+                : null;
   const img =
     unique ||
     (p.horse
@@ -1007,15 +1162,24 @@ function fighter(p, i) {
     g.end < 55;
   if (erase && g.end < 40) return;
   c.save();
+  if (p.buff === "ghost" && p.buffTime < 5 * Fight.hz - 20)
+    c.globalAlpha = mode === 1 ? 0.06 : 0.23;
+  if (p.id === 17 && g.intro > 146) {
+    const f = (g.intro - 146) / 28;
+    c.translate(-p.dir * 57 * f, -Math.sin(f * Math.PI) * 29);
+    c.globalAlpha = 1 - f;
+  }
   if (erase) {
     c.beginPath();
     c.rect(0, 0, 960, (470 * (g.end - 40)) / 15);
     c.clip();
   }
-  c.fillStyle = "#090417ac";
-  c.beginPath();
-  c.ellipse(p.x, 470, w * 0.5, 12, 0, 0, Math.PI * 2);
-  c.fill();
+  if (c === ctx) {
+    c.fillStyle = "#090417ac";
+    c.beginPath();
+    c.ellipse(p.x, 470, w * 0.5, 12, 0, 0, Math.PI * 2);
+    c.fill();
+  }
   if (p.flash) {
     for (const x of [p.x, p.origin]) {
       for (let j = 0; j < 20; j++)
@@ -1112,7 +1276,11 @@ function fighter(p, i) {
     c.drawImage(img, x, y, w, height);
   }
   if (p.id === 1) trainers(p, pose, x, y, w, height, img, extension);
-  if (p.censer) censer(p, img, x, y, w, height);
+  if (p.censer && c === ctx) {
+    if (g.players.some((a) => a.judgment))
+      gold.push([c.getTransform(), [p, img, x, y, w, height]]);
+    else censer(p, img, x, y, w, height);
+  }
   if (p.horse && active && kick) {
     c.strokeStyle = "#ffde88";
     c.lineWidth = 5;
@@ -1142,7 +1310,7 @@ function fighter(p, i) {
     c.stroke();
   }
   c.restore();
-  if (p.combo >= 2 && p.chain > 0)
+  if (c === ctx && p.combo >= 2 && p.chain > 0)
     label(p.combo + " × КОМБО", i ? 805 : 155, 160, 25, "#ffde69");
 }
 function shoutEffect() {
@@ -1268,6 +1436,7 @@ function hud() {
   );
 }
 function render() {
+  gold = [];
   c.clearRect(0, 0, 960, 540);
   c.save();
   if (g.freeze) c.translate(Math.sin(g.tick * 4) * 4, Math.cos(g.tick * 3) * 3);
@@ -1285,7 +1454,13 @@ function render() {
     );
   }
   for (const pool of g.pools) drawPool(pool);
+  if (g.intro <= 90) busPhase = 0;
+  if (g.intro > 90)
+    g.players.forEach((p, i) => {
+      if (p.id === 17) busArrival(p, i);
+    });
   g.players.forEach(fighter);
+  g.players.forEach(mist);
   g.players.forEach(blessing);
   voicePrayer();
   for (const p of g.players)
@@ -1399,6 +1574,7 @@ function render() {
   hud();
   shoutEffect();
   specialUI();
+  g.players.forEach(scentCard);
   if (g.finish) {
     const t = 135 - g.end;
     if (g.ids[g.winner] === Fight.jackson) {
@@ -1448,7 +1624,7 @@ function render() {
     rect(-270, -47, 540, 94, "#9b1212");
     label(g.ids[g.winner] === 15 ? "УВОЛЕН" : "ДОСТУП ЗАКРЫТ", 0, 20, 56);
     c.restore();
-  } else if (g.intro || g.end) {
+  } else if ((g.intro && g.intro <= 90) || g.end) {
     const msg = g.intro
       ? g.intro > 35
         ? "РАУНД " + g.number
@@ -1475,6 +1651,7 @@ function render() {
         );
     }
   }
+  judgment();
 }
 let then = performance.now(),
   acc = 0;

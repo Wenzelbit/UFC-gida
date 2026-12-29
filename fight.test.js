@@ -113,8 +113,8 @@ function match(a, b = 0) {
   g.intro = 0;
   return g;
 }
-test("17 active fighters, no duplicate slots", () => {
-  assert.equal(new Set(F.names).size, 17);
+test("18 active fighters, no duplicate slots", () => {
+  assert.equal(new Set(F.names).size, 18);
   assert.equal(F.names[15], "ИВАНЫЧ");
 });
 test("stretch punches and kicks reach across the arena for five seconds", () => {
@@ -394,4 +394,75 @@ test("SMS can dodge lightning on the strike tick from either side", () => {
     assert.equal(q.bolt, 0);
     assert.ok(g.players[side].censer);
   }
+});
+test("Kuzin bus intro only before the opening round", () => {
+  const g = F.create(0, 17);
+  assert.equal(g.intro, 270);
+  tick(g, 270);
+  assert.equal(g.time, F.hz * 60);
+  g.time = 1;
+  tick(g, 117);
+  assert.equal(g.intro, 90);
+});
+test("Perfume hits for 20 and five ticks of two, block and range protect", () => {
+  for (const [distance, block] of [
+    [250, 0],
+    [250, 256],
+    [350, 0],
+  ]) {
+    const g = match(17),
+      [p, q] = g.players;
+    q.x = p.x + distance;
+    tick(g, 11, 2048, block);
+    const hit = !block && distance <= 310;
+    assert.equal(q.hp, hit ? 80 : 100);
+    for (let n = 1; n <= 5; n++) {
+      tick(g, 72);
+      assert.equal(q.hp, hit ? 80 - 2 * n : 100);
+    }
+    assert.equal(q.poison, 0);
+    assert.ok(p.cooldown > 0);
+  }
+});
+test("All five random perfumes activate, apply and expire after five seconds", (t) => {
+  const random = t.mock.method(Math, "random");
+  for (const [i, s] of F.scents.entries()) {
+    random.mock.mockImplementation(() => (i + 0.5) / F.scents.length);
+    const g = match(17),
+      [p, q] = g.players;
+    p.energy = 42;
+    p.hp = 60;
+    q.x = p.x + 110;
+    tick(g, 1, 4096);
+    assert.equal(p.buff, s.key);
+    assert.equal(p.scent, i);
+    if (s.key === "speed") {
+      const x = p.x;
+      tick(g, 1, 2);
+      assert.ok(p.x - x > 6);
+    } else if (s.key === "energy") {
+      tick(g, 3, 513);
+      tick(g, 1, 2048);
+      assert.equal(p.energy, 100);
+    } else if (s.key === "ghost") {
+      assert.equal(F.bot(g, {}, 2), 1);
+    } else {
+      tick(g, 6, 16);
+      assert.equal(q.hp, s.key === "power" ? 96 : 98);
+      assert.equal(p.hp, s.key === "vampire" ? 61 : 60);
+    }
+    tick(g, 360 - g.tick);
+    assert.ok(p.buff);
+    tick(g, 1);
+    assert.equal(p.buff, "");
+    assert.ok(g.used[0]);
+  }
+});
+test("Moiseev color effect lasts three seconds and leaves the censer", () => {
+  const g = match(16);
+  tick(g, 216, 4096);
+  assert.ok(g.players[0].judgment);
+  tick(g, 1);
+  assert.equal(g.players[0].judgment, 0);
+  assert.ok(g.players[0].censer);
 });

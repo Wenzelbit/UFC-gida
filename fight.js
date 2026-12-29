@@ -3,14 +3,34 @@ const Fight = (() => {
   const hz = 72,
     jackson = 0;
   const names =
-    "ДЖЕКСОН БЕЛОНОЖКО БОГАТОВ ЧЕЧЁТКИН КОЗЛОВ КВОН МАКАРОВ МАКСИМОВ МОРОЗОВ МОСИН ПОДОСЁНОВ ПОЛЕХИНА СЁМИН ШЕСТИТКА ВАЛЬЯНИКОВ ИВАНЫЧ МОИСЕЕВ".split(
+    "ДЖЕКСОН БЕЛОНОЖКО БОГАТОВ ЧЕЧЁТКИН КОЗЛОВ КВОН МАКАРОВ МАКСИМОВ МОРОЗОВ МОСИН ПОДОСЁНОВ ПОЛЕХИНА СЁМИН ШЕСТИТКА ВАЛЬЯНИКОВ ИВАНЫЧ МОИСЕЕВ КУЗИН".split(
       " ",
     );
   const skills =
-    "drone stretch drain shock dash spill shock fire whip drain dash fold shock fire egg teleport tea".split(
+    "drone stretch drain shock dash spill shock fire whip drain dash fold shock fire egg teleport tea perfume".split(
       " ",
     );
+  const scents = [
+    { name: "Шумух", buff: "Невидимость", key: "ghost" },
+    {
+      name: "Клайв Кристиан № 1 Империал Маджести",
+      buff: "Сила ×2",
+      key: "power",
+    },
+    {
+      name: "Ди-Кей-Эн-Уай Голден Делишес",
+      buff: "Бесконечная энергия",
+      key: "energy",
+    },
+    { name: "Шанель № 5 Гран Экстре", buff: "Скорость ×1,6", key: "speed" },
+    {
+      name: "Баккара Ле Ларм Сакре де Теб",
+      buff: "Вампиризм 50%",
+      key: "vampire",
+    },
+  ];
   const ult = {
+    17: "ПАРФЮМ",
     5: "ТОСТ",
     16: "МОЛИТВА",
     11: "СМС",
@@ -22,6 +42,7 @@ const Fight = (() => {
   };
   const kicks = ["kick", "low", "sweep", "air", "dash"];
   const titles = {
+    perfume: "Духи + случайный баф",
     tea: "Чай + молитва",
     spill: "Разлив + тост",
     fold: "Galaxy Fold + СМС",
@@ -39,6 +60,7 @@ const Fight = (() => {
   // input bits: left right jump crouch punch body highKick lowKick guard run grab special
   const moves = {
     //           pose startup duration reach damage height
+    perfume: [1, 10, 37, 310, 20, 125],
     tea: [0, 26, 48, 0, 0, 0],
     lightning: [0, 0, 0, 960, 12, 150],
     spill: [1, 9, 29, 0, 0, 0],
@@ -69,6 +91,11 @@ const Fight = (() => {
       dy: 0,
       dir: i ? -1 : 1,
       hp: 100,
+      poison: 0,
+      scent: -1,
+      buff: "",
+      buffTime: 0,
+      judgment: 0,
       tea: 0,
       prayer: 0,
       censer: false,
@@ -105,7 +132,7 @@ const Fight = (() => {
       pools: [],
       cars: [],
       time: hz * 60,
-      intro: 90,
+      intro: g.number === 1 && g.ids.includes(17) ? 270 : 90,
       freeze: 0,
       end: 0,
       shots: [],
@@ -139,6 +166,12 @@ const Fight = (() => {
       return brain.keys & ~(16 | 32 | 64 | 128 | 1024 | 2048 | 4);
     brain.wait =
       [22, 12, 6][level] + Math.floor(Math.random() * [17, 8, 4][level]);
+    if (enemy.buff === "ghost") {
+      // Guess a direction or swing blindly, without reading the hidden position.
+      return (brain.keys = [1, 2, 16, 128, 64, 256][
+        Math.floor(Math.random() * 6)
+      ]);
+    }
     const d = Math.abs(p.x - enemy.x),
       forward = p.dir === 1 ? 2 : 1,
       r = Math.random();
@@ -153,7 +186,10 @@ const Fight = (() => {
     else if (p.id === 5 && !p.master && p.hp <= 30)
       keys = d < 180 ? 256 : forward;
     else if (
-      ((p.id === 16 && p.hp <= 88) || p.id === 11 || (p.id === 5 && d < 200)) &&
+      ((p.id === 17 && d <= 310) ||
+        (p.id === 16 && p.hp <= 88) ||
+        p.id === 11 ||
+        (p.id === 5 && d < 200)) &&
       !p.cooldown &&
       p.energy >= 40 &&
       r < 0.6
@@ -167,6 +203,7 @@ const Fight = (() => {
         r < 0.12 + 0.11 * (level + 1) &&
         p.energy >= 40 &&
         !p.cooldown &&
+        p.id !== 17 &&
         (p.id !== 16 || p.hp <= 88)
       )
         keys = 2048;
@@ -230,7 +267,8 @@ const Fight = (() => {
         if (!p.y && !p.duck) {
           let d = (k & 2 ? 1 : 0) - (k & 1 ? 1 : 0);
           p.walk = d * (k & 512 && p.energy >= 1.2 ? 7 : 4);
-          if (Math.abs(p.walk) > 4) p.energy -= 1.2;
+          if (Math.abs(p.walk) > 4) p.energy -= p.buff === "energy" ? 0 : 1.2;
+          if (p.buff === "speed") p.walk *= 1.6;
           p.x += p.walk;
           if (p.horse) p.stride += Math.abs(p.walk);
           if (press & 4) {
@@ -246,6 +284,7 @@ const Fight = (() => {
             if (p.energy >= 40 && !p.cooldown) {
               const skill = p.master ? "spit" : skills[p.id];
               p.attack = [
+                "perfume",
                 "tea",
                 "spill",
                 "spit",
@@ -270,8 +309,9 @@ const Fight = (() => {
                 p.x = q.x + behind * 100;
                 p.dir = -behind;
               }
-              p.energy -= 40;
-              p.cooldown = hz * (skill === "tea" ? 10 : 2);
+              if (p.buff !== "energy") p.energy -= 40;
+              p.cooldown =
+                hz * (skill === "tea" ? 10 : skill === "perfume" ? 12 : 2);
             }
           } else
             p.attack =
@@ -303,13 +343,16 @@ const Fight = (() => {
   function deal(p, q, base) {
     const damage =
       base *
-      (p.big ? 2 : 1) *
+      (p.big || p.buff === "power" ? 2 : 1) *
       (p.master ? 1.5 : 1) *
       (p.weak ? 0.5 : 1) *
       (q.master ? 0.5 : 1);
+    const before = q.hp;
     const absorbed = Math.min(q.horse, damage);
     q.horse -= absorbed;
     q.hp = Math.max(0, q.hp - damage + absorbed);
+    if (p.buff === "vampire" && p.hp)
+      p.hp = Math.min(100, p.hp + (before - q.hp) / 2);
   }
   function awaken(p) {
     if (p.id === 5 && p.hp > 0 && p.hp <= 30 && p.energy >= 100 && !p.master) {
@@ -333,6 +376,10 @@ const Fight = (() => {
 
       if (p.tea && --p.tea % 36 === 0 && p.hp > 0)
         p.hp = Math.min(100, p.hp + 1);
+
+      if (p.buffTime && !--p.buffTime) p.buff = "";
+      if (p.poison && --p.poison % hz === 0 && !p.away && !p.small)
+        deal(ps[1 - i], p, 2);
       if (p.bolt) p.bolt--;
       if (p.blast) p.blast--;
       if (p.away) {
@@ -389,6 +436,10 @@ const Fight = (() => {
     }
     if (a === "fire" && !blocked && skill === "drain" && p.hp)
       p.hp = Math.min(100, p.hp + 2);
+    if (a === "perfume" && !blocked) {
+      damage = 20;
+      q.poison = 5 * hz;
+    }
     if (a === "lightning") {
       q.bolt = 26;
       damage = m[4];
@@ -433,6 +484,7 @@ const Fight = (() => {
       g.intro--;
       return;
     }
+    for (const p of g.players) if (p.judgment) p.judgment--;
     if (!g.end) effects(g);
     if (!g.end)
       for (const p of g.players) {
@@ -440,6 +492,10 @@ const Fight = (() => {
         if (p.big) p.big--;
         if (p.stretch) p.stretch--;
       }
+    if (!g.end && g.players.some((p) => !p.hp)) {
+      finishRound(g);
+      return;
+    }
     if (g.freeze) {
       g.freeze--;
       return;
@@ -495,7 +551,14 @@ const Fight = (() => {
       ) {
         g.used[i] = true;
         switch (ult[p.id]) {
+          case "ПАРФЮМ":
+            p.scent = Math.floor(Math.random() * scents.length);
+            p.buff = scents[p.scent].key;
+            p.buffTime = 5 * hz;
+            if (p.buff === "energy") p.energy = 100;
+            break;
           case "МОЛИТВА":
+            p.judgment = 3 * hz;
             p.prayer = hz;
             p.walk = p.buffer = 0;
             p.duck = p.guard = false;
@@ -657,23 +720,28 @@ const Fight = (() => {
     }
     ps.forEach(awaken);
     g.time--;
-    if (!g.time || !ps[0].hp || !ps[1].hp) {
-      g.winner =
-        ps[0].hp + ps[0].horse === ps[1].hp + ps[1].horse
-          ? -1
-          : ps[0].hp + ps[0].horse > ps[1].hp + ps[1].horse
-            ? 0
-            : 1;
-      if (g.winner >= 0) g.wins[g.winner]++;
-      for (const player of ps) {
-        player.away = 0;
-        player.toast = 0;
-        player.drunk = 0;
-      }
-      g.end = 116;
+    if (!g.time || !ps[0].hp || !ps[1].hp) finishRound(g);
+  }
+  function finishRound(g) {
+    const ps = g.players;
+    g.winner =
+      ps[0].hp + ps[0].horse === ps[1].hp + ps[1].horse
+        ? -1
+        : ps[0].hp + ps[0].horse > ps[1].hp + ps[1].horse
+          ? 0
+          : 1;
+    if (g.winner >= 0) g.wins[g.winner]++;
+    for (const player of ps) {
+      player.away = 0;
+      player.toast = 0;
+      player.drunk = 0;
+      player.buff = "";
+      player.buffTime = player.poison = player.prayer = 0;
     }
+    g.end = 116;
   }
   return {
+    scents,
     ult,
     kicks,
     hz,
