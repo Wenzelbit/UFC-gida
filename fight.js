@@ -248,6 +248,14 @@ const Fight = (() => {
     }
     return s.y>0 && s.x>-125 && s.x<1085;
   }
+  function carContact(car,q) {
+    const {width,height,tail,hood}=B.car;
+    const left=car.x-width, min=q.x-30, max=q.x+30;
+    if(min>car.x || max<left)return false;
+    // The hood and tail clear the jumper sooner than the roof.
+    const top=min>car.x-hood ? .55 : max<left+tail ? .72 : .96;
+    return q.y<height*top;
+  }
   function advanceCar(g,car,hits) {
     const i=car.owner, q=g.players[1-i];
     if (car.wait>0) {
@@ -258,13 +266,13 @@ const Fight = (() => {
     }
     car.x+=(car.back?-1:1)*S.carSpeed;
     // x is always the right edge, even in reverse. One contact per leg.
-    if (!car.hit && !q.effects.hide && q.y<112 && car.x>=q.x-30 && car.x-305<=q.x+30) {
+    if (!car.hit && !q.effects.hide && carContact(car,q)) {
       car.hit=true;
       const damage=Math.min(S.carCap-car.total,car.back?S.carBack:moves.car[4]);
       car.total+=damage;
       hits.push([i,"car",q.x+(car.back?60:-60),65,{damage,ultimate:true,back:car.back}]);
     }
-    if (!car.back && car.x>1280) {
+    if (!car.back && car.x-B.car.width>960) {
       car.wait=S.reverseMin+rnd(g,S.reverseMax-S.reverseMin+1);emit(g,"brake",i);
     }
     return !car.back || car.x>=-30;
@@ -410,7 +418,10 @@ const Fight = (() => {
     if (p.chain>0 && !--p.chain) p.combo=0;
     if (p.id===7) {
       if (!k && free(p) && !p.stun) {
-        if (++p.idle>=hz) {p.anger=Math.min(S.aggression,p.anger+1);p.idle=0;}
+        if (++p.idle>=hz) {
+          if(p.anger<S.aggression && ++p.anger===S.aggression) emit(g,"anger",i);
+          p.idle=0;
+        }
       } else p.idle=0;
     }
     if (p.prayer && !p.stun) return;
@@ -445,7 +456,7 @@ const Fight = (() => {
         p.walk=d*speed;
         if (running && p.buff!=="energy") p.energy-=G.run;
         p.x+=p.walk;
-        if (p.horse) p.stride+=Math.abs(p.walk);
+        if (p.horse || p.id===6) p.stride+=Math.abs(p.walk);
         if (press&4) {
           p.dy=p.horse?S.horseJump:p.id===10||p.big?S.heavyJump:S.jump+(e.quad?S.quadJumpBonus:0);
           p.dx=p.walk;

@@ -21,8 +21,12 @@ for (const [, file] of read("index.html").matchAll(/(?:src|href)="([^"]+)"/g)) {
   if (file.endsWith(".css"))
     for (const [, url] of read(file).matchAll(/url\(["']?([^"')]+)["']?\)/g)) checkAsset(url);
 }
-for (const name of ["laugh.mp3","burp.mp3","lipton.mp3","shout.wav"]) checkAsset(name);
-for (let i=0;i<10;i++) checkAsset("clip"+i+".wav");
+for (const name of ["voyah.wav","voyah-back.wav","laugh.mp3","burp.mp3","lipton.mp3","shout.wav"]) checkAsset(name);
+for (let i=0;i<10;i++) {
+  checkAsset("clip"+i+".wav");
+  checkAsset("toast"+i+".wav");
+}
+for (const id of [0,1,2,3,4,6,7,8,9,11,12,13,14,16,17]) checkAsset("voice"+id+".wav");
 // Catch syntax errors and duplicate global bindings in classic browser scripts.
 new vm.Script(scripts.map(read).join("\n;\n"), { filename:"UFC-GIDA" });
 fs.mkdirSync(out, { recursive:true });

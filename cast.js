@@ -70,6 +70,48 @@ const Cast = (() => {
     frame(actions[0][index],index===5?180:201,.5,-Math.abs(sin(g.tick*.19))*4);
     restore();
   }
+  // Each cel has its own silhouette. Keep a constant pixel scale through
+  // the tuck, pin the feet on the floor and track the pelvis in flight.
+  function makarov(p,show) {
+    const sheet=actions[7];
+    const pose=(n,anchor=.5,y=0)=>frame(sheet[n],sheet[n].height*220/sheet[1].height,anchor,y);
+    function flip(t,lift) {
+      const n=[4,5,6,7,8,9,10,11][Math.min(7,Math.floor(t*8))];
+      const half=sheet[n].height*110/sheet[1].height;
+      pose(n,.5,n>=5&&n<=9 ? half-107-lift : 0);
+    }
+    const a=p.attack;
+    if(show!=null){
+      const beat=show%108;
+      if(beat>=27&&beat<91){
+        const t=(beat-27)/64;
+        return flip(t,104*sin(Math.PI*clamp((t-.125)/.625)));
+      }
+      return pose([0,1,3,2,11,1][Math.floor(beat/9)%6]);
+    }
+    if(a){
+      const impact=Fight.moves[a][1], dt=p.age-impact;
+      if(dt< -3)return pose(a==="fire"?1:4);
+      if(dt< -1)return pose(3);
+      if(dt<=5){
+        if(a==="jab")return frame(sprites[6][2],220,.26);
+        if(a==="body")return frame(actions[4][0],180,.3);
+        if(a==="upper")return pose(13,.36);
+        if(a==="kick"||a==="air")return pose(14,.21,a==="kick"?-38:0);
+        if(a==="fire"||a==="throw")return pose(15,.31);
+      }
+      return pose(dt<10?(p.y?9:2):11);
+    }
+    if(p.y){
+      const t=clamp((1-p.dy/Balance.stats.jump)/2);
+      return flip(t,0);
+    }
+    const step=p.walk?Math.floor(p.stride/26):Math.floor(g.tick/9);
+    const loop=p.walk?[2,3,11,1,0,1]:[1,0,2,3,11,1];
+    const n=loop[step%loop.length];
+    c.translate(5*sin(g.tick*.116),0);
+    pose(n,n===3?.34:.5);
+  }
   function drawRig(p,i,scene,victory) {
     const {id,attack:a,effects:e}=p;
     const [animals,first,second,,dance]=actions;
@@ -78,15 +120,19 @@ const Cast = (() => {
     const beat=sin(g.tick*.22);
     let img,h=220,anchor=.5,dy=0;
     if(!scene&&!victory&&(!p.hp||p.knocked&&p.stun))return false;
-    if(scene?.kind==="dance"||victory){
-      if(victory||scene.owner===i){
-        img=dance[1+phase%2];h=phase%2?174:236;
-        dy=-Math.abs(beat)*20;
-      }else{
-        img=sprites[id][phase%3===0?3:0];
-        h=phase%3===0?160:220;
-        c.rotate(.15*beat);
-      }
+    const solo=victory||scene?.kind==="dance"&&scene.owner===i;
+    if(id===6 && (solo || (!scene&&!e.chicken&&!e.quad&&!e.cow&&!p.stun&&!p.guard&&
+        (!p.duck||a)&&a!=="low"&&a!=="sweep"))){
+      c.save();
+      if(g.ids[0]===g.ids[1]&&i)c.filter="hue-rotate(135deg)";
+      makarov(p,solo?(victory?180-g.end:scene.age):null);
+      c.restore();
+      return true;
+    }
+    if(scene?.kind==="dance"){
+      img=sprites[id][phase%3===0?3:0];
+      h=phase%3===0?160:220;
+      c.rotate(.15*beat);
     }else if(scene?.kind==="handshake"){
       if(scene.owner!==i)return false;
       img=dance[scene.age<95?3:scene.age<128?4:5];
@@ -104,7 +150,6 @@ const Cast = (() => {
     else if(id===13&&hand){img=second[p.age<Fight.moves[a][1]?7:8];anchor=.33}
     else if(id===7&&hand){img=second[4];anchor=.36}
     else if(id===7&&p.anger&&!a&&!p.duck){img=second[3]}
-    else if(id===6&&hand){img=dance[0];h=180;anchor=.3}
     else if(id===16&&a==="satellite"){img=actions[6][p.age<22?3:4]}
     else if(id===16&&g.end&&g.winner===i){img=actions[6][5]}
     else if(id===11&&hand){img=actions[6][6];anchor=.4}
@@ -165,7 +210,7 @@ const Cast = (() => {
       }
       restore();
     }
-    if (p.id===6 && !g.scene && (p.attack || p.walk)) {
+    if (p.id===6 && !g.scene && p.attack && p.attack!=="fire") {
       save(p.x,470-p.y,0,p.dir,1);
       const dt=motion(p).t;
       for (let j=0;j<4;j++) {
@@ -191,39 +236,12 @@ const Cast = (() => {
       c.rotate(1.5*Math.PI*u);
       c.translate(0,95);
     }
-    if (s?.kind==="dance" || victory) {
-      const u=s ? s.age/s.duration : 1-g.end/180;
-      if ((victory || s.owner===i) && u>.25 && u<.73) {
-        const twist=ease((u-.25)/.48);
-        c.translate(0,-109-29*sin(twist*Math.PI));
-        c.rotate(TAU*twist);
-        c.translate(0,109);
-      }
-    }
     if (!s && !victory) {
       if (e.drunk) c.rotate(.18*sin(g.tick*.13));
       if (e.guardBreak) c.rotate(-.16);
       if (p.id===10) {
         c.scale(1.24,1.18);
         if (p.walk) c.rotate(.045*sin(g.tick*.17));
-      }
-      if (p.id===6 && !p.stun && !g.end && !fallen) {
-        // Ginga: weight shifts on a low triangle before crossing to a kick.
-        const {t,hit}=motion(p), beats=sin(g.tick*.12);
-        c.translate(7*beats,-3+3*cos(g.tick*.24));
-        c.rotate(.11*beats);
-        if (Fight.kicks.includes(p.attack)) {
-          c.translate(0,-96-17*hit);
-          // Finish the spin during recovery, after the extended foot lands.
-          const spin=ease((t-.35)/.65);
-          c.rotate((p.attack==="sweep" || p.attack==="air") ? TAU*spin : -.27*sin(t*TAU));
-          c.translate(0,96);
-        } else if (p.attack==="jab" || p.attack==="body") {
-          c.translate(0,-109-16*hit);
-          c.rotate(TAU*ease((t-.35)/.65));
-          c.translate(0,109);
-          return drawRig(p,i,null,false);
-        }
       }
       if (p.id===16 && !fallen) {
         if (g.end && g.winner===i) {

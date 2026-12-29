@@ -3,6 +3,7 @@
 const FXAudio = (() => {
   const sources = new Set(), samples = new Map(), recent = new Map();
   let bus, noise, lastTick = -1, lastRound = -1, lastEvent = -1, kwon = [];
+  const lines = new Map([0,1,2,3,4,6,7,8,9,11,12,13,14,16,17].map(id=>[id,"voice"+id+".wav"]));
   let pan = 0;
   function setKwon(urls) {
     // Supply only actual recordings. Missing entries leave the toast subtitled.
@@ -12,7 +13,7 @@ const FXAudio = (() => {
     if(!enabled || !window.AudioContext)return;
     init();
     if(audio.state==="suspended")audio.resume().catch(()=>{});
-    for(const name of ["lipton.mp3","laugh.mp3","burp.mp3"])
+    for(const name of [...lines.values(),"laugh.mp3","burp.mp3","voyah.wav","voyah-back.wav"])
       if(!samples.has(name))samples.set(name,new Audio(name));
   }
   function sample(name, volume = 0.94) {
@@ -199,7 +200,7 @@ const FXAudio = (() => {
       }
       case "sms": chime(880);chime(1320,0.106);break;
       case "return": seq([988,740,1175],0.085);break;
-      case "hook": sample("lipton.mp3");hiss(400,3700,0.23,0.23);pluck(280,1060,0.22,0.1);break;
+      case "hook": sample(lines.get(2));hiss(400,3700,0.23,0.23);pluck(280,1060,0.22,0.1);break;
       case "cow":
         buzz(104,158,0.24,0.15,0,0.086);
         buzz(152,64,0.84,0.16,0.18,0.055);
@@ -215,13 +216,8 @@ const FXAudio = (() => {
       case "toast": sample(kwon[e.line]); chime(1568);chime(2046,0.04);break;
       case "demon": buzz(124,48,0.87,0.13);buzz(168,55,0.72,0.12);boom(0.23);break;
       case "food": hiss(800,4500,0.16,0.14);pluck(150,460,0.12,0.19);bubbles(0,3);break;
-      case "car": case "reverse":
-        tone(155,832,1.02,0.19,0,0.34);pluck(318,1520,1.05,0.096,0,0.31);
-        hiss(154,1190,0.88,0.28,0,0.31);
-        if(e.kind==="car")horn(0.15);
-        else for(let j=0;j<4;j++)tone(912,912,0.19,0.15,j*0.25,0.023);
-        break;
-      case "brake": hiss(5600,470,0.39,0.28);tone(966,210,0.46,0.15);break;
+      case "car": sample("voyah.wav",.82);break;
+      case "reverse": sample("voyah-back.wav",.86);break;
       case "slipper": hiss(800,2900,0.16,0.3);pluck(740,187,0.19,0.13);break;
       case "fridge": buzz(232,58,0.51,0.09,0.4);chime(588);break;
       case "taxi": horn(0.06);horn(0.29);buzz(48,140,0.96,0.11,0.18,0.27);break;
@@ -243,7 +239,13 @@ const FXAudio = (() => {
         hiss(960,4450,0.69,0.23,0.38,0.54);break;
       case "burst": pluck(311,988,0.32,0.18);break;
       case "chip": pluck(1040,151,0.093,0.18);hiss(1600,8400,0.043,0.16);break;
-      case "ultimate": tone(320,48,0.33,0.22);hiss(3500,990,0.28,0.17);break;
+      case "anger": sample(lines.get(7));break;
+      case "ultimate": {
+        const id=g.ids[e.owner];
+        if(id!==2 && id!==7 && e.name===Balance.ult[id]) sample(lines.get(id));
+        if(id===0)break;
+        tone(320,48,0.33,0.22);hiss(3500,990,0.28,0.17);break;
+      }
       case "mini": seq([1976,1318,988,659],0.064,0.16);break;
       case "whip": hiss(930,9400,0.19,0.28);break;
       case "drone": buzz(115,262,0.43,0.073);buzz(119,268,0.47,0.059);break;

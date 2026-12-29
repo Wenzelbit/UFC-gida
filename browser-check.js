@@ -65,10 +65,38 @@ async function check() {
       g.players.forEach(p=>p.meter=100);
     });
     for(const [duck,ult] of [["s","r"],["k","Numpad9"]]){
-      await a.keyboard.down(duck);await a.keyboard.press(ult);await a.keyboard.up(duck);
+      await a.keyboard.down(duck);await a.keyboard.down(ult);
+      await a.waitForFunction(side=>g.used[side],duck==="s"?0:1);
+      await a.keyboard.up(ult);await a.keyboard.up(duck);
     }
     await a.waitForFunction(()=>g.players[0].horse&&g.players[1].big);
     await a.evaluate(()=>{
+      // Feed actual fight events through audio twice, as on repeated frames.
+      const orig=HTMLMediaElement.prototype.play, wasEnabled=enabled;
+      const played=[];
+      HTMLMediaElement.prototype.play=function(){played.push(this.src.split("/").pop());return Promise.resolve()};
+      try {
+        enabled=true;
+        for(const id of [0,1,2,3,4,6,7,8,9,11,12,13,14,16,17]){
+          FXAudio.reset();
+          g=Fight.create(id,1);g.intro=0;
+          g.players[0].meter=100;g.players[1].x=g.players[0].x+105;
+          played.length=0;
+          for(let t=0;t<(id===7?420:35);t++){
+            Fight.step(g,[t===0&&id!==7?4096:0,0]);
+            FXAudio.update();FXAudio.update();
+          }
+          if(played.filter(name=>name==="voice"+id+".wav").length!==1)
+            throw Error("Fighter "+id+" audio: "+played);
+        }
+        enabled=false;
+        FXAudio.reset();played.length=0;
+        g=Fight.create(17,1);g.intro=0;g.players[0].meter=100;
+        Fight.step(g,[4096,0]);FXAudio.update();
+        if(played.length)throw Error("Muted speech");
+      } finally {
+        HTMLMediaElement.prototype.play=orig;enabled=wasEnabled;FXAudio.reset();
+      }
       if (!actions.every(row=>row.every(img=>img.width>5&&img.height>5))) throw Error("Action crop");
       if (!sprites.every(row=>row.every(img=>img.width>5&&img.height>5))) throw Error("Sprite crop");
       for(let id=0;id<Fight.names.length;id++) {
@@ -77,7 +105,17 @@ async function check() {
         g.players[0].x=330;g.players[1].x=460;
         g.players[0].meter=100;
         for(const attack of ["low","sweep"]){
-          const p=g.players[0];p.attack=attack;p.age=Fight.moves[attack][1];render();p.attack="";p.age=0;
+          const p=g.players[0], draw=ctx.drawImage;
+          const pose=id<16?actions[5][id]:actions[6][id-16];
+          let height;
+          ctx.drawImage=function(img,...args){
+            if(img===pose)height=args.at(-1);
+            return draw.call(this,img,...args);
+          };
+          p.attack=attack;p.age=Fight.moves[attack][1];
+          try { render(); } finally { ctx.drawImage=draw; }
+          if(height!==220)throw Error(id+" "+attack+" height "+height);
+          p.attack="";p.age=0;
         }
         for(let t=0;t<270;t++){
           Fight.step(g,[t===0?2048:t===65?4096:0,0]);

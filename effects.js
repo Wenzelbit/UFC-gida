@@ -318,13 +318,24 @@ const Effects = (() => {
     const height=p.small?102:p.duck||f.quad?141:p.id===10?259:220;
     c.translate(p.x,470-p.y);
     if(f.ice) {
-      for(let j=0;j<5;j++){
-        const x=(j-2)*28,k=height*(0.62+(j*3%5)*0.093);
-        poly("#80deff5d",[x-18,0, x-24,-k*0.65, x,-k, x+18,-k*0.6, x+18,0],
-          "#d5fbffbd",1.5);
-        poly("#bcfaff65",[x-18,-3,x,-k,x+2,-16],null);
-        star(x,-k*0.89,6+3*sin(t*0.07+j),snow);
+      // Snow follows the frozen fighter, including in the air. No wall over the face.
+      const size=p.horse?269:p.big?334:p.duck?155:220;
+      c.save();
+      const fade=min(1,f.ice/9);
+      oval(0,0,76,9,"#78ddff66","#d5fbff",2);
+      for(let j=0;j<68;j++){
+        const span=size+72;
+        const age=(j*71+t*(1.6+(j%5)*.51))%span;
+        const x=Math.round((j*67)%218-109+10*sin(t*.06+j));
+        const y=Math.round(age-span+3);
+        c.globalAlpha=fade*min(1,age/24)*(j%3?.95:.65);
+        const col=j%3?"#f5ffff":"#80dfff";
+        if(j%8===0){
+          rect(x-4,y,10,2,col); rect(x,y-4,2,10,col);
+          for(const dx of [-2,2])for(const dy of [-2,2])rect(x+dx,y+dy,2,2,col);
+        }else rect(x,y,2+j%3,2+j%3,col);
       }
+      c.restore();
     }
     if(f.drunk||f.confused||f.guardBreak){
       for(let j=0;j<5;j++){
@@ -475,7 +486,8 @@ const Effects = (() => {
       if(car.wait)continue;
       c.save();
       const direction=car.back?-1:1;
-      c.translate(car.x-(car.back?0:305),436);
+      const {width,height,ground}=Balance.car;
+      c.translate(car.x-(car.back?0:width),ground-height*.25);
       c.scale(direction,1);
       const tint=car.back?"#fff0aa":"#81f1ff";
       for(let j=0;j<5;j++) {
@@ -483,8 +495,9 @@ const Effects = (() => {
         rect(-d, 25-j*8, 24+j*7, 2, tint+"9e");
       }
       if(car.back){
-        poly("#ffffe552",[296,1,455,-41,455,39,296,13],null);
-        star(296,5,8,snow);
+        const x=width-9,y=-height*.25;
+        poly("#ffffe552",[x,y-4,x+159,y-40,x+159,y+44,x,y+5],null);
+        star(x,y,8,snow);
       }
       c.restore();
     }

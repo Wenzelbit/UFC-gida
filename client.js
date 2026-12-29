@@ -262,25 +262,6 @@ function censer(p, img, x, y, w, h) {
   c.restore();
 }
 const prayerLine = "Господи, услышь!";
-const synth = window.speechSynthesis;
-let praying = false;
-function voicePrayer() {
-  const active = g.players.some((p) => p.prayer) && !g.end;
-  if (active && !praying && enabled && synth) {
-    const voice = synth
-      .getVoices()
-      .find((v) => v.localService && /^ru([-_]|$)/i.test(v.lang));
-    if (voice) {
-      const line = new SpeechSynthesisUtterance(prayerLine);
-      line.voice = voice;
-      line.lang = voice.lang;
-      line.rate = 1.2;
-      line.pitch = 0.84;
-      synth.speak(line);
-    }
-  }
-  praying = active;
-}
 function blessing(p) {
   if (p.prayer) {
     label(prayerLine, p.x < 160 ? 160 : Math.min(800, p.x), 222, 17, "#ffe5a0");
@@ -603,8 +584,9 @@ function cycle(d) {
       ids[(ids.indexOf(side ? opponent : pick) + ids.length + d) % ids.length],
     );
 }
-Promise.all([...portraits, ...team, ride, artRoster, specialSheet,priestSheet,kuzinSheet,pazSheet,duoHeads,valyanikovSheet,...actionSheets].map(prepare)).then((images) => {
+Promise.all([...portraits, ...team, ride, artRoster, specialSheet,priestSheet,kuzinSheet,pazSheet,duoHeads,valyanikovSheet,makarovSheet,...actionSheets].map(prepare)).then((images) => {
   actions.push(...images.splice(-actionSheets.length).map((sheet,i)=>splitSheet(sheet,layouts[i])));
+  actions.push(splitSheet(images.pop(),[[0,313,627,940,1254],[0,307,620,945,1254]]));
   const athlete=splitSheet(images.pop(), [[0,512,1024,1536],[0,512,1024]]);
   actions[5][14]=athlete[4];
   const faces=images.pop(), bus=images.pop();
@@ -680,7 +662,7 @@ $("#full").onclick = () =>
   document.fullscreenElement
     ? document.exitFullscreen()
     : document.documentElement.requestFullscreen();
-$("#sound").onclick = () => {if(enabled)synth?.cancel();
+$("#sound").onclick = () => {
   FXAudio.reset();
   for (const sample of [...clips, ...voices]) sample.muted = enabled;
   $("#sound").classList.toggle("mute", !(enabled = !enabled));
@@ -699,7 +681,7 @@ function dialog(title, detail, label, action) {
   };
   if (!popup.open) popup.showModal();
 }
-function reset() {accent.hidden=true;synth?.cancel();praying=false;
+function reset() {accent.hidden=true;
   FXAudio.reset();
   yell.pause();
   yelling = false;
@@ -969,6 +951,34 @@ function fighter(p,i) {
   if (p.combo>=2 && p.chain>0)
     label(p.combo+" × КОМБО",i?810:150,208,23,"#ffde69");
 }
+// Recolour the actual keyed silhouette once per frame asset. Keep transparent
+// pixels transparent and use brighter frost on upward-facing edges.
+const iceFrames = new WeakMap();
+function iceFrame(source) {
+  if (iceFrames.has(source)) return iceFrames.get(source);
+  const {width:w, height:h} = source;
+  const frame = canvas(w,h), paint = frame.getContext("2d");
+  paint.drawImage(source,0,0);
+  const pixels=paint.getImageData(0,0,w,h), rgba=pixels.data;
+  const palette = [
+    [11,33,78],[15,63,131],[19,98,172],[41,145,208],
+    [83,194,238],[137,227,255],[198,248,255],[245,255,255]
+  ];
+  for (let y=0;y<h;y++) for (let x=0;x<w;x++){
+    const i=4*(y*w+x);
+    if(!rgba[i+3])continue;
+    const light=(rgba[i]*.3+rgba[i+1]*.6+rgba[i+2]*.1);
+    const top=y<4 || rgba[i-16*w+3]<80;
+    const edge=x<3 || x>=w-3 || rgba[i-12+3]<80 || rgba[i+12+3]<80;
+    const glint=(x+Math.floor(y*.61))%91;
+    const tone=top?7:edge?5:Math.min(7,Math.floor(light/37)+(glint<5?2:glint<14?1:0));
+    const col=palette[tone];
+    rgba[i]=col[0];rgba[i+1]=col[1];rgba[i+2]=col[2];
+  }
+  paint.putImageData(pixels,0,0);
+  iceFrames.set(source,frame);
+  return frame;
+}
 function spriteBody(p, i) {
   const m = Fight.moves[p.attack],
     kick = Fight.kicks.includes(p.attack);
@@ -1008,20 +1018,21 @@ function spriteBody(p, i) {
                   : null
         : p.attack==="puddle"?poses[7]:p.attack==="fold"?actions[1][p.age<15?3:4]:
         p.effects.toast?poses[6]:p.effects.demon?poses[p.attack==="food"?5:pose===0&&Math.sin(g.tick*.105)>0?4:pose]:null;
-  const img = unique || (p.horse
+  const source = unique || (p.horse
     ? running
       ? extras[5 + phase]
       : extras[active ? 1 : 6]
     : p.small
       ? actions[4][p.attack==="burp"?8:7]
       : sprites[p.id][pose]);
+  const img = p.effects.ice ? iceFrame(source) : source;
   const height = p.horse
     ? running
       ? [240, 269, 266, 244][phase]
       : 269
     : p.small
       ? 102
-      : (low ? p.attack==="sweep"?124:177 : pose === 3 ? 155 : 220) * (p.big ? 1.52 : 1);
+      : (pose === 3 ? 155 : 220) * (p.big ? 1.52 : 1);
   const w = (height * img.width) / img.height,
     anchor =
       w *
@@ -1065,7 +1076,7 @@ function spriteBody(p, i) {
   }
   c.translate(p.x, 470 - p.y);
   c.scale(p.dir, 1);
-  if (Cast.body(p,i)) {
+  if (!p.effects.ice && Cast.body(p,i)) {
     c.restore();
     return;
   }
@@ -1077,7 +1088,7 @@ function spriteBody(p, i) {
   else if (running) c.translate(0, [-31, 0, 0, -28][phase]);
   else if (p.walk && !p.y)
     c.translate(0, -Math.abs(Math.sin(g.tick * 0.33)) * 7);
-  else if (!active) c.translate(0, Math.sin(g.tick * 0.12) * 2);
+  else if (!active && !p.effects.ice) c.translate(0, Math.sin(g.tick * 0.12) * 2);
   if (p.guard && !fallen) {
     c.strokeStyle = "#92eeff";
     c.lineWidth = 4;
@@ -1091,6 +1102,11 @@ function spriteBody(p, i) {
   if (p.big || p.attack === "dash") {
     c.shadowBlur = 22;
     c.shadowColor = p.big ? "orange" : "cyan";
+  }
+  if(p.effects.ice){
+    c.filter="none";
+    c.shadowColor="#70eaff";
+    c.shadowBlur=10;
   }
   const x = -anchor,
     y = -height;
@@ -1144,7 +1160,7 @@ function spriteBody(p, i) {
     }
     c.drawImage(img, x, y, w, height);
   }
-  if (p.id === 1) trainers(p, low ? 4 : pose, x, y, w, height, img, extension);
+  if (p.id === 1 && !p.effects.ice) trainers(p, low ? 4 : pose, x, y, w, height, img, extension);
   if (p.censer && c === ctx) {
     if (g.players.some((a) => a.judgment))
       gold.push([c.getTransform(), [p, img, x, y, w, height]]);
@@ -1318,15 +1334,19 @@ function render() {
   g.players.forEach(fighter);
   g.players.forEach(mist);
   g.players.forEach(blessing);
-  voicePrayer();
   for (const car of g.cars) {
     if (car.wait>0) {
       if (car.wait<100) label("↤  ЗАДНИЙ ХОД",824,235,19,"#ffd677");
       continue;
     }
-    c.drawImage(extras[2],car.x-305,359,305,120);
+    const {width,height,ground}=Balance.car;
+    const left=car.x-width;
+    c.save();
+    c.imageSmoothingEnabled=false;
+    c.drawImage(extras[2],left,ground-height,width,height);
+    c.restore();
     if (!car.hit) label(car.back?"ЗАДНИЙ ХОД!":"МАШИНА VOYAH FREE",480,220,22,"#ffe066");
-    if (car.back) rect(car.x-305,410,9,7,"#ffefce");
+    if (car.back) rect(left+4,ground-Math.round(height*.52),12,7,"#ffefce");
   }
   for (const s of g.shots) {
     if (!["egg","drone","fire"].includes(s.kind)) continue;

@@ -88,6 +88,8 @@ const Balance = (() => {
   const meter = {start:12, passive:0.22/hz, hit:6, damage:0.9, combo:2, repeated:1,
     repeatLimit:3, limit:100, lock:5*hz, comboWindow:37, comboBonusLimit:4};
   const guard = {base:7, perDamage:3.6, heavy:8, recoverAt:24, regen:0.35, run:1.2};
+  // Side-view sprite is 648 × 258. Both legs use the right bumper as x.
+  const car = Object.freeze({width:448,height:178,ground:470,tail:56,hood:108});
   const stats = {
     speed:4, sprint:7, gravity:0.78, jump:19.1, heavyJump:11.2, heavySpeed:0.68,
     heavyPower:1.45, horseJump:9.6, spacing:91, crossHeight:156, reach:480,
@@ -100,11 +102,11 @@ const Balance = (() => {
     aggression:5, angerBonus:2, smokeHeal:4, smokeCap:30, smokeCost:18, absenceHeal:50,
     demonHP:30, demonPower:1.5, resist:0.5, mortgage:12, rate:100, payments:6, paymentEvery:hz,
     handshakeRange:180, handshakeDamage:22, danceDamage:15, blinkEvery:43,
-    reverseMin:5*hz, reverseMax:10*hz, carCap:25, carSpeed:19, carBack:7,
+    reverseMin:5*hz, reverseMax:10*hz, carCap:25, carSpeed:25, carBack:7,
     satelliteDelay:46, satelliteRadius:96, milkEvery:18, milkDamage:0.45,
     chipEvery:6, chipDamage:0.85, windEvery:119, windDamage:4, puddleEvery:45,
     horseHP:20, foldStun:hz, maxShots:90, miniSlow:0.55,
   };
-  return {scents,hz,names,skills,titles,ult,toasts,moves,costs,chaos,duration,meter,guard,stats};
+  return {car,scents,hz,names,skills,titles,ult,toasts,moves,costs,chaos,duration,meter,guard,stats};
 })();
 if (typeof module !== "undefined") module.exports = Balance;
