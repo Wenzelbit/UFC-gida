@@ -133,6 +133,7 @@ const FXAudio = (() => {
     if(e.kind==="hit" && ["satellite","fridge","microwave","alarm","piano","slam"].includes(e.attack))return;
     switch(Effects.signature(e)) {
       case "ice": case "break": shatter(); break;
+      case "bite": clap(0.055); hiss(3800,460,0.12,0.28); pluck(235,85,0.11,0.2,0.07); break;
       case "chip": tone(1250,970,0.06,0.081);break;
       case "remote": chime(1330); break;
       case "slipper": case "slap": clap(); clap(0.035); break;

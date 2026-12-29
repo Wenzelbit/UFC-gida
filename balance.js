@@ -105,7 +105,8 @@ const Balance = (() => {
     reverseMin:5*hz, reverseMax:10*hz, carCap:25, carSpeed:25, carBack:7,
     satelliteDelay:46, satelliteRadius:96, milkEvery:18, milkDamage:0.45,
     chipEvery:6, chipDamage:0.85, windEvery:119, windDamage:4, puddleEvery:45,
-    horseHP:20, foldStun:hz, maxShots:90, miniSlow:0.55,
+    horseHP:20, biteRange:145, biteDamage:3, biteCooldown:2*hz,
+    foldStun:hz, maxShots:90, miniSlow:0.55,
   };
   return {car,scents,hz,names,skills,titles,ult,toasts,moves,costs,chaos,duration,meter,guard,stats};
 })();

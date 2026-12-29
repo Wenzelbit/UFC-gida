@@ -371,6 +371,18 @@ const Effects = (() => {
   }
   function impact(e,t,d) {
     const k=signature(e), tint=e.blocked?"#8aeaff":propTint[k]||"#ffdc54";
+    if(k==="bite"){
+      const gap=3+min(15,abs(t-5)*3);
+      c.translate(-22*d,-8);
+      for(const side of [-1,1]){
+        for(let x=-21;x<=21;x+=7) {
+          const y=side*(gap+Math.round(x*x/80));
+          box(x-3,y+(side>0?0:-9),7,9,snow,2,ink,1.5);
+        }
+      }
+      label(e.blocked?"БЛОК":"КУСЬ!",0,-39-t,19,tint);
+      return;
+    }
     if(k==="milk"||k==="puddle"||k==="burp"||k==="food"||k==="melon")
       splash(t,tint,d);
     else if(k==="ice"||k==="keyboard"||k==="fridge"||k==="piano")

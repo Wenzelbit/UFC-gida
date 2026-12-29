@@ -478,7 +478,7 @@ const Fight = (() => {
   function hit(g,i,a,x,y,o={}) {
     const p=g.players[i],q=g.players[1-i],e=q.effects;
     const kick=kicks.includes(a) || (p.id===6 && ["jab","body"].includes(a));
-    const pool=a==="puddle", rapid=a==="milk"||a==="chip";
+    const pool=a==="puddle", rapid=a==="milk"||a==="chip"||a==="bite";
     if (e.hide || e.breakFree || (q.small && !kick)) return;
     const base=o.damage ?? moves[a][4];
     const pierce=o.pierce || ["throw","car","shout","puddle","banana","hook"].includes(a);
@@ -571,6 +571,13 @@ const Fight = (() => {
   }
   function detect(g,i,hits) {
     const p=g.players[i], q=g.players[1-i], a=p.attack,m=moves[a];
+    // Independent saddle attack. Resolve after movement, alongside the rider's hit.
+    if (p.horse && !p.effects.biteCooldown && !p.stun && !p.y && !p.dy &&
+        !q.effects.hide && !q.effects.breakFree && !q.small && q.y<=108 &&
+        (q.x-p.x)*p.dir>0 && close(p,q)<=S.biteRange) {
+      apply(p,"biteCooldown",S.biteCooldown);
+      hits.push([i,"bite",p.x,108,{damage:S.biteDamage,push:0,ultimate:true}]);
+    }
     if (p.prayer && !--p.prayer) {
       p.censer=true;
       hits.push([i,"lightning",p.x,150+q.y,{ultimate:true,pierce:true}]);

@@ -245,3 +245,35 @@ test("horse strides depend on travel, voice and arena persist across rounds", ()
   assert.equal(g.arena, 3);
   assert.equal(g.voice, 0);
 });
+test("horse bites on approach from either side, with a two-second cooldown",()=>{
+  for(const side of [0,1]){
+    const g=match(8,8),p=g.players[side],q=g.players[1-side];
+    tick(g,1,side?0:4104,side?4104:0);
+    assert.ok(p.horse);
+    q.x=p.x+p.dir*(F.balance.stats.biteRange+1);
+    tick(g,1);
+    assert.equal(q.hp,100);
+    tick(g,1,side?2:0,side?0:1);
+    assert.equal(q.hp,97);
+    assert.equal(g.events.at(-1).attack,"bite");
+    tick(g,2*F.hz-1);
+    assert.equal(q.hp,97);
+    tick(g,1);
+    assert.equal(q.hp,94);
+    p.horse=0;
+    tick(g,2*F.hz);
+    assert.equal(q.hp,94);
+  }
+});
+test("horse bite respects guard, jumping and mini form",()=>{
+  for(const mode of ["guard","jump","mini"]){
+    const g=match(8,12),[p,q]=g.players;
+    q.x=p.x+120;
+    if(mode==="jump")q.y=155;
+    if(mode==="mini")q.small=true;
+    tick(g,1,4104,mode==="guard"?256:0);
+    assert.equal(q.hp,100);
+    assert.equal(!!p.effects.biteCooldown,mode==="guard");
+    if(mode==="guard")assert.ok(g.events.at(-1).blocked);
+  }
+});
