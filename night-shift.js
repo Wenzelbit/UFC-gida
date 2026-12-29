@@ -62,6 +62,7 @@ const NightShift=(()=>{
     n.physical=p.physical;n.prev=p.prev;n.broken=t.broken;
     p.guard=p.duck=false;p.idle=0;p.chain=p.combo=0;p.series=null;
     for(const a of [p,n]){
+      a.sprint=false;a.rest=a.runTravel=0;
       a.edges=[];a.inputs=[];a.pressed=a.forward=a.motion=a.tapTicks=a.control=0;
       a.intent=null;a.precise=a.guardAt=a.kickAt=-100;
     }
@@ -113,12 +114,16 @@ const NightShift=(()=>{
     }
     return k;
   }
+  function timing(id){
+    const active=id===16?36:id===17?24:T.windup;
+    const span=id===5?108:id===12?72:id===16||id===17?1:T.active;
+    return {active,span};
+  }
   function assist(g,i,hits,emit,shot){
     const t=g.teams[i],c=t.call;if(!c)return;
     const p=g.players[i],q=g.players[1-i],n=t.bench[c.slot],id=c.id;
     const [name,damage,range,h]=assists[id],age=c.age++;
-    const active=id===16?36:id===17?24:T.windup;
-    const span=id===5?108:id===12?72:id===16||id===17?1:T.active;
+    const {active,span}=timing(id);
     if(!n.hp||age>=active+span+T.recover){t.call=null;return;}
     if(age<T.windup)c.x=clamp(c.x+c.dir*(id===3?10:7));
     if(!c.hurt && !c.departed && age<active+span){
@@ -179,6 +184,6 @@ const NightShift=(()=>{
       g.players[i].x=i?701:259;g.players[i].dir=i?-1:1;
     }
   }
-  return {setup,score,valid,assists,age,command,assist,outcome,replace,roster};
+  return {setup,score,valid,assists,age,command,assist,timing,outcome,replace,roster};
 })();
 if(typeof module!=="undefined")module.exports=NightShift;

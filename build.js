@@ -43,12 +43,15 @@ for(const [name,entry] of Object.entries(B.moves)){
 for(const [price,cooldown] of Object.values(B.costs))if(price<0||cooldown<0)throw Error("Negative E cost");
 for(const spec of Object.values(B.links))if(spec.cost<0)throw Error("Negative action cost");
 for(let id=0;id<B.names.length;id++){
-  for(const type of [5,8].includes(id)?["rise","flight","react","legs","ready"]:["arc"]){
+  const legacy=[5,8].includes(id)?["rise","flight","react","legs","ready"]:["arc"];
+  for(const type of [...legacy,"pulse","clinch"]){
     if(sheets[type+id]?.length!==16)throw Error("Missing poses "+type+id);
   }
 }
-for(const key of ["saddle8","hinge11","tiny12","palm7","swing6","robe5"])
+for(const key of ["saddle8","hinge11","tiny12","palm7","swing6","robe5",
+  "visitor10","wild3","plume4","cannon13","titan14","reel5","pocket12","mount8"])
   if(sheets[key]?.length!==16)throw Error("Incomplete alternate poses "+key);
+for(let n=0;n<7;n++)checkAsset("night-place"+n+".png");
 for(let n=0;n<10;n++)checkAsset("toast"+n+".wav");
 for(const spec of [B.links.tag.price,B.links.tag.assist,B.links.push.cost,B.links.burst.cost])
   if(!Number.isFinite(spec)||spec<0)throw Error("Invalid cost");

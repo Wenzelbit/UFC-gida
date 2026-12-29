@@ -13,15 +13,22 @@ const NightArt=(()=>{
     const img=new Image();
     img.src="night-"+key+".png";
     const job=img.decode().then(()=>{
-      // This atlas has translucent studio haze. Alpha-test it once on upload.
-      if(["palm7","ready5","ready8","saddle8"].includes(key)){
+      // Remove translucent studio haze once on upload, before rim lighting.
+      if(["palm7","ready5","ready8","saddle8"].includes(key)||NightMotion.ink(key)){
         const layer=document.createElement("canvas");
         layer.width=img.width;layer.height=img.height;
         const o=layer.getContext("2d");o.drawImage(img,0,0);
         let data;
         try{data=o.getImageData(0,0,img.width,img.height);}
-        catch{images.set(key,img);return;}
-        const haze=key==="palm7"?95:34;
+        catch{
+          // file:// can forbid pixel readback. A composited alpha power
+          // suppresses the same fringe without reading any local pixels.
+          o.globalCompositeOperation="destination-in";
+          for(let pass=0;pass<(NightMotion.ink(key)>95?3:1);pass++)o.drawImage(layer,0,0);
+          o.globalCompositeOperation="source-over";o.drawImage(layer,0,0);
+          images.set(key,layer);return;
+        }
+        const haze=NightMotion.ink(key)||(key==="palm7"?95:34);
         for(let i=3;i<data.data.length;i+=4)data.data[i]=(data.data[i]-haze)*255/(255-haze);
         o.putImageData(data,0,0);images.set(key,layer);
       }else images.set(key,img);
@@ -33,7 +40,7 @@ const NightArt=(()=>{
   let wanted=new Set(models);
   function prepare(ids,arena){
     const files=Object.keys(atlas).filter(k=>ids.some(i=>k.match(/\d+$/)?.[0]===String(i)));
-    if(arena<4)files.push("loc"+arena);
+    files.push("place"+arena);
     if(arena===4&&ids.includes(8))files.push("scene8");
     for(const [name,owners] of Object.entries({extraa:[4,10,13],extrab:[2,7,10,11,13,16],extrac:[3,9,16]}))
       if(ids.some(id=>owners.includes(id)))files.push(name);
@@ -93,6 +100,8 @@ const NightArt=(()=>{
     return frame(set,cell,h,anchor,["flight","robe"].includes(set)?9:0);
   }
   function extended(g,p,i) {
+    const drawing=NightMotion.pose(g,p,i,images);
+    if(drawing)return drawing;
     const key="arc"+p.id;
     if(p.id===12&&p.small&&images.has("tiny12")){
       const mini=(n,h,anchor=.5)=>["tiny12",n,h,anchor,0,0];
@@ -439,13 +448,15 @@ const NightArt=(()=>{
   function body(c,g,p,i) {
     const extra=extended(g,p,i);
     if(!has(p.id)&&!extra)return false;
-    const [k,n,h,pivot,lift=0,dx=0]=extra||pose(g,p,i);
+    const drawing=extra||pose(g,p,i);
+    const [k,n,h,pivot,lift=0,dx=0]=drawing;
     if(!images.has(k) || !atlas[k]?.[n])return false;
     const [x,y,w,sh]=atlas[k][n],dw=w*h/sh;
     c.save();c.imageSmoothingEnabled=true;
     const mirror=g.ids[0]===g.ids[1]&&i===1;
     if(mirror){c.shadowColor="#57ddda";c.shadowBlur=6;}
-    let left=dx-pivot*dw;
+    const tip=NightMotion.contact(g,p,i,drawing,atlas[k][n]);
+    let left=dx-pivot*dw+(tip?.offset||0);
     const top=1-h-lift;
     if(!p.hp||p.knocked||p.stun||p.horse){
       const room=p.dir===1?p.x:960-p.x;
@@ -460,10 +471,25 @@ const NightArt=(()=>{
       c.drawImage(images.get(k),x+a+step,y,w-a-step,sh,left+(a+step)*dw/w+length,top,(w-a-step)*dw/w,h);
     }else {
       if(NightLab.settings.bare&&!mirror)c.drawImage(images.get(k),x,y,w,sh,left,top,dw,h);
-      else c.drawImage(costume(k,n,g.arena,mirror,p.dir),left,top,dw,h);
+      else {
+        const cel=costume(k,n,g.arena,mirror,p.dir);
+        if(!p.y&&p.assistAge===undefined&&!NightLab.settings.bare&&[0,1,2,5].includes(g.arena)){
+          // A short, broken reflection on the wet tiles. Sample the finished
+          // cel, including the opponent palette, without mirroring the HUD.
+          c.save();c.scale(1,-.74);
+          const d=Math.min(11,h/5);
+          for(let j=0;j<5;j++){
+            c.globalAlpha=(.155-.031*j)*(g.arena===1?.7:1);
+            c.drawImage(cel,0,sh-(j+1)*d*sh/h,w,d*sh/h,left+(j%2?1:-1),-lift-(j+1)*d,dw,d);
+          }
+          c.restore();
+        }
+        c.drawImage(cel,left,top,dw,h);
+      }
     }
     c.shadowBlur=0;
     if(p.id===8)lash(c,g,p,i);
+    if(tip&&!NightLab.settings.bare&&!NightStage.minimal())accent(c,p,tip);
     if(p.censer && c===ctx && p.hp){
       const joint=n===8?[.92,.21]:n===9?[.68,.06]:n===15?[.76,.08]:n===6?[.73,.27]:[.67,.24];
       const args=[p,null,left+dw*joint[0],top+h*joint[1],0,0];
@@ -472,8 +498,45 @@ const NightArt=(()=>{
     }
     c.restore();return true;
   }
+  // Short arcs trace the movement of the tip. They follow the same contact
+  // anchor as the hit spark, and never advance during a frozen tick.
+  function accent(c,p,tip){
+    const a=p.attack,id=p.id,age=p.age-Balance.moves[a][1];
+    if(a==="throw"||age>=5)return;
+    const blade=id===13&&a!=="kick",leg=id===6||a==="kick",rising=a==="upper";
+    const x=(tip.x-p.x)*p.dir,y=tip.y-470+p.y;
+    const color=blade?"#b3f6ff":id===6?"#51ffb6":id===8?"#ffc661":id===9?"#91dcff":id===5?"#ff7745":"#ffd08d";
+    const l=blade?138:leg?114:a==="body"?92:63;
+    const sweep=rising?92:leg?(id===6?82:55):blade?-74:id===18?42:9;
+    c.save();c.translate(x,y);
+    c.globalAlpha*=.78*(1-age/5);
+    for(let i=0;i<2;i++){
+      const u=i?3:blade?12:leg?8:6;
+      c.fillStyle=i?"#ffffff":color;c.beginPath();c.moveTo(2,0);
+      c.quadraticCurveTo(-l*.28,sweep*.09-u,-l,sweep-u*.7);
+      c.quadraticCurveTo(-l*.31,sweep*.19+u,2,0);c.fill();
+    }
+    c.restore();
+  }
+  function point(g,e){
+    const i=e.owner,p=g.players[i];
+    if(!p||p.attack!==e.attack||p.attackId!==e.instance||NightLab.settings.classic)return;
+    const f=NightMotion.pose(g,p,i,images);
+    if(!f)return;
+    const tip=NightMotion.contact(g,p,i,f,atlas[f[0]][f[1]]);
+    if(!tip)return;
+    const d=e.direction??p.dir;
+    return [e.x+d*clip(d*(tip.x-e.x),-42,7),clip(tip.y,470-e.y-73,470-e.y+54)];
+  }
   function helper(c,g,p,t){
     if(!images.has("extraa")||NightLab.settings.classic)return false;
+    if(images.has("visitor10")){
+      const [k,n,dh,pivot,lift]=NightMotion.visitor(p,t);
+      const [,,w,h]=atlas[k][n],dw=w*dh/h;
+      c.imageSmoothingEnabled=true;
+      c.drawImage(costume(k,n,g.arena,false,p.helper.dir),-dw*pivot,-dh-lift,dw,dh);
+      return true;
+    }
     const n=t<14?0:t<29?1:t<48?2:t<60?7:Math.floor(g.tick/9)%2?6:7;
     const [x,y,w,h]=atlas.extraa[n],dh=n===7?146:n===2?179:200,dw=w*dh/h;
     c.imageSmoothingEnabled=true;
@@ -484,5 +547,5 @@ const NightArt=(()=>{
     const sample=extended(g,p,i)||(has(p.id)?pose(g,p,i):null);
     return sample?sample.slice(0,2).join(" / "):"cel "+Anime.choose(g,p,i);
   }
-  return {ready,prepare,has,portrait,body,pose,images,helper,keys,frameName};
+  return {ready,prepare,has,portrait,body,pose:(g,p,i)=>extended(g,p,i)||pose(g,p,i),images,helper,keys,frameName,point};
 })();

@@ -316,7 +316,7 @@ const Anime = (() => {
   function camera(c,g) {NightStage.camera(c,g);}
   function stage(c,g) {
     if(g.arena<4){
-      const image=NightArt.images.get("loc"+g.arena);
+      const image=NightArt.images.get("place"+g.arena)||NightArt.images.get("loc"+g.arena);
       if(image)NightStage.place(c,g,image);
       return;
     }

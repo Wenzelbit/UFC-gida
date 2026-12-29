@@ -25,8 +25,21 @@ const NightStage=(()=>{
     label("VS",480,307,94,"#ffca44");label(arenaNames[g.arena],480,510,17,"#f4f0e7");
     c.restore();return true;
   }
+  // The skyline drifts with the lens. Project the paving back towards world
+  // coordinates as it approaches the shoe line, with no hard horizontal seam.
+  function paving(c,img,a,delta){
+    const horizon=[434,377,411,383,420,408,424][a];
+    const step=5,s=540/img.height;
+    for(let y=horizon;y<540;y+=step){
+      const d=clamp((y-horizon)/(470-horizon)),f=d*d*(3-2*d);
+      const h=Math.min(step+1,540-y);
+      c.drawImage(img,0,y/s,img.width,h/s,f*(delta-21),y,960+42*f,h);
+    }
+  }
   function place(c,g,img){
-    const t=g.tick,a=g.arena,m=c.getTransform(),z=m.a*960/c.canvas.width;
+    const quiet=minimal(),t=quiet?0:g.tick,a=g.arena,m=c.getTransform(),z=m.a*960/c.canvas.width;
+    const plate=NightArt.images.get("place"+a);
+    if(plate)img=plate;
     const pan=(-m.e/m.a+480/z-480)*.56,scale=.32+.68/z;
     c.save();c.imageSmoothingEnabled=true;
     // Keep the walkable surface under the actors. Let distant action drift
@@ -40,43 +53,56 @@ const NightStage=(()=>{
       c.translate(x,clamp(425*(1-scale),top+540/z-540*scale,top));c.scale(scale,scale);
     }
     c.drawImage(img,0,0,960,540);
+    if(plate&&!quiet)paving(c,img,a,clamp(-pan*.27,-21,21));
     const hit=minimal()?null:g.events.find(e=>e.kind==="hit"&&e.launch&&!e.rapid&&t-e.tick<36);
     const dt=hit?t-hit.tick:999;
     if(a===0&&!minimal()){
-      for(const x of [78,875]){
+      for(const x of [93,867]){
         for(let j=0;j<9;j++){
           const f=((t*.005+j/9)%1),r=8+f*21;
           c.fillStyle="rgba(88,69,105,"+(.18*(1-f))+")";
-          c.beginPath();c.ellipse(x+58*f,71-f*116,r,r*.79,0,0,Math.PI*2);c.fill();
+          c.beginPath();c.ellipse(x+102*f,68-f*122,r,r*.65,0,0,Math.PI*2);c.fill();
         }
         for(let j=0;j<7;j++)streak(c,x-13+4*j,77,5,-11-(j*19+t*2)%17,4,j%2?"#ff7638":"#ffcf6a");
       }
     }
     if(a===4){
       c.font="16px Russo";c.textAlign="center";c.fillStyle="#e1fcff";
-      c.fillText("НПО им. ЛАВОЧКИНА",628,132,192);
-      const rx=337+((t*.13)%236),ry=371+Math.sin(t*.004)*4;
+      c.fillText("НПО им. ЛАВОЧКИНА",630,133,192);
+      const rx=205+((t*.13)%413),ry=398+Math.sin(t*.004)*3;
       c.fillStyle="#020e23";c.fillRect(rx-13,ry-8,26,6);
       for(const wheel of [-9,-3,3,9]){c.beginPath();c.arc(rx+wheel,ry-2,3.6,0,Math.PI*2);c.fill()}
       c.fillStyle="#8599ac";c.fillRect(rx-10,ry-12,16,6);c.fillRect(rx-5,ry-17,6,6);
       c.fillStyle="#bdedff";c.fillRect(rx+10,ry-7,4,2);
-      for(const [x,y] of [[789,76],[472,167],[85,278]]){
+      for(const [x,y] of [[835,213],[472,72],[708,104]]){
         c.globalAlpha=.5+Math.sin(t*.045+x)*.43;
         c.fillStyle="#ff5c32";c.beginPath();c.arc(x,y,1.8,0,Math.PI*2);c.fill();
       }
       c.globalAlpha=1;
       if(!minimal())for(let j=0;j<4;j++){
         c.fillStyle="#a5daff26";c.globalAlpha=.5+.4*Math.sin(t*.02+j*.8);
-        c.fillRect(382+j*32,190,20,16);
+        c.fillRect(557+j*38,215,22,10);
       }
       c.globalAlpha=1;
+    }
+    if(a===1&&!quiet){
+      for(let j=0;j<68;j++){
+        const x=(j*173+Math.sin(t*.012+j)*12+t*.22)%1000;
+        const y=(j*47+t*(.64+.18*(j%4)))%465;
+        c.fillStyle=j%3?"#ccedff9a":"#ffffffdc";
+        c.beginPath();c.arc(x,y,.65+(j%3)*.51,0,Math.PI*2);c.fill();
+      }
     }
     if(a===1&&hit?.launch&&dt>4){
       c.fillStyle="#eff7ffbc";
       for(let j=0;j<52;j++)c.fillRect(330+(j*83)%292,180+((dt-4)**2)*(.09+(j%4)*.03),2,3);
     }
     if(a===2){
-      c.fillStyle="#b7fcff";c.fillRect(680+(t%140),259-(t%140)*.15,5,2);
+      const train=(t*.98)%264;
+      if(train<175){
+        c.fillStyle="#b7fcff";
+        for(let j=0;j<6&&train>=j*9;j++)c.fillRect(553+train-j*9,281-(train-j*9)*.22,6,2);
+      }
       if(hit?.launch)for(let j=0;j<3;j++){
         c.save();c.translate(hit.x<480?92+j*29:870-j*28,294-87*Math.sin(dt*Math.PI/36)+j*9);
         c.rotate(dt*.11+j);c.fillStyle="#cee4f3";c.fillRect(-13,-6,26,12);c.restore();
@@ -92,10 +118,18 @@ const NightStage=(()=>{
         c.restore();c.fillStyle="#ffcc7855";c.fillRect(x+Math.sin(dt)*4,429,4,35);
       }
     }
-    if(a===3&&!minimal()){
-      c.save();c.translate(901,90);c.rotate(t*.017+Math.sin(t*.01));
-      for(let j=0;j<10;j++){c.rotate(Math.PI/5);streak(c,0,0,0,-36,3.8,"#331e34dc")}
-      c.restore();
+    if(a===3&&!quiet){
+      for(let j=0;j<13;j++){
+        const x=((t*1.52+j*163)%1210)-110;
+        streak(c,x,379+(j*29)%87+Math.sin(j+t*.034)*4,19+j,0,1.1,"#ffdf9975");
+      }
+    }
+    if(a===6&&!quiet){
+      for(let j=0;j<4;j++){
+        const x=820-((t*.27+j*19)%560),y=162+Math.sin(t*.025+j)*6+j*4;
+        const beat=4*Math.sin(j+t*.14);
+        streak(c,x,y,-6,-beat,1.1,"#243c65");streak(c,x,y,6,-beat,1.1,"#243c65");
+      }
     }
     c.restore();c.save();
     c.fillStyle=g.scene?.kind==="dance"?"#100a32bf":a===4?"#16203426":a===6?"#171d450b":"#21102b30";
@@ -223,6 +257,8 @@ const NightStage=(()=>{
   // Ink and sparks follow the visible surface. Hit tests keep their original world coordinates.
   function point(g,e){
     const actor=g.players[e.owner],d=e.direction??actor.dir;
+    const impact=NightArt.point(g,e);
+    if(impact&&!g.players[1-e.owner].small)return impact;
     let x=e.contactX??e.x-d*36,y=470-e.y;
     if(!e.blocked&&[5,8].includes(actor.id)&&!actor.horse&&!actor.effects.demon){
       if(e.attack==="jab"){x+=d*27;y-=6;}
@@ -298,5 +334,35 @@ const NightStage=(()=>{
     c.drawImage(img,(n%2)*w+3,Math.floor(n/2)*h+3,w-6,h-6,-480,n===0?-216:-270,960,540);
     c.restore();
   }
-  return {camera,behind,point,impact,cinema,spark,glow,intro,place,minimal};
+  function assist(c,g,u,dt,i){
+    if(minimal()||NightLab.settings.bare)return;
+    const id=u.id,reach=NightShift.assists[id][2],h=NightShift.assists[id][3];
+    const distance=Math.min(reach,Math.max(0,(g.players[1-i].x-u.x)*u.dir));
+    c.save();c.globalAlpha*=1-dt/10;c.lineCap="round";
+    if(id===17){
+      c.translate((g.players[i].x-u.x)*u.dir/.86-24,-152);
+      for(let j=0;j<6;j++){
+        const x=54*Math.cos(j*2.4),y=(j*31)%82-dt*6;
+        streak(c,x-6,y,12,0,3,"#98ffba");streak(c,x,y-6,0,12,3,"#98ffba");
+      }
+    }else if(id===16){
+      const x=((u.target-u.x)*u.dir-20)/.86;
+      streak(c,x-60,-590,60,578,22,"#ff9047a8");streak(c,x-60,-590,60,578,7,"#ffeb99");
+    }else if([10,11,15,18].includes(id)){
+      c.strokeStyle=id===11?"#75ecff":"#ffdd9c";c.lineWidth=3;
+      for(let j=0;j<3;j++){
+        c.beginPath();c.ellipse(58+j*26+dt*9,-h-12,13+j*3,26+j*11,0,-1.3,1.3);c.stroke();
+      }
+    }else if([1,2,3,6,7,13].includes(id)){
+      const end=Math.max(125,(distance-15)/.86);
+      for(let j=0;j<3;j++){
+        c.strokeStyle=(id===2?["#2b1d22","#874832","#ffba53"]:["#97deff69","#a9f6ff","#fff"])[j];
+        c.lineWidth=[12,7,2][j];
+        c.beginPath();c.moveTo(74,id===2?-173:-h-12);
+        c.quadraticCurveTo(end*.7,-h-(id===13?-55:id===6?28:40),end,-h-11);c.stroke();
+      }
+    }
+    c.restore();
+  }
+  return {camera,behind,point,impact,cinema,spark,glow,intro,place,minimal,assist};
 })();

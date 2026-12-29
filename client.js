@@ -890,17 +890,27 @@ $("#squadPlay").onclick=()=>{
 function trioArt(game){
   return NightArt.prepare(game.order?.flat()||game.ids,game.arena);
 }
-function showAssist(game,team,i){
+function showAssist(game,team,i,foreground){
   const u=team.call;
   if(!u||game.scene)return;
   const p=team.bench[u.slot];
   if(!p.hp)return;
-  const active=!u.hurt&&u.age>=12&&u.age<20;
+  // Calls advance age after resolving. Use the same tick for the drawing,
+  // including the delayed satellite and tea. Floor hazards outlive their owner.
+  const {active:at,span:duration}=NightShift.timing(u.id);
+  const span=Math.min(duration,Balance.links.tag.active);
+  const age=Math.max(0,u.age-1),active=!u.hurt&&age>=at&&age<at+span;
+  const exit=u.hurt?Math.max(0,u.age-at-duration):Math.max(0,age-at-span);
+  // Only the delivery crosses the front plane. Idle partners and lingering
+  // hazards stay behind the two main fighters.
+  const front=!u.hurt&&age>=at-3&&age<at+10;
+  if(front!==foreground)return;
   const ghost={...p,x:u.x,y:0,dir:u.dir,walk:u.age<12?4:0,gait:(u.age%12)/12,
+    assistAge:u.hurt?at+exit:age,assistAt:at,assistHurt:u.hurt,
     stun:u.hurt?9:0,stretch:u.id===1&&active?12:0,
     attack:active?({6:"low",7:"jab",8:"whip",11:"fold",13:"upper"}[u.id]||"body"):"",
     age:active?(u.id===11?18:u.id===7?4:9):0};
-  if(u.id===12&&u.age>=12&&!u.done){
+  if(u.id===12&&age>=at&&!u.done){
     c.save();c.fillStyle="#92f1856b";c.strokeStyle="#d1ff80";c.lineWidth=1.5;
     for(let n=0;n<6;n++){
       c.beginPath();c.ellipse(u.x+u.dir*(24+24*n),427+9*Math.sin(n+u.age*.1),29,18,0,0,Math.PI*2);
@@ -911,14 +921,24 @@ function showAssist(game,team,i){
   if(u.id===16&&u.age<=36){
     c.strokeStyle="#ffb547";c.lineWidth=3;c.beginPath();c.ellipse(u.target,466,72,13,0,0,Math.PI*2);c.stroke();
   }
-  if(u.id===5&&u.age>=12&&!u.done){
+  if(u.id===5&&age>=at&&!u.done){
     c.fillStyle="#ffd563aa";c.beginPath();c.ellipse(u.target,467,62,7,0,0,Math.PI*2);c.fill();
   }
-  if(u.age>30&&u.id!==16)return;
-  c.save();c.globalAlpha=.84;
-  c.translate(u.x,470);c.scale(u.dir*.86,.86);
+  if(exit>=Balance.links.tag.recover)return;
+  const fade=Math.min(1,(age+3)/6,1-exit/Balance.links.tag.recover);
+  const step=Math.max(0,Math.min(1,(age-at+5)/5,(at+14-age)/5));
+  const x=u.x+u.dir*(step*20-exit*exit*.28);
+  c.save();c.globalAlpha=(front?1:.86)*fade;
+  c.translate(x,470+step*8);c.scale(u.dir*.86,.86);
+  c.fillStyle="#15152bd6";c.beginPath();c.ellipse(0,0,66,8,0,0,Math.PI*2);c.fill();
+  if(front){
+    c.strokeStyle=i?"#ffb070":"#84faff";c.lineWidth=2;
+    c.beginPath();c.ellipse(0,0,70,10,0,0,Math.PI*2);c.stroke();
+  }
   if(!NightArt.body(c,game,ghost,i))Anime.body(c,game,ghost,i);
-  c.restore();label(NightShift.assists[u.id][0],Math.max(108,Math.min(852,u.x)),249,12,"#ffdf84");
+  if(front&&age>=at)NightStage.assist(c,game,u,age-at,i);
+  c.restore();
+  if(exit<6)label(NightShift.assists[u.id][0],Math.max(108,Math.min(852,x)),219,13,i?"#ffce87":"#a1ffff");
 }
 function trioHud(){
   g.teams.forEach((team,i)=>{
@@ -1002,7 +1022,8 @@ function start(training=false,order=null) {
   yelling = false;
   menu.hidden = true;
   g = Fight.create(pick, opponent, arena, voice);
-  if(order){Fight.squads(g,order);trioArt(g).catch(console.warn);}
+  if(order)Fight.squads(g,order);
+  trioArt(g).catch(console.warn);
   releaseMask=0;
   g.simple=[NightLab.settings.simple,mode===1&&NightLab.settings.simple];
   if (training) {
@@ -1591,10 +1612,11 @@ function render() {
   NightStage.behind(c,g);
   if(g.intro<=90)busPhase=0;
   if(g.intro>90)g.players.forEach((p,i)=>{if(p.id===18)busArrival(p,i)});
-  if(g.teams)g.teams.forEach((team,i)=>showAssist(g,team,i));
-  const front=g.events.findLast(e=>e.kind==="hit" && g.tick-e.tick<7 && !e.blocked && !e.rapid);
+  if(g.teams)g.teams.forEach((team,i)=>showAssist(g,team,i,false));
+  const front=g.events.findLast(e=>e.kind==="hit" && g.tick-e.tick<7 && !e.rapid);
   if(front?.owner===0 && g.players[0].attack){fighter(g.players[1],1);fighter(g.players[0],0);}
   else g.players.forEach(fighter);
+  if(g.teams)g.teams.forEach((team,i)=>showAssist(g,team,i,true));
   g.players.forEach(mist);
   g.players.forEach(blessing);
   voicePrayer();

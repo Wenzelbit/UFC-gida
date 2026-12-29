@@ -198,6 +198,19 @@ const Effects = (() => {
     c.scale(d,1);
     // Milk and poker chips travel in volleys. Avoid expensive blurs and paths per droplet.
     if(kind==="milk") {
+      // Start the muzzle streak at the painted barrel, then converge on
+      // each simulated lane before the volley reaches the next fighter.
+      const owner=g.players[s.owner],range=(s.x-owner.x)*d;
+      if(owner.effects.cow&&NightArt.images.has("cannon13")&&!NightLab.settings.classic&&range<184){
+        const foe=g.players[1-s.owner],end=min(184,abs(foe.x-owner.x)-12);
+        const lane=(s.lane??2.5)-2.5,origin=25+lane*7+abs(s.v);
+        // The entire fan leaves the rising barrel together. Smoothly carry
+        // it to the real trajectory, even at point blank range.
+        const u=max(0,min(1,(end-range)/max(1,end-origin)));
+        const blend=u*u*(3-2*u);
+        c.translate((77+lane*2-origin)*blend,(s.y-171+lane*1.6)*blend);
+        c.rotate(blend*(1-u)*2.65);
+      }
       const lean=Math.atan2(-(s.vy||0),abs(s.v));
       c.rotate(lean);
       line("#98d5fb90",9,-24,0,2,0);

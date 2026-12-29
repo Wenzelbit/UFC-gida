@@ -39,7 +39,8 @@ const Fight = (() => {
       guard:false, duck:false, walk:0, prev:0, combo:0, chain:0, buffer:0,
       edges:[],inputs:[],physical:0,guardAt:-100,kickAt:-100,precise:-100,perfectAt:-100,
       fly:0,flyUsed:false,lock:0,pushOff:0,pushLock:0,broken:false,control:0,series:null,
-      gait:0, landing:0, follow:0, chase:0, airStage:0, spin:0, spiked:false,
+      gait:0, sprint:false, runTravel:0, rest:0,
+      landing:0, follow:0, chase:0, airStage:0, spin:0, spiked:false,
       dashLeft:0,dashDir:0,tapDir:0,tapTicks:0,tapSide:0,attackId:0,contact:null,
       chased:false,bounced:false,wallFlight:false,finishWindow:0,wallAim:false,gap:false,
       meter:id===7 ? 0 : saved?.[i].meter ?? M.start, idle:0, anger:0,
@@ -646,6 +647,7 @@ const Fight = (() => {
   }
   function act(g,i,k) {
     const p=g.players[i],q=g.players[1-i],e=p.effects,press=p.pressed;
+    p.sprint=false;
     for(const key of ["brake","pushLock","wallReady","turn","lock"])if(p[key])p[key]--;
     if(!p.stun){
       if(g.lab && (p.control || p.blocked)){p.freeAt=g.tick;p.freeTime=g.clock;}
@@ -701,6 +703,7 @@ const Fight = (() => {
         speed*=e.slow?S.miniSlow:e.assistSlow?p.slowFactor:1;
         speed*=e.quad?S.quadSpeed:e.blink?S.blinkSpeed:e.demon?S.demonSpeed+S.demonSway*Math.sin(g.tick*.37):e.chicken?S.chickenSpeed:1;
         p.walk=d*speed;
+        p.sprint=!!running;
         if (running && p.buff!=="energy") p.energy-=G.run;
         p.x+=p.walk;
 
@@ -976,12 +979,13 @@ const Fight = (() => {
     for (const [p,dir] of [[l,1],[r,-1]]) if (!p.turnDelay && !p.attack && !p.airStage && p.dir!==dir){p.turn=5;p.tapTicks=0;p.dir=dir;}
     ps.forEach((p,i)=>{
       if(Math.abs(speed[i])>5&&!p.walk&&!p.stun&&!p.y)p.brake=5;
-      if(p.id===5||p.id===8){
-        p.rest=!p.walk&&!p.y&&!p.stun&&!p.guard&&!p.duck&&!p.attack&&!p.landing&&!p.horse&&!p.effects.toast?(p.rest||0)+1:0;
-      }
+      p.rest=!p.walk&&!p.y&&!p.stun&&!p.guard&&!p.duck&&!p.attack&&!p.landing&&!p.effects.toast?(p.rest||0)+1:0;
+      // Sprint input survives speed modifiers. Never cycle feet against a wall.
+      if(!p.sprint||p.walk*p.dir<=0||p.y||p.stun)p.runTravel=0;
       if (!p.walk || p.y || p.stun) return;
       const travel=Math.sign(p.walk)*clamp((p.x-before[i])*Math.sign(p.walk),0,Math.abs(p.walk));
-      if (Math.abs(travel)<.01) {p.walk=0;return;}
+      if (Math.abs(travel)<.01) {p.walk=p.runTravel=0;return;}
+      if(p.sprint&&travel*p.dir>0)p.runTravel=(p.runTravel||0)+Math.abs(travel);
       if(p.horse){p.stride+=Math.abs(travel);return;}
       // Signed distance also runs the walk cycle backwards on retreat.
       p.gait=(p.gait+travel*p.dir/(Math.abs(p.walk)>5 && p.walk*p.dir>0?116:176)+1)%1;
