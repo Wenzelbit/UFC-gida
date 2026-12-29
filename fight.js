@@ -1,16 +1,22 @@
 // Fixed 72 Hz simulation shared by the browser and the LAN host.
 const Fight = (() => {
   const hz = 72,
-    jackson = 2;
+    jackson = 0;
   const names =
-    "ГРОМ ВОЛЬТА ДЖЕКСОН БЕЛОНОЖКО БОГАТОВ ЧЕЧЁТКИН КОЗЛОВ КУДРЯШОВА КВОН МАКАРОВ МАКСИМОВ МОРОЗОВ МОСИН ПОДОСЁНОВ ПОЛЕХИНА СЁМИН ШЕСТИТКА ВАЛЯНИКОВ ЗАХАРОВ".split(
+    "ДЖЕКСОН БЕЛОНОЖКО БОГАТОВ ЧЕЧЁТКИН КОЗЛОВ КВОН МАКАРОВ МАКСИМОВ МОРОЗОВ МОСИН ПОДОСЁНОВ ПОЛЕХИНА СЁМИН ШЕСТИТКА ВАЛЬЯНИКОВ ИВАНЫЧ".split(
       " ",
     );
   const skills =
-    "fire dash drone ice drain shock dash ice dash shock fire ice drain dash drain shock fire dash ice".split(
+    "drone stretch drain shock dash dash shock fire whip drain dash drain shock fire egg teleport".split(
       " ",
     );
+  const ult = { 0: "VOYAH", 8: "КОНЬ", 12: "МИНИ", 14: "ГИГАНТ", 15: "КРИК" };
+  const kicks = ["kick", "low", "sweep", "air", "dash"];
   const titles = {
+    stretch: "Длинные удары · 5 с",
+    whip: "Хлыст + конь",
+    egg: "Яйца + гигант",
+    teleport: "Телепорт + крик",
     fire: "Огненный шар",
     dash: "Электрорывок",
     drone: "Дрон + Voyah Free",
@@ -30,6 +36,10 @@ const Fight = (() => {
     throw: [1, 5, 32, 110, 14, 100],
     air: [9, 4, 24, 189, 12, 66],
     fire: [1, 12, 38, 0, 13, 116],
+    stretch: [0, 0, 9, 0, 0, 0],
+    teleport: [0, 0, 12, 0, 0, 0],
+    whip: [1, 9, 28, 450, 16, 112],
+    shout: [0, 0, 0, 960, 25, 130],
     car: [0, 0, 0, 0, 50, 65],
     dash: [9, 6, 31, 145, 14, 121],
   };
@@ -42,6 +52,12 @@ const Fight = (() => {
       dy: 0,
       dir: i ? -1 : 1,
       hp: 100,
+      horse: 0,
+      small: false,
+      big: 0,
+      stretch: 0,
+      flash: 0,
+      roar: 0,
       energy: 100,
       stun: 0,
       attack: "",
@@ -81,14 +97,7 @@ const Fight = (() => {
     const [enemy, p] = g.players;
     if (g.end && g.winner === 1 && g.end === 90) return 2048;
     if (g.intro || g.end) return 0;
-    if (
-      p.id === jackson &&
-      !g.used[1] &&
-      p.hp < 60 &&
-      !p.stun &&
-      !p.attack &&
-      !p.y
-    )
+    if (ult[p.id] && !g.used[1] && p.hp < 60 && !p.stun && !p.attack && !p.y)
       return 4096;
     if (brain.wait > 0 && brain.wait--)
       return brain.keys & ~(16 | 32 | 64 | 128 | 1024 | 2048 | 4);
@@ -105,7 +114,8 @@ const Fight = (() => {
     )
       keys =
         256 | (enemy.duck || ["low", "sweep"].includes(enemy.attack) ? 8 : 0);
-    else if (d > 165) {
+    else if (enemy.small && d < 175) keys = 128;
+    else if (d > 165 && !p.stretch) {
       keys = forward | (level ? 512 : 0);
       if (r < 0.12) keys = forward | 4;
       else if (r < 0.12 + 0.11 * (level + 1) && p.energy >= 35) keys = 2048;
@@ -157,7 +167,7 @@ const Fight = (() => {
         p.attack = "";
     }
     if (!p.attack) {
-      p.dir = q.x >= p.x ? 1 : -1;
+      if (!p.turnDelay) p.dir = q.x >= p.x ? 1 : -1;
       p.guard = !!(k & 256) && !p.y;
       p.duck = !!(k & 8) && !p.y;
       p.walk = 0;
@@ -178,7 +188,23 @@ const Fight = (() => {
           if (p.y || p.dy) p.attack = "air";
           else if (c & 2048) {
             if (p.energy >= 35) {
-              p.attack = skills[p.id] === "dash" ? "dash" : "fire";
+              const skill = skills[p.id];
+              p.attack = ["stretch", "teleport", "whip", "dash"].includes(skill)
+                ? skill
+                : "fire";
+              if (skill === "stretch") p.stretch = hz * 5;
+              if (skill === "teleport") {
+                const behind = -q.dir;
+                p.origin = p.x;
+                p.flash = 24;
+                q.turnDelay = 18;
+                q.x = Math.max(
+                  behind < 0 ? 166 : 66,
+                  Math.min(behind > 0 ? 794 : 894, q.x),
+                );
+                p.x = q.x + behind * 100;
+                p.dir = -behind;
+              }
               p.energy -= 35;
             }
           } else
@@ -211,9 +237,15 @@ const Fight = (() => {
     const p = g.players[i],
       q = g.players[1 - i],
       m = moves[a];
+    if (q.small && !kicks.includes(a)) return;
     const skill = skills[p.id];
     const blocked =
-      a !== "car" && q.guard && a !== "throw" && (m[5] > 60 || q.duck);
+      a !== "shout" &&
+      a !== "car" &&
+      !q.turnDelay &&
+      q.guard &&
+      a !== "throw" &&
+      (m[5] > 60 || q.duck);
     let damage = blocked ? 1 : m[4];
     if (!blocked) {
       p.combo++;
@@ -238,9 +270,13 @@ const Fight = (() => {
     }
     if (a === "fire" && !blocked && skill === "drain" && p.hp)
       p.hp = Math.min(100, p.hp + 5);
-    q.hp = Math.max(0, q.hp - damage);
+    if (p.big && !blocked) damage *= 2;
+    const absorbed = Math.min(q.horse, damage);
+    q.horse -= absorbed;
+    q.hp = Math.max(0, q.hp - damage + absorbed);
     q.knocked = a === "car";
-    q.stun = blocked ? 8 : launch ? 32 : a === "jab" ? 13 : 17;
+    q.stun =
+      a === "shout" ? 72 : blocked ? 8 : launch ? 32 : a === "jab" ? 13 : 17;
     if (a === "fire" && !blocked && skill === "ice") q.stun = 39;
     q.dx = (q.x >= x ? 1 : -1) * (blocked ? 3 : launch ? 10 : 4);
     if (launch || !q.hp) q.dy = a === "upper" ? 12 : 7;
@@ -266,6 +302,11 @@ const Fight = (() => {
       g.intro--;
       return;
     }
+    if (!g.end)
+      for (const p of g.players) {
+        if (p.big) p.big--;
+        if (p.stretch) p.stretch--;
+      }
     if (g.freeze) {
       g.freeze--;
       return;
@@ -299,10 +340,12 @@ const Fight = (() => {
       }
       return;
     }
-    const ps = g.players;
+    const ps = g.players,
+      hits = [];
     ps.forEach((p, i) => {
+      for (const key of ["flash", "roar", "turnDelay"]) if (p[key]) p[key]--;
       if (
-        p.id === jackson &&
+        ult[p.id] &&
         !g.used[i] &&
         keys[i] & 4096 &&
         !(p.prev & 4096) &&
@@ -311,7 +354,24 @@ const Fight = (() => {
         !p.y
       ) {
         g.used[i] = true;
-        g.cars.push({ owner: i, x: -36, hit: false });
+        switch (ult[p.id]) {
+          case "VOYAH":
+            g.cars.push({ owner: i, x: -36, hit: false });
+            break;
+          case "КОНЬ":
+            p.horse = 50;
+            break;
+          case "МИНИ":
+            p.small = true;
+            break;
+          case "ГИГАНТ":
+            p.big = hz * 10;
+            break;
+          case "КРИК":
+            p.roar = 180;
+            hits.push([i, "shout", p.x, 130]);
+            break;
+        }
       }
       act(p, ps[1 - i], keys[i] || 0);
       if (p.y || p.dy) {
@@ -330,12 +390,12 @@ const Fight = (() => {
       l.x = Math.max(66, Math.min(803, (l.x + r.x - 91) / 2));
       r.x = l.x + 91;
     }
-    const hits = [];
+
     ps.forEach((p, i) => {
       const q = ps[1 - i],
         a = p.attack,
         m = moves[a];
-      if (!m || p.hit || p.age < m[1]) return;
+      if (!m || !m[4] || p.hit || p.age < m[1]) return;
       if (a === "fire") {
         g.shots.push({ x: p.x + p.dir * 68, v: p.dir * 10, owner: i });
         p.hit = true;
@@ -346,9 +406,9 @@ const Fight = (() => {
       if (
         p.age < m[1] + (a === "dash" ? 13 : 5) &&
         d >= 0 &&
-        d <= m[3] &&
+        (d <= m[3] * (p.big ? 1.45 : 1) || (p.stretch && a !== "throw")) &&
         h >= q.y &&
-        h <= q.y + (q.duck ? 138 : 222) &&
+        ((q.small && kicks.includes(a)) || h <= q.y + (q.duck ? 138 : 222)) &&
         !(a === "throw" && q.y)
       ) {
         p.hit = true;
@@ -374,11 +434,28 @@ const Fight = (() => {
     for (const h of hits) hit(g, ...h);
     g.time--;
     if (!g.time || !ps[0].hp || !ps[1].hp) {
-      g.winner = ps[0].hp === ps[1].hp ? -1 : ps[0].hp > ps[1].hp ? 0 : 1;
+      g.winner =
+        ps[0].hp + ps[0].horse === ps[1].hp + ps[1].horse
+          ? -1
+          : ps[0].hp + ps[0].horse > ps[1].hp + ps[1].horse
+            ? 0
+            : 1;
       if (g.winner >= 0) g.wins[g.winner]++;
       g.end = 116;
     }
   }
-  return { hz, jackson, skills, titles, create, step, bot, names, moves };
+  return {
+    ult,
+    kicks,
+    hz,
+    jackson,
+    skills,
+    titles,
+    create,
+    step,
+    bot,
+    names,
+    moves,
+  };
 })();
 if (typeof module !== "undefined") module.exports = Fight;

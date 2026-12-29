@@ -100,9 +100,103 @@ test("all fighters have a special and only Jackson can call a car", () => {
     const g = F.create(id, 1);
     g.intro = 0;
     tick(g, 1, 4096);
-    assert.equal(g.used[0], id === F.jackson);
+    assert.equal(g.cars.length, id === F.jackson ? 1 : 0);
+    assert.equal(g.used[0], Boolean(F.ult[id]));
+    tick(g, 6);
     tick(g, 1, 2048);
     assert.ok(F.titles[F.skills[id]]);
     assert.ok(g.players[0].attack);
   }
+});
+function match(a, b = 0) {
+  const g = F.create(a, b);
+  g.intro = 0;
+  return g;
+}
+test("16 active fighters, no duplicate slots", () => {
+  assert.equal(new Set(F.names).size, 16);
+  assert.equal(F.names[15], "ИВАНЫЧ");
+});
+test("stretch punches and kicks reach across the arena for five seconds", () => {
+  for (const attack of [16, 32, 64, 128, 24, 136]) {
+    const g = match(1);
+    g.players[0].x = 67;
+    g.players[1].x = 880;
+    tick(g, 10, 2048);
+    tick(g, 18, attack);
+    assert.ok(g.players[1].hp < 100);
+    tick(g, 333);
+    assert.equal(g.players[0].stretch, 0);
+    const hp = g.players[1].hp;
+    tick(g, 18, attack);
+    assert.equal(g.players[1].hp, hp);
+  }
+});
+test("egg hits for double damage in giant form, expires after ten seconds", () => {
+  const g = match(14);
+  tick(g, 1, 4096);
+  tick(g, 75, 2048);
+  assert.equal(g.players[1].hp, 74);
+  tick(g, 645);
+  assert.equal(g.players[0].big, 0);
+  tick(g, 75, 2048);
+  assert.equal(g.players[1].hp, 61);
+});
+test("teleport behind either player even when cornered", () => {
+  for (const side of [0, 1]) {
+    const g = match(15, 15);
+    const q = g.players[1 - side];
+    q.x = side ? 66 : 894;
+    tick(g, 2, side ? 0 : 2048, side ? 2048 : 0);
+    assert.ok((g.players[side].x - q.x) * q.dir < 0);
+    assert.ok(g.players[side].x >= 66 && g.players[side].x <= 894);
+  }
+});
+test("shout damages and stuns once", () => {
+  const g = match(15);
+  tick(g, 1, 4096);
+  assert.equal(g.players[1].hp, 75);
+  assert.equal(g.players[1].stun, 72);
+  tick(g, 120);
+  tick(g, 1, 4096);
+  assert.equal(g.players[1].hp, 75);
+});
+test("horse absorbs damage, allows whip from saddle, passes excess to rider", () => {
+  const g = match(8);
+  tick(g, 1, 4096);
+  tick(g, 23, 2048);
+  assert.equal(g.players[1].hp, 84);
+  assert.equal(g.players[0].horse, 50);
+  g.players[0].horse = 10;
+  tick(g, 30);
+  tick(g, 60, 0, 4096);
+  assert.equal(g.players[0].hp, 60);
+  assert.equal(g.players[0].horse, 0);
+});
+test("mini form ignores punches, throw, whip, projectiles, car and shout but not kicks", () => {
+  for (const [id, key] of [
+    [0, 16],
+    [0, 24],
+    [0, 32],
+    [0, 1024],
+    [0, 2048],
+    [0, 4096],
+    [8, 2048],
+    [15, 4096],
+    [14, 2048],
+    [0, 64],
+    [0, 128],
+    [0, 136],
+  ]) {
+    const g = match(id, 12);
+    g.players[0].x = 600;
+    tick(g, 1, 0, 4096);
+    tick(g, 76, key);
+    assert.equal(g.players[1].hp < 100, [64, 128, 136].includes(key));
+  }
+  const g = match(12);
+  tick(g, 1, 4096);
+  g.time = 1;
+  tick(g, 120);
+  assert.equal(g.players[0].small, false);
 });

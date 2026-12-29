@@ -6,8 +6,8 @@ const heroes = all(".hero"),
 const difficulty = ["ЛЁГКАЯ", "СРЕДНЯЯ", "СЛОЖНАЯ"];
 let mode = 0,
   level = 1,
-  pick = 2,
-  opponent = 1,
+  pick = 0,
+  opponent = 8,
   side = 0,
   join = false,
   g,
@@ -69,7 +69,7 @@ async function prepare(src) {
     a = pixels.data;
   for (let i = 0; i < a.length; i += 4) {
     const diff = a[i + 1] - Math.max(a[i], a[i + 2]);
-    if (diff > 45) a[i + 3] = 0;
+    if (diff > 65 && a[i + 1] > 145) a[i + 3] = 0;
     else if (diff > 0) a[i + 1] -= diff;
   }
   x.putImageData(pixels, 0, 0);
@@ -78,7 +78,7 @@ async function prepare(src) {
 const heads = [],
   photos = [],
   extras = [];
-const female = (id) => [1, 7, 14].includes(id);
+
 function canvas(w, h) {
   const el = document.createElement("canvas");
   el.width = w;
@@ -104,117 +104,44 @@ function cut(img, x, y, w, h) {
   out.getContext("2d").drawImage(img, -x - left, -y - top);
   return out;
 }
-function roster(images, cast) {
-  images.forEach((img, n) => {
-    for (let i = 0; i < 4; i++) {
-      let cell = cut(img, (i % 2) * 627, Math.floor(i / 2) * 627, 627, 627);
-      if (n === 4) extras.push(cell);
-      else heads[3 + n * 4 + i] = cell;
-    }
-  });
-  heads[2] = extras[0];
-  heads[0] = cut(cast, 249, 0, 239, 254);
-  heads[1] = cut(cast, 795, 0, 282, 282);
-  // Pivot of each head in the original frames.
-  const pivots = [
-    [267, 50],
-    [165, 39],
-    [112, 36],
-    [92, 93],
-    [159, 40],
-    [143, 44],
-    [136, 40],
-    [79, 40],
-    [270, 40],
-    [136, 41],
-  ];
-  const fp = [
-    [200, 76],
-    [170, 58],
-    [215, 55],
-    [103, 81],
-    [240, 72],
-    [94, 51],
-    [117, 55],
-    [172, 50],
-    [72, 75],
-    [231, 79],
-  ];
-  for (let id = 2; id < Fight.names.length; id++) {
-    const base = +female(id);
-    sprites[id] = sprites[base].map(([img, x, y, w, h, a, height], pose) => {
-      const [cx, cy] = (base ? fp : pivots)[pose];
-      const size = (pose ? 105 : 147) * (base ? 1.09 : 1);
-      const pad = 64,
-        out = canvas(w + pad * 2, h + pad * 2),
-        o = out.getContext("2d");
-      o.translate(pad, pad);
-      o.filter =
-        id === 2
-          ? "grayscale(.88) brightness(.77)"
-          : "hue-rotate(" + ((id * 53) % 360) + "deg)";
-      o.drawImage(img, x, y, w, h, 0, 0, w, h);
-      o.filter = "none";
-      o.clearRect(cx - size * 0.37, 0, size * 0.74, cy + size * 0.24);
-      o.translate(cx, cy);
-      if (base) o.scale(-1, 1);
-      if (pose === 7) o.rotate(-0.43);
-      o.drawImage(
-        heads[id],
-        -size * 0.44,
-        -size * 0.57,
-        size * 0.88,
-        size * 1.14,
-      );
-      return [
-        out,
-        0,
-        0,
-        out.width,
-        out.height,
-        a + pad,
-        (height * out.height) / h,
-        (pad * height) / h,
-      ];
-    });
-  }
-  for (let id = 0; id < Fight.names.length; id++) {
-    const shot = canvas(632, 627),
-      o = shot.getContext("2d");
-    if (id === 2) o.drawImage(extras[1], 0, 0, 632, 627);
-    else if (id < 2) o.drawImage(cast, id * 622, 0, 632, 627, 0, 0, 632, 627);
-    else {
-      const [img] = sprites[id][0];
-      o.drawImage(img, baseX(id), 10, 342, 340, 0, 0, 632, 627);
-    }
-    photos.push(shot);
-  }
-  function baseX(id) {
-    return female(id) ? 100 : 154;
-  }
-  for (const id of [
-    2,
-    ...Array.from({ length: 16 }, (_, i) => i + 3),
-    0,
-    1,
-    -1,
-  ]) {
-    const b = document.createElement("button");
-    b.dataset.id = id;
-    b.title = id < 0 ? "Случайный боец" : Fight.names[id];
-    if (id < 0) b.textContent = "?";
-    else {
+function roster(images) {
+  for (const [n, img] of images.slice(0, 4).entries()) {
+    const xs = n ? [0, 313, 627, 940, 1254] : [0, 300, 625, 940, 1248];
+    const ys = n ? [0, 314, 627, 940, 1254] : [0, 312, 625, 945, 1260];
+    for (let r = 0; r < 4; r++) {
+      const id = n * 4 + r;
+      sprites[id] = xs
+        .slice(0, 4)
+        .map((x, col) =>
+          cut(img, x, ys[r], xs[col + 1] - x, ys[r + 1] - ys[r]),
+        );
+      const idle = sprites[id][0];
+      const shot = canvas(632, 627),
+        o = shot.getContext("2d");
+      o.imageSmoothingEnabled = false;
+      const size = idle.height * 0.55;
+      o.drawImage(idle, (idle.width - size) / 2, 0, size, size, 0, 0, 632, 627);
+      photos.push(shot);
+      const b = document.createElement("button");
+      b.dataset.id = id;
+      b.title = Fight.names[id];
       const thumb = canvas(138, 138),
-        o = thumb.getContext("2d"),
         src = heads[id],
         w = Math.min(150, (144 * src.width) / src.height);
-      o.drawImage(src, (138 - w) / 2, 3, w, 144);
+      thumb.getContext("2d").drawImage(src, (138 - w) / 2, 3, w, 144);
       b.appendChild(thumb);
+      b.onclick = () => select(id);
+      $("#grid").appendChild(b);
     }
-    b.onclick = () =>
-      select(id < 0 ? Math.floor(Math.random() * Fight.names.length) : id);
-    $("#grid").appendChild(b);
   }
+  const special = images[4];
+  extras.push(
+    cut(special, 0, 0, 627, 627),
+    cut(special, 627, 0, 627, 627),
+    cut(special, 0, 627, 700, 627),
+    heads[16],
+    cut(special, 700, 627, 554, 627),
+  );
 }
 function refresh() {
   if (!photos.length) return;
@@ -225,7 +152,7 @@ function refresh() {
     const o = el.querySelector("canvas").getContext("2d");
     o.clearRect(0, 0, 632, 627);
     o.save();
-    if (Boolean(i) !== female(id)) {
+    if (i) {
       o.translate(632, 0);
       o.scale(-1, 1);
     }
@@ -245,7 +172,11 @@ function refresh() {
       "</small>" +
       (remote ? "?" : Fight.names[id]) +
       "<em>" +
-      (remote ? "Ожидание" : Fight.titles[Fight.skills[id]]) +
+      (remote
+        ? "Ожидание"
+        : id === 12
+          ? "Волна + мини"
+          : Fight.titles[Fight.skills[id]]) +
       "</em>";
   });
   all("#grid button").forEach((b) => {
@@ -255,52 +186,15 @@ function refresh() {
   $("#choose").hidden = mode === 2;
 }
 function cycle(d) {
-  const ids = all("#grid button")
-    .slice(0, -1)
-    .map((b) => +b.dataset.id);
+  const ids = all("#grid button").map((b) => +b.dataset.id);
   if (ids.length)
     select(
       ids[(ids.indexOf(side ? opponent : pick) + ids.length + d) % ids.length],
     );
 }
-Promise.all([...sheets, ...team].map(prepare)).then(([cast, ...poses]) => {
-  heroes.forEach((h, i) => {
-    h.querySelector("canvas")
-      .getContext("2d")
-      .drawImage(cast, i * 622, 0, 632, 627, 0, 0, 632, 627);
-    sprites[i] = [[cast, i ? 740 : 50, 670, i ? 440 : 455, 567, 110, 220]];
-    const frames = i
-      ? [
-          [46, 26, 332, 375, 183],
-          [460, 22, 350, 380, 233],
-          [944, 5, 231, 405, 105],
-          [29, 534, 362, 258, 245],
-          [530, 520, 206, 265, 100],
-          [909, 427, 253, 362, 126],
-          [73, 861, 302, 358, 146],
-          [457, 861, 332, 355, 142],
-          [845, 837, 378, 285, 240],
-        ]
-      : [
-          [27, 61, 364, 335, 143],
-          [455, 42, 346, 356, 103],
-          [930, 9, 203, 398, 80],
-          [17, 529, 383, 249, 121],
-          [504, 495, 244, 288, 120],
-          [902, 436, 261, 360, 127],
-          [45, 865, 304, 367, 151],
-          [434, 887, 351, 333, 184],
-          [849, 865, 388, 254, 138],
-        ];
-    sprites[i][0][5] = sprites[i][0][3] / 2;
-    for (let j = 0; j < 9; j++)
-      sprites[i].push([
-        poses[i],
-        ...frames[j],
-        [213, 227, 254, 144, 153, 220, 220, 207, 166][j],
-      ]);
-  });
-  roster(poses.slice(2), cast);
+Promise.all([...portraits, ...team].map(prepare)).then((images) => {
+  heads.push(...images.slice(0, 17));
+  roster(images.slice(17));
   $("#start").disabled = false;
   update();
 });
@@ -360,6 +254,7 @@ $("#full").onclick = () =>
     ? document.exitFullscreen()
     : document.documentElement.requestFullscreen();
 $("#sound").onclick = () => {
+  yell.muted = enabled;
   $("#sound").classList.toggle("mute", !(enabled = !enabled));
   sound();
 };
@@ -375,6 +270,8 @@ function dialog(title, detail, label, action) {
   if (!popup.open) popup.showModal();
 }
 function reset() {
+  yell.pause();
+  yelling = false;
   online?.close();
   online = null;
   g = null;
@@ -552,81 +449,193 @@ function ball(x, y, r, color) {
 const colors = Fight.names.map(
   (_, i) => ["#ff7220", "#35dcff", "#ffc23a", "#6dffcc", "#fa6896"][i % 5],
 );
+const yell = new Audio("shout.wav");
+let yelling = false;
 function fighter(p, i) {
   const m = Fight.moves[p.attack],
-    dead = !p.hp,
-    walking = p.walk && Math.sin(g.tick * 0.42) > -0.2;
-  let pose =
-    dead || (p.stun && !p.guard)
-      ? 7
-      : p.duck
-        ? 5
-        : p.guard
-          ? 6
-          : p.y || walking
-            ? 8
-            : 0;
-  if (m && p.age >= m[1] - 2 && p.age < m[2] - 5) pose = m[0];
-  if (!p.hp) pose = 7;
-  else if (g.end) pose = g.finish ? 3 : 0;
-  if (g.finish && g.ids[g.winner] === 2 && i !== g.winner && g.end < 55) {
-    if (g.end < 40) return;
-    c.save();
+    kick = Fight.kicks.includes(p.attack);
+  const active = m && m[4] && p.age >= m[1] - 2 && p.age < m[2] - 5 && !g.end;
+  const fallen = !p.hp || (p.knocked && p.stun && p.stun < 26 && !p.y);
+  const pose = active ? (kick ? 2 : 1) : p.duck ? 3 : 0;
+  const img = p.horse
+    ? extras[active ? 1 : 0]
+    : p.small
+      ? extras[4]
+      : sprites[p.id][pose];
+  const height = p.horse
+    ? 269
+    : p.small
+      ? 102
+      : (pose === 3 ? 155 : 220) * (p.big ? 1.52 : 1);
+  const w = (height * img.width) / img.height,
+    anchor =
+      w *
+      (p.horse || p.small ? 0.5 : pose === 2 ? 0.24 : pose === 1 ? 0.43 : 0.5);
+  const erase =
+    g.finish &&
+    g.ids[g.winner] === Fight.jackson &&
+    i !== g.winner &&
+    g.end < 55;
+  if (erase && g.end < 40) return;
+  c.save();
+  if (erase) {
     c.beginPath();
     c.rect(0, 0, 960, (470 * (g.end - 40)) / 15);
     c.clip();
   }
-  const [img, x, y, w, h, anchor, height, pad = 0] = sprites[p.id][pose];
-  const scale = height / h;
-  const dir = p.dir * (female(p.id) ? -1 : 1);
-  c.save();
-  c.fillStyle = "#090417a8";
+  c.fillStyle = "#090417ac";
   c.beginPath();
-  c.ellipse(p.x, 470, 101, 12, 0, 0, Math.PI * 2);
+  c.ellipse(p.x, 470, w * 0.5, 12, 0, 0, Math.PI * 2);
   c.fill();
-  c.translate(p.x, 470 - p.y);
-  if (dead || (p.knocked && p.stun && !p.y && p.stun < 26)) {
-    c.translate(0, -35);
-    c.rotate((-p.dir * Math.PI) / 2);
-    c.translate(0, 100);
+  if (p.flash) {
+    for (const x of [p.x, p.origin]) {
+      for (let j = 0; j < 20; j++)
+        rect(
+          x + Math.sin(j * 23) * 50,
+          470 - ((j * 37 + p.flash * 9) % 235),
+          4,
+          22,
+          "#95edff",
+        );
+    }
   }
-  if (!pose) c.translate(0, 2 * Math.sin(g.tick * 0.13 + i));
-  if (p.attack === "body" && pose === 1) c.translate(0, 26);
-  c.scale(dir, 1);
+  c.translate(p.x, 470 - p.y);
+  c.scale(p.dir, 1);
+  if (fallen) {
+    c.translate(0, -38);
+    c.rotate(-Math.PI / 2);
+    c.translate(0, 100);
+  } else if (p.stun && !p.guard) c.rotate(-0.16);
+  else if (p.walk && !p.y)
+    c.translate(0, -Math.abs(Math.sin(g.tick * 0.33)) * 7);
+  else if (!active) c.translate(0, Math.sin(g.tick * 0.12) * 2);
+  if (p.guard && !fallen) {
+    c.strokeStyle = "#92eeff";
+    c.lineWidth = 4;
+    c.beginPath();
+    c.arc(-6, -height * 0.55, 103, -0.8, 0.8);
+    c.stroke();
+  }
   if (g.ids[0] === g.ids[1] && i) c.filter = "hue-rotate(135deg)";
   if (p.stun && !p.guard && g.freeze) c.filter = "brightness(2)";
   c.imageSmoothingEnabled = false;
-  const draw = () =>
+  if (p.big || p.attack === "dash") {
+    c.shadowBlur = 22;
+    c.shadowColor = p.big ? "orange" : "cyan";
+  }
+  const x = -anchor,
+    y = -height;
+  const far = Math.abs(p.x - g.players[1 - i].x);
+  if (p.stretch && active && p.attack !== "throw") {
+    // Keep the torso and fist or boot intact, extending the sleeve or shin.
+    const split = kick ? 0.72 : 0.815;
+    const a = Math.round(img.width * split),
+      b = a + 5;
+    const extra = Math.max(0, far - (w - anchor) - 10);
+    c.drawImage(img, 0, 0, a, img.height, x, y, (a * w) / img.width, height);
     c.drawImage(
       img,
-      x,
+      a,
+      0,
+      b - a,
+      img.height,
+      x + (a * w) / img.width,
       y,
-      w,
-      h,
-      -anchor * scale,
-      -height + pad,
-      w * scale,
+      extra + ((b - a) * w) / img.width,
       height,
     );
-  if (p.attack === "dash") {
-    c.save();
-    c.globalAlpha = 0.35;
-    c.translate(46, 0);
-    draw();
-    c.translate(40, 0);
-    draw();
-    c.restore();
-    c.shadowBlur = 24;
-    c.shadowColor = colors[1];
+    c.drawImage(
+      img,
+      b,
+      0,
+      img.width - b,
+      img.height,
+      x + (b * w) / img.width + extra,
+      y,
+      w - (b * w) / img.width,
+      height,
+    );
+  } else {
+    if (p.small && active) {
+      c.translate(Math.min(65, far * 0.4), -12);
+      const attack = sprites[p.id][kick ? 2 : 1];
+      c.drawImage(
+        attack,
+        attack.width * 0.63,
+        0,
+        attack.width * 0.37,
+        attack.height * 0.55,
+        9,
+        kick ? -60 : -73,
+        54,
+        60,
+      );
+    }
+    c.drawImage(img, x, y, w, height);
   }
-  draw();
+  if (p.horse && active && kick) {
+    c.strokeStyle = "#ffde88";
+    c.lineWidth = 5;
+    c.beginPath();
+    c.arc(130, -65, 56, -0.7, 0.75);
+    c.stroke();
+  }
+  if (p.attack === "whip" && active) {
+    const start = w - anchor - 8,
+      sy = -height * 0.77,
+      end = Math.max(start + 20, Math.min(far, 450));
+    c.beginPath();
+    c.moveTo(start, sy);
+    c.bezierCurveTo(
+      start + 30,
+      sy - 70,
+      end - 55,
+      -50 + Math.sin(p.age * 0.57) * 100,
+      end,
+      -112,
+    );
+    c.lineWidth = 6;
+    c.strokeStyle = "#2e1006";
+    c.stroke();
+    c.lineWidth = 2;
+    c.strokeStyle = "#ffbf6a";
+    c.stroke();
+  }
   c.restore();
-  if (g.finish && g.ids[g.winner] === 2 && i !== g.winner && g.end < 55)
-    c.restore();
-  if (p.attack === "fire" && !p.hit && p.id !== 2)
-    ball(p.x + p.dir * 96, 350, 4 + p.age, colors[p.id]);
   if (p.combo >= 2 && p.chain > 0)
-    label(p.combo + " × КОМБО", i ? 805 : 155, 155, 25, "#ffde69");
+    label(p.combo + " × КОМБО", i ? 805 : 155, 160, 25, "#ffde69");
+}
+function shoutEffect() {
+  const p = g.players.find((f) => f.roar > 0);
+  if (!p) {
+    yelling = false;
+    return;
+  }
+  if (!yelling && enabled) {
+    yell.currentTime = 0;
+    yell.play().catch(() => {});
+  }
+  yelling = true;
+  c.save();
+  for (let j = 0; j < 4; j++) {
+    c.strokeStyle = "#ffd26588";
+    c.lineWidth = 5;
+    c.beginPath();
+    c.arc(p.x, 284, ((180 - p.roar) * 9 + j * 210) % 840, 0, Math.PI * 2);
+    c.stroke();
+  }
+  label(
+    p.roar > 115
+      ? "ДА ЧТОБ ТЕБЯ!"
+      : p.roar > 60
+        ? "ЧЁРТ ПОБЕРИ!"
+        : "ТВОЮ Ж МАТЬ!",
+    480,
+    210 + Math.sin(g.tick) * 5,
+    39,
+    "#ffda48",
+  );
+  c.restore();
 }
 function hud() {
   rect(0, 0, 960, 45, "#050411c9");
@@ -645,16 +654,23 @@ function hud() {
       6,
       "#ffee83",
     );
-    if (p.id === 2)
-      label(
-        g.used[i]
-          ? "VOYAH • 0"
-          : "VOYAH • " + (i && mode === 1 ? "NUM 9" : "R"),
-        i ? 842 : 117,
-        119,
-        15,
-        g.used[i] ? "#9693a2" : "#ffdd55",
-      );
+    const key = i && mode === 1 ? "NUM 9" : "R";
+    const status = p.big
+      ? "×2 • " + Math.ceil(p.big / Fight.hz) + " С"
+      : p.small
+        ? "ТОЛЬКО НОГИ"
+        : p.stretch
+          ? "ДАЛЬНОСТЬ • " + Math.ceil(p.stretch / Fight.hz) + " С"
+          : p.horse
+            ? "КОНЬ +" + p.horse
+            : Fight.ult[p.id]
+              ? Fight.ult[p.id] + " • " + (g.used[i] ? "0" : key)
+              : "";
+    if (status) label(status, i ? 818 : 142, 119, 15, "#ffdd55");
+    if (p.horse) {
+      rect(x, 127, 150, 6, "#28150e");
+      rect(x, 127, 3 * p.horse, 6, "#ffdc6b");
+    }
     const who = online
       ? seat === i
         ? "ВЫ"
@@ -726,7 +742,21 @@ function render() {
     if (!car.hit) label("САШИНА VOYAH FREE", 480, 181, 25, "#ffe066");
   }
   for (const s of g.shots) {
-    if (g.ids[s.owner] === 2) {
+    if (Fight.skills[g.ids[s.owner]] === "egg") {
+      c.save();
+      c.translate(s.x, 354);
+      c.rotate(g.tick * 0.22);
+      c.beginPath();
+      c.ellipse(0, 0, 17, 24, 0, 0, 2 * Math.PI);
+      c.fillStyle = "#fff0d0";
+      c.fill();
+      c.lineWidth = 3;
+      c.strokeStyle = "#9f632a";
+      c.stroke();
+      c.restore();
+      continue;
+    }
+    if (g.ids[s.owner] === Fight.jackson) {
       c.save();
       c.translate(s.x, 354 + Math.sin(g.tick * 0.5) * 4);
       c.scale(Math.sign(s.v), 1);
@@ -765,9 +795,10 @@ function render() {
   }
   c.restore();
   hud();
+  shoutEffect();
   if (g.finish) {
     const t = 135 - g.end;
-    if (g.ids[g.winner] === 2) {
+    if (g.ids[g.winner] === Fight.jackson) {
       rect(0, 0, 960, 540, "#00180e88");
       rect(277, 138, 406, 151, "#020e0af2");
       rect(277, 138, 406, 4, "#41ff99");

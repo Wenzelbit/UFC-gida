@@ -10,11 +10,13 @@ const files = {
   "/fight.js": "fight.js",
   "/client.js": "client.js",
   "/team.js": "team.js",
-  "/sprites.js": "sprites.js",
+  "/portraits.js": "portraits.js",
+  "/shout.wav": "shout.wav",
   "/roof.png": "roof.png",
   "/russo.ttf": "russo.ttf",
 };
 const types = {
+  wav: "audio/wav",
   html: "text/html; charset=utf-8",
   js: "text/javascript",
   css: "text/css",
