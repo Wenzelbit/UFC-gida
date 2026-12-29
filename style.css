@@ -313,3 +313,119 @@ p {
   border-color: #aaa;
   box-shadow: none;
 }
+#menu {
+  background:
+    linear-gradient(#13040999, transparent 30%, #10000f70 61%, #060312 92%),
+    radial-gradient(ellipse, #30051eaa, transparent 72%);
+}
+#center {
+  top: 4%;
+  left: 30%;
+  width: 40%;
+}
+#logo b {
+  font-size: 4.15cqw;
+  letter-spacing: -0.03em;
+}
+#grid {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 0.28cqw;
+  background: #170b0d;
+  padding: 0.43cqw;
+  border: 0.19cqw solid #dbc393;
+  box-shadow:
+    0 0 0 0.33cqw #351714,
+    0 0.5cqw 2cqw #09000c;
+  margin: 2.1cqw 1.65cqw 1.2cqw;
+}
+#grid button {
+  height: 6.48cqw;
+  background: radial-gradient(#9b6161, #341d2b);
+  position: relative;
+  border: 0.22cqw outset #a39185;
+  font-size: 4cqw;
+  color: #ffcc74;
+}
+#grid button:hover {
+  border-color: white;
+}
+#grid .first,
+#grid .second {
+  z-index: 1;
+  outline: 0.28cqw solid var(--sel);
+  box-shadow: 0 0 1.3cqw var(--sel);
+  background: var(--sel);
+}
+.first {
+  --sel: #ff6321;
+}
+.second {
+  --sel: #38cfff;
+}
+.first:after,
+.second:before {
+  content: "1P";
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  background: #ff5d13;
+  font: italic 1.1cqw Russo;
+  color: white;
+  padding: 0.1cqw 0.35cqw;
+  text-shadow: 1px 1px black;
+}
+.second:before {
+  content: "2P";
+  right: 0;
+  left: auto;
+  background: #147ad5;
+  z-index: 1;
+}
+.hero {
+  font-size: 2.65cqw;
+  width: 31%;
+  height: 65%;
+  top: 19%;
+}
+.hero canvas {
+  width: 111%;
+  top: 0;
+}
+.hero span {
+  bottom: 0;
+  padding: 0 0.7cqw;
+}
+.hero em {
+  display: block;
+  font: 1.24cqw Russo;
+  color: #ffe4a8;
+  margin: 0.5cqw 0 1cqw;
+}
+.selected span:before {
+  bottom: 3.74cqw;
+  left: -1.6cqw;
+}
+nav button {
+  padding: 0.68cqw 0;
+  font-size: 1.24cqw;
+}
+#option,
+#start {
+  width: 48.6%;
+  height: 4.4cqw;
+  margin-top: 0.85cqw;
+}
+#option {
+  float: left;
+  border: 1px solid #aa9384;
+}
+#start {
+  padding: 0;
+  font-size: 1.65cqw;
+  float: right;
+  height: 4.05cqw;
+}
+footer {
+  bottom: 3.3%;
+}

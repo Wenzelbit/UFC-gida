@@ -6,7 +6,9 @@ const heroes = all(".hero"),
 const difficulty = ["ЛЁГКАЯ", "СРЕДНЯЯ", "СЛОЖНАЯ"];
 let mode = 0,
   level = 1,
-  pick = 0,
+  pick = 2,
+  opponent = 1,
+  side = 0,
   join = false,
   g,
   brain,
@@ -73,7 +75,195 @@ async function prepare(src) {
   x.putImageData(pixels, 0, 0);
   return c;
 }
-Promise.all(sheets.map(prepare)).then(([cast, ...poses]) => {
+const heads = [],
+  photos = [],
+  extras = [];
+const female = (id) => [1, 7, 14].includes(id);
+function canvas(w, h) {
+  const el = document.createElement("canvas");
+  el.width = w;
+  el.height = h;
+  return el;
+}
+// Trim the transparent margins inside each cell of a keyed atlas.
+function cut(img, x, y, w, h) {
+  const data = img.getContext("2d").getImageData(x, y, w, h).data;
+  let left = w,
+    right = 0,
+    top = h,
+    bottom = 0;
+  for (let j = 0; j < h; j++)
+    for (let i = 0; i < w; i++) {
+      if (data[(j * w + i) * 4 + 3] < 150) continue;
+      left = Math.min(i, left);
+      right = Math.max(i, right);
+      top = Math.min(j, top);
+      bottom = Math.max(j, bottom);
+    }
+  const out = canvas(right - left + 1, bottom - top + 1);
+  out.getContext("2d").drawImage(img, -x - left, -y - top);
+  return out;
+}
+function roster(images, cast) {
+  images.forEach((img, n) => {
+    for (let i = 0; i < 4; i++) {
+      let cell = cut(img, (i % 2) * 627, Math.floor(i / 2) * 627, 627, 627);
+      if (n === 4) extras.push(cell);
+      else heads[3 + n * 4 + i] = cell;
+    }
+  });
+  heads[2] = extras[0];
+  heads[0] = cut(cast, 249, 0, 239, 254);
+  heads[1] = cut(cast, 795, 0, 282, 282);
+  // Pivot of each head in the original frames.
+  const pivots = [
+    [267, 50],
+    [165, 39],
+    [112, 36],
+    [92, 93],
+    [159, 40],
+    [143, 44],
+    [136, 40],
+    [79, 40],
+    [270, 40],
+    [136, 41],
+  ];
+  const fp = [
+    [200, 76],
+    [170, 58],
+    [215, 55],
+    [103, 81],
+    [240, 72],
+    [94, 51],
+    [117, 55],
+    [172, 50],
+    [72, 75],
+    [231, 79],
+  ];
+  for (let id = 2; id < Fight.names.length; id++) {
+    const base = +female(id);
+    sprites[id] = sprites[base].map(([img, x, y, w, h, a, height], pose) => {
+      const [cx, cy] = (base ? fp : pivots)[pose];
+      const size = (pose ? 105 : 147) * (base ? 1.09 : 1);
+      const pad = 64,
+        out = canvas(w + pad * 2, h + pad * 2),
+        o = out.getContext("2d");
+      o.translate(pad, pad);
+      o.filter =
+        id === 2
+          ? "grayscale(.88) brightness(.77)"
+          : "hue-rotate(" + ((id * 53) % 360) + "deg)";
+      o.drawImage(img, x, y, w, h, 0, 0, w, h);
+      o.filter = "none";
+      o.clearRect(cx - size * 0.37, 0, size * 0.74, cy + size * 0.24);
+      o.translate(cx, cy);
+      if (base) o.scale(-1, 1);
+      if (pose === 7) o.rotate(-0.43);
+      o.drawImage(
+        heads[id],
+        -size * 0.44,
+        -size * 0.57,
+        size * 0.88,
+        size * 1.14,
+      );
+      return [
+        out,
+        0,
+        0,
+        out.width,
+        out.height,
+        a + pad,
+        (height * out.height) / h,
+        (pad * height) / h,
+      ];
+    });
+  }
+  for (let id = 0; id < Fight.names.length; id++) {
+    const shot = canvas(632, 627),
+      o = shot.getContext("2d");
+    if (id === 2) o.drawImage(extras[1], 0, 0, 632, 627);
+    else if (id < 2) o.drawImage(cast, id * 622, 0, 632, 627, 0, 0, 632, 627);
+    else {
+      const [img] = sprites[id][0];
+      o.drawImage(img, baseX(id), 10, 342, 340, 0, 0, 632, 627);
+    }
+    photos.push(shot);
+  }
+  function baseX(id) {
+    return female(id) ? 100 : 154;
+  }
+  for (const id of [
+    2,
+    ...Array.from({ length: 16 }, (_, i) => i + 3),
+    0,
+    1,
+    -1,
+  ]) {
+    const b = document.createElement("button");
+    b.dataset.id = id;
+    b.title = id < 0 ? "Случайный боец" : Fight.names[id];
+    if (id < 0) b.textContent = "?";
+    else {
+      const thumb = canvas(138, 138),
+        o = thumb.getContext("2d"),
+        src = heads[id],
+        w = Math.min(150, (144 * src.width) / src.height);
+      o.drawImage(src, (138 - w) / 2, 3, w, 144);
+      b.appendChild(thumb);
+    }
+    b.onclick = () =>
+      select(id < 0 ? Math.floor(Math.random() * Fight.names.length) : id);
+    $("#grid").appendChild(b);
+  }
+}
+function refresh() {
+  if (!photos.length) return;
+  if (mode === 2) side = 0;
+  heroes.forEach((el, i) => {
+    const id = i ? opponent : pick,
+      remote = i && mode === 2;
+    const o = el.querySelector("canvas").getContext("2d");
+    o.clearRect(0, 0, 632, 627);
+    o.save();
+    if (Boolean(i) !== female(id)) {
+      o.translate(632, 0);
+      o.scale(-1, 1);
+    }
+    if (remote) o.filter = "brightness(0)";
+    o.drawImage(photos[id], 0, 0);
+    o.restore();
+    el.classList.toggle("selected", side === i);
+    el.querySelector("span").innerHTML =
+      "<small>" +
+      (!i
+        ? "ИГРОК 1"
+        : mode === 0
+          ? "КОМПЬЮТЕР"
+          : mode === 1
+            ? "ИГРОК 2"
+            : "ПО СЕТИ") +
+      "</small>" +
+      (remote ? "?" : Fight.names[id]) +
+      "<em>" +
+      (remote ? "Ожидание" : Fight.titles[Fight.skills[id]]) +
+      "</em>";
+  });
+  all("#grid button").forEach((b) => {
+    b.classList.toggle("first", +b.dataset.id === pick);
+    b.classList.toggle("second", mode !== 2 && +b.dataset.id === opponent);
+  });
+  $("#choose").hidden = mode === 2;
+}
+function cycle(d) {
+  const ids = all("#grid button")
+    .slice(0, -1)
+    .map((b) => +b.dataset.id);
+  if (ids.length)
+    select(
+      ids[(ids.indexOf(side ? opponent : pick) + ids.length + d) % ids.length],
+    );
+}
+Promise.all([...sheets, ...team].map(prepare)).then(([cast, ...poses]) => {
   heroes.forEach((h, i) => {
     h.querySelector("canvas")
       .getContext("2d")
@@ -110,19 +300,16 @@ Promise.all(sheets.map(prepare)).then(([cast, ...poses]) => {
         [213, 227, 254, 144, 153, 220, 220, 207, 166][j],
       ]);
   });
+  roster(poses.slice(2), cast);
   $("#start").disabled = false;
   update();
 });
 function update() {
   tabs.forEach((b, i) => b.classList.toggle("on", i === mode));
-  heroes.forEach((h, i) => {
-    h.classList.toggle("selected", pick === i);
-    h.querySelector("small").textContent =
-      pick === i ? "ИГРОК 1" : ["КОМПЬЮТЕР", "ИГРОК 2", "СОПЕРНИК"][mode];
-  });
+  refresh();
   $("#setting").innerHTML = [
     "<small>СЛОЖНОСТЬ</small>" + difficulty[level],
-    "<small>ИГРОК 1</small>" + Fight.names[pick],
+    "ИГРОК " + (side + 1),
     "<small>ЛОКАЛЬНАЯ СЕТЬ</small>" +
       (join ? "ВОЙТИ ПО КОДУ" : "СОЗДАТЬ КОМНАТУ"),
   ][mode];
@@ -131,13 +318,14 @@ function update() {
       mode === 2 ? (join ? "ВОЙТИ" : "СОЗДАТЬ") : "НАЧАТЬ БОЙ";
 }
 function select(i) {
-  pick = i;
+  if (side) opponent = i;
+  else pick = i;
   update();
   sound();
 }
 function switchOption(d) {
   if (!mode) level = (3 + level + d) % 3;
-  if (mode === 1) pick = 1 - pick;
+  if (mode === 1) side = 1 - side;
   if (mode === 2) join = !join;
   update();
   sound();
@@ -146,14 +334,26 @@ tabs.forEach(
   (b, i) =>
     (b.onclick = () => {
       mode = i;
+      side = 0;
       update();
       sound();
     }),
 );
-heroes.forEach((b, i) => (b.onclick = () => select(i)));
+heroes.forEach(
+  (b, i) =>
+    (b.onclick = () => {
+      side = i;
+      update();
+      sound();
+    }),
+);
 $("#prev").onclick = () => switchOption(-1);
 $("#next").onclick = () => switchOption(1);
-$("#choose").onclick = () => select(1 - pick);
+$("#choose").onclick = () => {
+  side = 1 - side;
+  update();
+  sound();
+};
 $("#help").onclick = () => guide.showModal();
 $("#full").onclick = () =>
   document.fullscreenElement
@@ -272,19 +472,24 @@ function start() {
   started = false;
   lastFx = null;
   menu.hidden = true;
-  g = Fight.create(pick, 1 - pick);
+  g = Fight.create(pick, opponent);
 }
 $("#start").onclick = start;
 const maps = [
-  "KeyA KeyD KeyW KeyS KeyJ KeyK KeyU KeyI KeyL ShiftLeft KeyO KeyP",
-  "ArrowLeft ArrowRight ArrowUp ArrowDown Numpad1 Numpad2 Numpad4 Numpad5 Numpad0 NumpadEnter Numpad6 Numpad3",
+  "KeyA KeyD KeyW KeyS ArrowUp ArrowLeft ArrowRight ArrowDown Space ShiftLeft KeyQ KeyE KeyR",
+  "KeyJ KeyL KeyI KeyK Numpad1 Numpad2 Numpad4 Numpad5 Numpad0 NumpadEnter Numpad6 Numpad3 Numpad9",
 ].map((m) => m.split(" "));
 function input(e) {
   if (guide.open || popup.open || e.altKey || e.ctrlKey || e.metaKey) return;
   let down = e.type === "keydown";
   if (!g) {
     if (down && !e.repeat) {
-      if (e.code === "ArrowLeft" || e.code === "ArrowRight") select(1 - pick);
+      if (e.code === "ArrowLeft" || e.code === "ArrowRight")
+        cycle(e.code === "ArrowRight" ? 1 : -1);
+      if (e.code === "Tab") {
+        e.preventDefault();
+        $("#choose").click();
+      }
       if (e.code === "ArrowUp" || e.code === "ArrowDown")
         switchOption(e.code === "ArrowUp" ? 1 : -1);
       if (e.code === "Enter") {
@@ -344,7 +549,9 @@ function ball(x, y, r, color) {
   c.fill();
   c.restore();
 }
-const colors = ["#ff7220", "#35dcff"];
+const colors = Fight.names.map(
+  (_, i) => ["#ff7220", "#35dcff", "#ffc23a", "#6dffcc", "#fa6896"][i % 5],
+);
 function fighter(p, i) {
   const m = Fight.moves[p.attack],
     dead = !p.hp,
@@ -362,16 +569,23 @@ function fighter(p, i) {
   if (m && p.age >= m[1] - 2 && p.age < m[2] - 5) pose = m[0];
   if (!p.hp) pose = 7;
   else if (g.end) pose = g.finish ? 3 : 0;
-  const [img, x, y, w, h, anchor, height] = sprites[p.id][pose];
+  if (g.finish && g.ids[g.winner] === 2 && i !== g.winner && g.end < 55) {
+    if (g.end < 40) return;
+    c.save();
+    c.beginPath();
+    c.rect(0, 0, 960, (470 * (g.end - 40)) / 15);
+    c.clip();
+  }
+  const [img, x, y, w, h, anchor, height, pad = 0] = sprites[p.id][pose];
   const scale = height / h;
-  const dir = p.dir * (p.id ? -1 : 1);
+  const dir = p.dir * (female(p.id) ? -1 : 1);
   c.save();
   c.fillStyle = "#090417a8";
   c.beginPath();
   c.ellipse(p.x, 470, 101, 12, 0, 0, Math.PI * 2);
   c.fill();
   c.translate(p.x, 470 - p.y);
-  if (dead) {
+  if (dead || (p.knocked && p.stun && !p.y && p.stun < 26)) {
     c.translate(0, -35);
     c.rotate((-p.dir * Math.PI) / 2);
     c.translate(0, 100);
@@ -383,7 +597,17 @@ function fighter(p, i) {
   if (p.stun && !p.guard && g.freeze) c.filter = "brightness(2)";
   c.imageSmoothingEnabled = false;
   const draw = () =>
-    c.drawImage(img, x, y, w, h, -anchor * scale, -height, w * scale, height);
+    c.drawImage(
+      img,
+      x,
+      y,
+      w,
+      h,
+      -anchor * scale,
+      -height + pad,
+      w * scale,
+      height,
+    );
   if (p.attack === "dash") {
     c.save();
     c.globalAlpha = 0.35;
@@ -397,8 +621,10 @@ function fighter(p, i) {
   }
   draw();
   c.restore();
-  if (p.attack === "fire" && !p.hit)
-    ball(p.x + p.dir * 96, 350, 4 + p.age, colors[0]);
+  if (g.finish && g.ids[g.winner] === 2 && i !== g.winner && g.end < 55)
+    c.restore();
+  if (p.attack === "fire" && !p.hit && p.id !== 2)
+    ball(p.x + p.dir * 96, 350, 4 + p.age, colors[p.id]);
   if (p.combo >= 2 && p.chain > 0)
     label(p.combo + " × КОМБО", i ? 805 : 155, 155, 25, "#ffde69");
 }
@@ -419,6 +645,16 @@ function hud() {
       6,
       "#ffee83",
     );
+    if (p.id === 2)
+      label(
+        g.used[i]
+          ? "VOYAH • 0"
+          : "VOYAH • " + (i && mode === 1 ? "NUM 9" : "R"),
+        i ? 842 : 117,
+        119,
+        15,
+        g.used[i] ? "#9693a2" : "#ffdd55",
+      );
     const who = online
       ? seat === i
         ? "ВЫ"
@@ -444,7 +680,7 @@ function hud() {
       );
   });
   label(
-    String(Math.ceil(g.time / 60)).padStart(2, "0"),
+    String(Math.ceil(g.time / Fight.hz)).padStart(2, "0"),
     480,
     91,
     46,
@@ -461,8 +697,8 @@ function hud() {
   rect(0, 499, 960, 41, "#060411d9");
   label(
     mode === 1
-      ? "P1   WASD   J K U I   L O P   SHIFT        /        P2   СТРЕЛКИ   NUM 1 2 4 5   0 6 3   ENTER"
-      : "WASD   ХОД     J K   РУКИ     U I   НОГИ     L   БЛОК     SHIFT   БЕГ     O   ЗАХВАТ     P   СПЕЦ     ESC   МЕНЮ",
+      ? "P1   WASD   ↑ ← → ↓   ПРОБЕЛ   Q E R        /        P2   IJKL   NUM 1 2 4 5   0 6 3 9"
+      : "WASD ХОД    ↑ ← РУКИ    → ↓ НОГИ    ПРОБЕЛ БЛОК    SHIFT БЕГ    Q ЗАХВАТ    E СПЕЦ    R УЛЬТА    ESC",
     480,
     525,
     13,
@@ -484,9 +720,24 @@ function render() {
     );
   }
   g.players.forEach(fighter);
+  for (const car of g.cars) {
+    if (car.x >= 0 && car.x < 19) sound(125, 0.75);
+    c.drawImage(extras[2], car.x - 305, 359, 305, 120);
+    if (!car.hit) label("САШИНА VOYAH FREE", 480, 181, 25, "#ffe066");
+  }
   for (const s of g.shots) {
+    if (g.ids[s.owner] === 2) {
+      c.save();
+      c.translate(s.x, 354 + Math.sin(g.tick * 0.5) * 4);
+      c.scale(Math.sign(s.v), 1);
+      c.drawImage(extras[3], -47, -20, 94, 40);
+      rect(-39, -17, 32, 2, g.tick % 2 ? "#fff" : "#aac6db");
+      rect(11, -17, 32, 2, g.tick % 2 ? "#aac6db" : "#fff");
+      c.restore();
+      continue;
+    }
     for (let j = 5; j >= 0; j--)
-      ball(s.x - s.v * j, 354, 20 - j * 3, "#ff5314");
+      ball(s.x - s.v * j, 354, 20 - j * 3, colors[g.ids[s.owner]]);
   }
   const f = g.fx;
   if (f && g.tick - f.tick < 15) {
@@ -516,6 +767,34 @@ function render() {
   hud();
   if (g.finish) {
     const t = 135 - g.end;
+    if (g.ids[g.winner] === 2) {
+      rect(0, 0, 960, 540, "#00180e88");
+      rect(277, 138, 406, 151, "#020e0af2");
+      rect(277, 138, 406, 4, "#41ff99");
+      c.font = "bold 21px monospace";
+      c.textAlign = "left";
+      c.fillStyle = "#68ffac";
+      [
+        "const foe = arena.rival;",
+        "foe.hp = 0;",
+        "delete arena.rival;",
+      ].forEach((line, i) =>
+        c.fillText(line.slice(0, Math.max(0, t - i * 30)), 310, 184 + i * 37),
+      );
+      if (t > 84) {
+        const q = g.players[1 - g.winner];
+        for (let j = 0; j < 68; j++)
+          rect(
+            q.x + Math.sin(j * 13) * (t + 8),
+            460 - ((j * 43 + t * 3) % 230),
+            6,
+            4,
+            "#66ffae",
+          );
+        label("СОПЕРНИК СТЁРТ", 480, 335, 29, "#6cffab");
+      }
+      return;
+    }
     rect(0, 0, 960, 540, "#28000a55");
     for (let j = 0; j < 52; j++) {
       c.save();
@@ -554,7 +833,7 @@ function render() {
         (!online ? mode || !g.winner : seat === g.winner)
       )
         label(
-          "ФИНАЛЬНЫЙ ПРИЁМ  •  " + (mode === 1 && g.winner ? "NUM 3" : "P"),
+          "ФИНАЛЬНЫЙ ПРИЁМ  •  " + (mode === 1 && g.winner ? "NUM 3" : "E"),
           480,
           335,
           19,
@@ -568,13 +847,13 @@ let then = performance.now(),
 function loop(now) {
   acc += Math.min(100, now - then);
   then = now;
-  while (acc >= 1000 / 60) {
+  while (acc >= 1000 / Fight.hz) {
     if (g && !online && !paused) {
       if (!mode) keys[1] = Fight.bot(g, brain, level);
       Fight.step(g, [keys[0] | taps[0], keys[1] | taps[1]]);
       taps.fill(0);
     }
-    acc -= 1000 / 60;
+    acc -= 1000 / Fight.hz;
   }
   if (g) {
     render();

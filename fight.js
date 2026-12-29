@@ -1,6 +1,23 @@
-// Fixed 60 Hz simulation shared by the browser and the LAN host.
+// Fixed 72 Hz simulation shared by the browser and the LAN host.
 const Fight = (() => {
-  const names = ["ГРОМ", "ВОЛЬТА"];
+  const hz = 72,
+    jackson = 2;
+  const names =
+    "ГРОМ ВОЛЬТА ДЖЕКСОН БЕЛОНОЖКО БОГАТОВ ЧЕЧЁТКИН КОЗЛОВ КУДРЯШОВА КВОН МАКАРОВ МАКСИМОВ МОРОЗОВ МОСИН ПОДОСЁНОВ ПОЛЕХИНА СЁМИН ШЕСТИТКА ВАЛЯНИКОВ ЗАХАРОВ".split(
+      " ",
+    );
+  const skills =
+    "fire dash drone ice drain shock dash ice dash shock fire ice drain dash drain shock fire dash ice".split(
+      " ",
+    );
+  const titles = {
+    fire: "Огненный шар",
+    dash: "Электрорывок",
+    drone: "Дрон + Voyah Free",
+    ice: "Заморозка",
+    drain: "Вампиризм",
+    shock: "Ударная волна",
+  };
   // input bits: left right jump crouch punch body highKick lowKick guard run grab special
   const moves = {
     //           pose startup duration reach damage height
@@ -13,6 +30,7 @@ const Fight = (() => {
     throw: [1, 5, 32, 110, 14, 100],
     air: [9, 4, 24, 189, 12, 66],
     fire: [1, 12, 38, 0, 13, 116],
+    car: [0, 0, 0, 0, 50, 65],
     dash: [9, 6, 31, 145, 14, 121],
   };
   function round(g) {
@@ -38,7 +56,8 @@ const Fight = (() => {
       buffer: 0,
     }));
     Object.assign(g, {
-      time: 3600,
+      cars: [],
+      time: hz * 60,
       intro: 90,
       freeze: 0,
       end: 0,
@@ -47,7 +66,14 @@ const Fight = (() => {
     });
   }
   function create(a = 0, b = 1) {
-    const g = { ids: [a, b], wins: [0, 0], number: 1, tick: 0, done: false };
+    const g = {
+      used: [false, false],
+      ids: [a, b],
+      wins: [0, 0],
+      number: 1,
+      tick: 0,
+      done: false,
+    };
     round(g);
     return g;
   }
@@ -55,6 +81,15 @@ const Fight = (() => {
     const [enemy, p] = g.players;
     if (g.end && g.winner === 1 && g.end === 90) return 2048;
     if (g.intro || g.end) return 0;
+    if (
+      p.id === jackson &&
+      !g.used[1] &&
+      p.hp < 60 &&
+      !p.stun &&
+      !p.attack &&
+      !p.y
+    )
+      return 4096;
     if (brain.wait > 0 && brain.wait--)
       return brain.keys & ~(16 | 32 | 64 | 128 | 1024 | 2048 | 4);
     brain.wait =
@@ -143,7 +178,7 @@ const Fight = (() => {
           if (p.y || p.dy) p.attack = "air";
           else if (c & 2048) {
             if (p.energy >= 35) {
-              p.attack = p.id ? "dash" : "fire";
+              p.attack = skills[p.id] === "dash" ? "dash" : "fire";
               p.energy -= 35;
             }
           } else
@@ -176,7 +211,9 @@ const Fight = (() => {
     const p = g.players[i],
       q = g.players[1 - i],
       m = moves[a];
-    const blocked = q.guard && a !== "throw" && (m[5] > 60 || q.duck);
+    const skill = skills[p.id];
+    const blocked =
+      a !== "car" && q.guard && a !== "throw" && (m[5] > 60 || q.duck);
     let damage = blocked ? 1 : m[4];
     if (!blocked) {
       p.combo++;
@@ -191,12 +228,28 @@ const Fight = (() => {
       q.guard = false;
       q.buffer = 0;
     }
-    const launch = ["upper", "throw", "sweep"].includes(a) && !blocked;
+    const launch =
+      (["upper", "throw", "sweep", "car"].includes(a) ||
+        (a === "fire" && skill === "shock")) &&
+      !blocked;
+    if (a === "car") {
+      damage = 50;
+      q.duck = false;
+    }
+    if (a === "fire" && !blocked && skill === "drain" && p.hp)
+      p.hp = Math.min(100, p.hp + 5);
     q.hp = Math.max(0, q.hp - damage);
+    q.knocked = a === "car";
     q.stun = blocked ? 8 : launch ? 32 : a === "jab" ? 13 : 17;
+    if (a === "fire" && !blocked && skill === "ice") q.stun = 39;
     q.dx = (q.x >= x ? 1 : -1) * (blocked ? 3 : launch ? 10 : 4);
     if (launch || !q.hp) q.dy = a === "upper" ? 12 : 7;
-    g.freeze = blocked ? 2 : launch ? 6 : 4;
+    if (a === "car") {
+      q.dx = 14;
+      q.dy = 11;
+      q.stun = 53;
+    }
+    g.freeze = blocked ? 1 : launch ? 5 : 3;
     g.fx = {
       x: q.x + (x < q.x ? -36 : 36),
       y: 470 - y,
@@ -217,6 +270,7 @@ const Fight = (() => {
       g.freeze--;
       return;
     }
+    g.cars = g.cars.filter((car) => (car.x += 19) < 1310);
     if (g.end) {
       const w = g.winner;
       if (
@@ -247,6 +301,18 @@ const Fight = (() => {
     }
     const ps = g.players;
     ps.forEach((p, i) => {
+      if (
+        p.id === jackson &&
+        !g.used[i] &&
+        keys[i] & 4096 &&
+        !(p.prev & 4096) &&
+        !p.stun &&
+        !p.attack &&
+        !p.y
+      ) {
+        g.used[i] = true;
+        g.cars.push({ owner: i, x: -36, hit: false });
+      }
       act(p, ps[1 - i], keys[i] || 0);
       if (p.y || p.dy) {
         if (!p.stun) p.x += p.dx;
@@ -298,6 +364,13 @@ const Fight = (() => {
       }
       return s.x > 0 && s.x < 960;
     });
+    for (const car of g.cars) {
+      const target = ps[1 - car.owner];
+      if (!car.hit && car.x >= target.x - 32) {
+        car.hit = true;
+        hits.push([car.owner, "car", target.x - 60, 65 + target.y]);
+      }
+    }
     for (const h of hits) hit(g, ...h);
     g.time--;
     if (!g.time || !ps[0].hp || !ps[1].hp) {
@@ -306,6 +379,6 @@ const Fight = (() => {
       g.end = 116;
     }
   }
-  return { create, step, bot, names, moves };
+  return { hz, jackson, skills, titles, create, step, bot, names, moves };
 })();
 if (typeof module !== "undefined") module.exports = Fight;

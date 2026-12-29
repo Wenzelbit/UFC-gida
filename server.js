@@ -9,6 +9,7 @@ const files = {
   "/style.css": "style.css",
   "/fight.js": "fight.js",
   "/client.js": "client.js",
+  "/team.js": "team.js",
   "/sprites.js": "sprites.js",
   "/roof.png": "roof.png",
   "/russo.ttf": "russo.ttf",
@@ -33,7 +34,9 @@ function close(room) {
 }
 function connect(res, url) {
   let code = url.searchParams.get("code"),
-    id = Number(url.searchParams.get("id")) === 1 ? 1 : 0;
+    id = Fight.names[Number(url.searchParams.get("id"))]
+      ? Number(url.searchParams.get("id"))
+      : 0;
   res.writeHead(200, {
     "Content-Type": "text/event-stream",
     "Cache-Control": "no-store",
@@ -97,7 +100,7 @@ function handler(req, res) {
       if (n > room.clients[i].seq) {
         room.clients[i].seq = n;
         const old = room.keys[i];
-        room.keys[i] = Number(url.searchParams.get("k")) & 4095;
+        room.keys[i] = Number(url.searchParams.get("k")) & 8191;
         room.taps[i] |= room.keys[i] & ~old;
         if (room.game?.done && url.searchParams.has("again"))
           room.ready[i] = true;
@@ -113,24 +116,27 @@ function handler(req, res) {
   res.writeHead(404);
   res.end();
 }
-setInterval(() => {
-  const now = Date.now();
-  for (const room of rooms.values()) {
-    if (!room.game) {
-      if (now - room.last > 300000) close(room);
-      continue;
+setInterval(
+  () => {
+    const now = Date.now();
+    for (const room of rooms.values()) {
+      if (!room.game) {
+        if (now - room.last > 300000) close(room);
+        continue;
+      }
+      if (!room.game.done) {
+        Fight.step(
+          room.game,
+          room.keys.map((k, i) => k | room.taps[i]),
+        );
+        room.taps.fill(0);
+        room.last = now;
+        for (const c of room.clients) send(c.res, { game: room.game });
+      } else if (now - room.last > 120000) close(room);
     }
-    if (!room.game.done) {
-      Fight.step(
-        room.game,
-        room.keys.map((k, i) => k | room.taps[i]),
-      );
-      room.taps.fill(0);
-      room.last = now;
-      for (const c of room.clients) send(c.res, { game: room.game });
-    } else if (now - room.last > 120000) close(room);
-  }
-}, 1000 / 60);
+  },
+  Math.round(1000 / Fight.hz),
+);
 const port = Number(process.env.PORT || 3000);
 http.createServer(handler).listen(port, "0.0.0.0", () => {
   console.log("UFC GIDA   http://localhost:" + port);

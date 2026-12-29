@@ -16,8 +16,8 @@
         ><span><small>КОМПЬЮТЕР</small>ВОЛЬТА</span>
       </button>
       <div id="center">
-        <div id="logo"><b>UFC</b><b>GIDA</b></div>
-        <div class="subtitle">НОЧНАЯ СМЕНА</div>
+        <div id="logo"><b>ВЫБОР БОЙЦА</b></div>
+        <div id="grid"></div>
         <nav>
           <button class="on">ПРОТИВ ИИ</button><button>ВДВОЁМ</button
           ><button>ПО СЕТИ</button>
@@ -30,7 +30,7 @@
         <button id="start" disabled>ЗАГРУЗКА</button>
       </div>
       <footer>
-        <button id="choose"><kbd>←</kbd> <kbd>→</kbd> ВЫБОР БОЙЦА</button
+        <button id="choose"><kbd>Tab</kbd> СМЕНИТЬ СТОРОНУ</button
         ><button id="help"><kbd>?</kbd> УПРАВЛЕНИЕ</button>
       </footer>
     </section>
@@ -55,46 +55,54 @@
       <h2>УПРАВЛЕНИЕ</h2>
       <table>
         <tr>
-          <th>ДЕЙСТВИЕ</th>
-          <th>ИГРОК 1 / LAN</th>
-          <th>ИГРОК 2</th>
+          <th>Действие</th>
+          <th>Игрок 1 / LAN</th>
+          <th>Игрок 2</th>
         </tr>
         <tr>
-          <td>Движение / прыжок / присед</td>
-          <td>A D / W / S</td>
-          <td>← → / ↑ / ↓</td>
+          <td>Ход, прыжок, присед</td>
+          <td>A D, W, S</td>
+          <td>J L, I, K</td>
         </tr>
         <tr>
-          <td>Руки · верх / корпус</td>
-          <td>J / K</td>
-          <td>1 / 2 Num</td>
+          <td>Рука · голова / корпус</td>
+          <td>↑ / ←</td>
+          <td>Num 1 / 2</td>
         </tr>
         <tr>
-          <td>Ноги · верх / низ</td>
-          <td>U / I</td>
-          <td>4 / 5 Num</td>
+          <td>Нога · верх / низ</td>
+          <td>→ / ↓</td>
+          <td>Num 4 / 5</td>
         </tr>
         <tr>
-          <td>Защита / бег</td>
-          <td>L / Shift</td>
-          <td>0 / Enter Num</td>
+          <td>Блок / бег</td>
+          <td>Пробел / Shift</td>
+          <td>Num 0 / Enter</td>
         </tr>
         <tr>
           <td>Захват / спецприём</td>
-          <td>O / P</td>
-          <td>6 / 3 Num</td>
+          <td>Q / E</td>
+          <td>Num 6 / 3</td>
+        </tr>
+        <tr>
+          <td>Ульта Джексона</td>
+          <td>R</td>
+          <td>Num 9</td>
         </tr>
       </table>
       <p>
-        ↓ + J — апперкот. ↓ + I — подсечка. В прыжке нажми удар. Для серии
-        нажимай J → K → U при попадании.
+        S + ↑ — апперкот. S + ↓ — подсечка. Серия при попадании ↑ ← →. Блокируй
+        низкие удары сидя. Захват пробивает блок.
       </p>
       <p>
-        Гром запускает огненный шар, Вольта бьёт рывком. Комбинация ↓ → J (в
-        сторону соперника) тоже запускает спецприём. Спецприём расходует 35
-        единиц энергии. Блокируй низкие удары сидя. Захват пробивает блок.
+        E расходует 35 энергии. Заморозка продлевает оглушение, вампиризм
+        возвращает 5 HP, волна сбивает с ног. Джексон выпускает дрон. R вызывает
+        Сашину Voyah Free один раз за матч (−50 HP).
       </p>
-      <p>Esc — пауза или меню выхода из сетевого боя. Победа за два раунда.</p>
+      <p>
+        После решающей победы нажми спецприём для добивания. Esc — пауза или
+        выход из сетевого боя.
+      </p>
     </dialog>
     <dialog id="popup">
       <h2 id="message"></h2>
@@ -102,6 +110,7 @@
       <button id="resume"></button> <button id="leave">В МЕНЮ</button>
     </dialog>
   </main>
+  <script src="team.js"></script>
   <script src="sprites.js"></script>
   <script src="fight.js"></script>
   <script src="client.js"></script>
