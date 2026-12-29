@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="ru">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>UFC GIDA • Ночная смена</title>
+  <link rel="stylesheet" href="style.css" />
+  <main id="stage">
+    <canvas id="screen" width="960" height="540"></canvas>
+    <section id="menu">
+      <button class="hero selected" data-i="0">
+        <canvas width="632" height="627"></canvas
+        ><span><small>ИГРОК 1</small>ГРОМ</span>
+      </button>
+      <button class="hero" data-i="1">
+        <canvas width="632" height="627"></canvas
+        ><span><small>КОМПЬЮТЕР</small>ВОЛЬТА</span>
+      </button>
+      <div id="center">
+        <div id="logo"><b>UFC</b><b>GIDA</b></div>
+        <div class="subtitle">НОЧНАЯ СМЕНА</div>
+        <nav>
+          <button class="on">ПРОТИВ ИИ</button><button>ВДВОЁМ</button
+          ><button>ПО СЕТИ</button>
+        </nav>
+        <div id="option">
+          <button id="prev">❮</button>
+          <div id="setting"></div>
+          <button id="next">❯</button>
+        </div>
+        <button id="start" disabled>ЗАГРУЗКА</button>
+      </div>
+      <footer>
+        <button id="choose"><kbd>←</kbd> <kbd>→</kbd> ВЫБОР БОЙЦА</button
+        ><button id="help"><kbd>?</kbd> УПРАВЛЕНИЕ</button>
+      </footer>
+    </section>
+    <header>
+      <button id="home"><i>///</i> UFC GIDA</button>
+      <div>
+        <button id="sound" title="Звук" aria-label="Звук">
+          <svg viewBox="0 0 24 24">
+            <path d="M3 9h4l5-5v16l-5-5H3z" fill="currentColor" />
+            <path d="M15 8q4 4 0 8m3-11q7 7 0 14" />
+          </svg>
+        </button>
+        <button id="full" title="Во весь экран" aria-label="Во весь экран">
+          <svg viewBox="0 0 24 24">
+            <path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6" />
+          </svg>
+        </button>
+      </div>
+    </header>
+    <dialog id="guide">
+      <button class="close" onclick="guide.close()">×</button>
+      <h2>УПРАВЛЕНИЕ</h2>
+      <table>
+        <tr>
+          <th>ДЕЙСТВИЕ</th>
+          <th>ИГРОК 1 / LAN</th>
+          <th>ИГРОК 2</th>
+        </tr>
+        <tr>
+          <td>Движение / прыжок / присед</td>
+          <td>A D / W / S</td>
+          <td>← → / ↑ / ↓</td>
+        </tr>
+        <tr>
+          <td>Руки · верх / корпус</td>
+          <td>J / K</td>
+          <td>1 / 2 Num</td>
+        </tr>
+        <tr>
+          <td>Ноги · верх / низ</td>
+          <td>U / I</td>
+          <td>4 / 5 Num</td>
+        </tr>
+        <tr>
+          <td>Защита / бег</td>
+          <td>L / Shift</td>
+          <td>0 / Enter Num</td>
+        </tr>
+        <tr>
+          <td>Захват / спецприём</td>
+          <td>O / P</td>
+          <td>6 / 3 Num</td>
+        </tr>
+      </table>
+      <p>
+        ↓ + J — апперкот. ↓ + I — подсечка. В прыжке нажми удар. Для серии
+        нажимай J → K → U при попадании.
+      </p>
+      <p>
+        Гром запускает огненный шар, Вольта бьёт рывком. Комбинация ↓ → J (в
+        сторону соперника) тоже запускает спецприём. Спецприём расходует 35
+        единиц энергии. Блокируй низкие удары сидя. Захват пробивает блок.
+      </p>
+      <p>Esc — пауза или меню выхода из сетевого боя. Победа за два раунда.</p>
+    </dialog>
+    <dialog id="popup">
+      <h2 id="message"></h2>
+      <p id="details"></p>
+      <button id="resume"></button> <button id="leave">В МЕНЮ</button>
+    </dialog>
+  </main>
+  <script src="sprites.js"></script>
+  <script src="fight.js"></script>
+  <script src="client.js"></script>
+</html>
