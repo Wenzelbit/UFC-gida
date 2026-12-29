@@ -3,15 +3,16 @@ const Fight = (() => {
   const hz = 72,
     jackson = 0;
   const names =
-    "ДЖЕКСОН БЕЛОНОЖКО БОГАТОВ ЧЕЧЁТКИН КОЗЛОВ КВОН МАКАРОВ МАКСИМОВ МОРОЗОВ МОСИН ПОДОСЁНОВ ПОЛЕХИНА СЁМИН ШЕСТИТКА ВАЛЬЯНИКОВ ИВАНЫЧ".split(
+    "ДЖЕКСОН БЕЛОНОЖКО БОГАТОВ ЧЕЧЁТКИН КОЗЛОВ КВОН МАКАРОВ МАКСИМОВ МОРОЗОВ МОСИН ПОДОСЁНОВ ПОЛЕХИНА СЁМИН ШЕСТИТКА ВАЛЬЯНИКОВ ИВАНЫЧ МОИСЕЕВ".split(
       " ",
     );
   const skills =
-    "drone stretch drain shock dash spill shock fire whip drain dash fold shock fire egg teleport".split(
+    "drone stretch drain shock dash spill shock fire whip drain dash fold shock fire egg teleport tea".split(
       " ",
     );
   const ult = {
     5: "ТОСТ",
+    16: "МОЛИТВА",
     11: "СМС",
     0: "VOYAH",
     8: "КОНЬ",
@@ -21,6 +22,7 @@ const Fight = (() => {
   };
   const kicks = ["kick", "low", "sweep", "air", "dash"];
   const titles = {
+    tea: "Чай + молитва",
     spill: "Разлив + тост",
     fold: "Galaxy Fold + СМС",
     stretch: "Длинные удары · 5 с",
@@ -37,6 +39,8 @@ const Fight = (() => {
   // input bits: left right jump crouch punch body highKick lowKick guard run grab special
   const moves = {
     //           pose startup duration reach damage height
+    tea: [0, 26, 48, 0, 0, 0],
+    lightning: [0, 0, 0, 960, 12, 150],
     spill: [1, 9, 29, 0, 0, 0],
     spit: [1, 8, 28, 0, 5, 120],
     fold: [1, 10, 34, 960, 3, 118],
@@ -65,6 +69,10 @@ const Fight = (() => {
       dy: 0,
       dir: i ? -1 : 1,
       hp: 100,
+      tea: 0,
+      prayer: 0,
+      censer: false,
+      bolt: 0,
       away: 0,
       weak: 0,
       drunk: 0,
@@ -145,7 +153,7 @@ const Fight = (() => {
     else if (p.id === 5 && !p.master && p.hp <= 30)
       keys = d < 180 ? 256 : forward;
     else if (
-      (p.id === 11 || (p.id === 5 && d < 200)) &&
+      ((p.id === 16 && p.hp <= 88) || p.id === 11 || (p.id === 5 && d < 200)) &&
       !p.cooldown &&
       p.energy >= 40 &&
       r < 0.6
@@ -155,7 +163,12 @@ const Fight = (() => {
     else if (d > 165 && !p.stretch) {
       keys = forward | (level ? 512 : 0);
       if (r < 0.12) keys = forward | 4;
-      else if (r < 0.12 + 0.11 * (level + 1) && p.energy >= 40 && !p.cooldown)
+      else if (
+        r < 0.12 + 0.11 * (level + 1) &&
+        p.energy >= 40 &&
+        !p.cooldown &&
+        (p.id !== 16 || p.hp <= 88)
+      )
         keys = 2048;
     } else if (enemy.guard && d < 110 && level) keys = 1024;
     else if (r < 0.12) keys = 3 - forward;
@@ -233,6 +246,7 @@ const Fight = (() => {
             if (p.energy >= 40 && !p.cooldown) {
               const skill = p.master ? "spit" : skills[p.id];
               p.attack = [
+                "tea",
                 "spill",
                 "spit",
                 "fold",
@@ -257,7 +271,7 @@ const Fight = (() => {
                 p.dir = -behind;
               }
               p.energy -= 40;
-              p.cooldown = hz * 2;
+              p.cooldown = hz * (skill === "tea" ? 10 : 2);
             }
           } else
             p.attack =
@@ -317,6 +331,9 @@ const Fight = (() => {
       if (p.drunk) p.drunk--;
       if (p.toast) p.toast--;
 
+      if (p.tea && --p.tea % 36 === 0 && p.hp > 0)
+        p.hp = Math.min(100, p.hp + 1);
+      if (p.bolt) p.bolt--;
       if (p.blast) p.blast--;
       if (p.away) {
         p.away--;
@@ -340,6 +357,7 @@ const Fight = (() => {
     if (q.away || (q.small && !kicks.includes(a))) return;
     const skill = skills[p.id];
     const blocked =
+      a !== "lightning" &&
       a !== "fold" &&
       a !== "shout" &&
       a !== "car" &&
@@ -371,6 +389,10 @@ const Fight = (() => {
     }
     if (a === "fire" && !blocked && skill === "drain" && p.hp)
       p.hp = Math.min(100, p.hp + 2);
+    if (a === "lightning") {
+      q.bolt = 26;
+      damage = m[4];
+    } else if (!blocked && p.censer) damage += 5;
     deal(p, q, damage);
     if (a !== "fold") q.launchTime = 0;
     q.knocked = a === "car";
@@ -473,6 +495,11 @@ const Fight = (() => {
       ) {
         g.used[i] = true;
         switch (ult[p.id]) {
+          case "МОЛИТВА":
+            p.prayer = hz;
+            p.walk = p.buffer = 0;
+            p.duck = p.guard = false;
+            break;
           case "ТОСТ": {
             const q = ps[1 - i];
             p.toast = 5 * hz;
@@ -512,7 +539,15 @@ const Fight = (() => {
             break;
         }
       }
-      act(p, ps[1 - i], keys[i] || 0);
+      if (p.prayer) {
+        p.prev = keys[i];
+        if (!--p.prayer) {
+          p.censer = true;
+          const target = ps[1 - i];
+          hits.push([i, "lightning", p.x, 150 + target.y]);
+        }
+        if (p.stun) act(p, ps[1 - i], keys[i]);
+      } else act(p, ps[1 - i], keys[i] || 0);
       if (p.y || p.dy) {
         if (!p.stun) p.x += p.dx;
         p.y = Math.max(0, p.y + p.dy);
@@ -535,6 +570,11 @@ const Fight = (() => {
         a = p.attack,
         m = moves[a];
       if (!m || p.hit || p.age < m[1] || p.away) return;
+      if (a === "tea") {
+        p.tea = 6 * hz;
+        p.hit = true;
+        return;
+      }
       if (a === "spill") {
         g.pools = g.pools.filter((pool) => pool.owner !== i);
         g.pools.push({

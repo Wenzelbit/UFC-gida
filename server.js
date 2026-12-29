@@ -20,6 +20,8 @@ for (const file of [
   "special.js",
   ...Array.from({ length: 10 }, (_, i) => "toast" + i + ".wav"),
   "moon.png",
+  "priest.js",
+  "terrace.png",
   "arenas.png",
   ...Array.from({ length: 10 }, (_, i) => "clip" + i + ".wav"),
 ])
@@ -63,7 +65,7 @@ function connect(res, url) {
     } while (rooms.has(code));
     rooms.set(code, {
       clients: [],
-      arena: /^[0-4]$/.test(url.searchParams.get("arena"))
+      arena: /^[0-5]$/.test(url.searchParams.get("arena"))
         ? Number(url.searchParams.get("arena"))
         : 4,
       code,

@@ -329,7 +329,7 @@ p {
 }
 #grid {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(5, 1fr);
   gap: 0.28cqw;
   background: #170b0d;
   padding: 0.43cqw;
@@ -430,8 +430,8 @@ footer {
   bottom: 3.3%;
 }
 #grid {
-  margin-left: 5.2cqw;
-  margin-right: 5.2cqw;
+  margin-left: 1.65cqw;
+  margin-right: 1.65cqw;
 }
 main[data-arena="4"] {
   background-image: url(moon.png);
@@ -516,4 +516,11 @@ footer {
 }
 #popup.dock::backdrop {
   background: transparent;
+}
+
+#grid button:nth-child(16) {
+  grid-column: 2;
+}
+main[data-arena="5"] {
+  background-image: url(terrace.png);
 }

@@ -102,7 +102,7 @@ test("all fighters have a special and only Jackson can call a car", () => {
     tick(g, 1, 4096);
     assert.equal(g.cars.length, id === F.jackson ? 1 : 0);
     assert.equal(g.used[0], Boolean(F.ult[id]));
-    tick(g, id === 11 ? 145 : 6);
+    tick(g, id === 11 ? 145 : id === 16 ? 80 : 6);
     tick(g, 1, 2048);
     assert.ok(F.titles[F.skills[id]]);
     assert.ok(g.players[0].attack);
@@ -113,8 +113,8 @@ function match(a, b = 0) {
   g.intro = 0;
   return g;
 }
-test("16 active fighters, no duplicate slots", () => {
-  assert.equal(new Set(F.names).size, 16);
+test("17 active fighters, no duplicate slots", () => {
+  assert.equal(new Set(F.names).size, 17);
   assert.equal(F.names[15], "ИВАНЫЧ");
 });
 test("stretch punches and kicks reach across the arena for five seconds", () => {
@@ -345,5 +345,53 @@ test("Galaxy Fold launches left and right through block and stuns exactly one se
     assert.equal(q.x, id ? 66 : 894);
     tick(g, 58);
     assert.equal(q.stun, 0);
+  }
+});
+test("Moiseev drinks tea gradually, caps HP and cannot stack it", () => {
+  for (const hp of [51, 96]) {
+    const g = match(16),
+      p = g.players[0];
+    p.hp = hp;
+    tick(g, 27, 2048);
+    assert.equal(p.hp, hp);
+    tick(g, 36);
+    assert.equal(p.hp, hp + 1);
+    tick(g, 396, 2048);
+    assert.equal(p.hp, Math.min(100, hp + 12));
+    assert.ok(p.cooldown > 0);
+  }
+});
+test("Prayer delays lightning, then censer adds five only to clean hits and resets on round change", () => {
+  const g = match(16),
+    [p, q] = g.players;
+  tick(g, 71, 4096);
+  assert.equal(q.hp, 100);
+  tick(g, 1);
+  assert.equal(q.hp, 88);
+  assert.ok(p.censer);
+  tick(g, 40);
+  p.x = q.x - 105;
+  tick(g, 20, 16, 256);
+  assert.equal(q.hp, 88);
+  tick(g, 8);
+  tick(g, 20, 16);
+  assert.equal(q.hp, 81);
+  g.time = 1;
+  tick(g, 120);
+  assert.equal(g.players[0].censer, false);
+  assert.ok(g.used[0]);
+});
+test("SMS can dodge lightning on the strike tick from either side", () => {
+  for (const side of [0, 1]) {
+    const g = side ? match(11, 16) : match(16, 11);
+    const keys = [0, 0];
+    keys[side] = 4096;
+    tick(g, 71, ...keys);
+    keys.reverse();
+    tick(g, 1, ...keys);
+    const q = g.players[1 - side];
+    assert.equal(q.hp, 100);
+    assert.equal(q.bolt, 0);
+    assert.ok(g.players[side].censer);
   }
 });

@@ -34,6 +34,7 @@ const arenaNames = [
   "НОЧНОЙ ОФИС",
   "ДИКИЙ ЗАПАД",
   "НПО НА ЛУНЕ",
+  "ВИТРАЖНАЯ ТЕРРАСА",
 ];
 let arena = 4,
   voice = Math.floor(Math.random() * 5);
@@ -124,6 +125,230 @@ function cut(img, x, y, w, h) {
   out.getContext("2d").drawImage(img, -x - left, -y - top);
   return out;
 }
+// Shin outlines and shoe labels in the original four Belonozhko pose frames.
+const kit = [
+  [
+    [
+      [9, 257, 32, 260, 61, 214, 36, 201],
+      [129, 258, 166, 255, 158, 201, 125, 203],
+    ],
+    [
+      [17, 274, 0],
+      [158, 272, 0],
+    ],
+  ],
+  [
+    [
+      [9, 235, 41, 249, 84, 214, 70, 190],
+      [170, 248, 207, 244, 191, 180, 156, 187],
+    ],
+    [
+      [24, 260, 0.48],
+      [202, 261, 0],
+    ],
+  ],
+  [
+    [
+      [32, 249, 66, 253, 84, 197, 54, 190],
+      [220, 77, 220, 110, 156, 124, 151, 95],
+    ],
+    [
+      [56, 277, 0],
+      [239, 79, -1.55],
+    ],
+  ],
+  [
+    [
+      [10, 195, 43, 201, 76, 151, 42, 148],
+      [107, 190, 139, 201, 174, 152, 152, 142],
+    ],
+    [
+      [17, 214, 0],
+      [130, 209, 0],
+    ],
+  ],
+];
+function socks(img, i) {
+  const o = img.getContext("2d"),
+    pixels = o.getImageData(0, 0, img.width, img.height),
+    a = pixels.data;
+  for (const [x, y, u, v, r, s, t, h] of kit[i][0]) {
+    const mask = new Path2D();
+    mask.moveTo(x, y);
+    mask.lineTo(u, v);
+    mask.lineTo(r, s);
+    mask.lineTo(t, h);
+    mask.closePath();
+    for (let j = Math.min(s, h); j <= Math.max(y, v); j++)
+      for (let k = Math.min(x, t); k <= Math.max(u, r); k++) {
+        const n = 4 * (j * img.width + k);
+        if (!a[n + 3] || !o.isPointInPath(mask, k, j)) continue;
+        const light = a[n] * 0.64 + a[n + 1] * 0.36;
+        if (light < 45) continue;
+        a[n] = light * 0.8 + 62;
+        a[n + 1] = a[n] + 4;
+        a[n + 2] = a[n] + 15;
+      }
+  }
+  o.putImageData(pixels, 0, 0);
+}
+function trainers(p, pose, x, y, w, h, img, extra) {
+  kit[pose][1].forEach(([u, v, angle], i) => {
+    c.save();
+    c.translate(
+      x + (w * u) / img.width + (i && pose === 2 ? extra : 0),
+      y + (h * v) / img.height,
+    );
+    c.rotate(angle);
+    c.scale(p.dir, 1);
+    c.fillStyle = "#10111d";
+    c.beginPath();
+    c.roundRect(-17, -6, 34, 12, 4);
+    c.fill();
+    c.font = "bold 10px sans-serif";
+    c.textAlign = "center";
+    c.textBaseline = "middle";
+    c.fillStyle = i ? "#91eaff" : "#ffcf98";
+    c.fillText(i ? "codex" : "Claude", 0, 0, 32);
+    c.restore();
+  });
+}
+const priest = [];
+function censer(p, img, x, y, w, h) {
+  const [u, v] = [
+    [0.53, 0.26],
+    [0.84, 0.5],
+    [0.96, 0.21],
+    [0.48, 0.21],
+    [0.47, 0.38],
+    [0.49, 0.33],
+    [0.77, 0.16],
+    [0.73, 0.27],
+    [0.88, 0.05],
+  ][priest.indexOf(img)];
+  c.save();
+  c.translate(x + u * w, y + v * h);
+  c.rotate(0.28 * Math.sin(g.tick * 0.13) - (p.attack?.length ? 0.62 : 0));
+  c.lineWidth = 1.6;
+  c.strokeStyle = "#ffe5a0";
+  for (const dx of [-10, 0, 10]) {
+    c.beginPath();
+    c.moveTo(0, 0);
+    c.lineTo(dx, 44);
+    c.stroke();
+  }
+  c.translate(0, 46);
+  c.shadowColor = "#ff9126";
+  c.shadowBlur = 10;
+  const gold = c.createLinearGradient(-12, 0, 12, 0);
+  ["#6d3217", "#ffc453", "#fffacc", "#ae5609", "#ffda62"].forEach((col, i) =>
+    gold.addColorStop(i / 4, col),
+  );
+  c.fillStyle = gold;
+  c.beginPath();
+  c.ellipse(0, 0, 11, 14, 0, 0, Math.PI * 2);
+  c.fill();
+  c.fillRect(-13, -3, 26, 4);
+  c.fillRect(-5, 12, 10, 4);
+  for (let j = -1; j < 2; j++) ball(j * 5, 4, 1.7, "#682000");
+  for (let j = 0; j < 10; j++) {
+    const t = (g.tick + j * 6) % 60;
+    ball(
+      9 + Math.sin(t * 0.15) * 6,
+      -t,
+      2 + t * 0.09,
+      "rgba(255,244,221," + (0.48 - t * 0.008) + ")",
+    );
+  }
+  c.restore();
+}
+const prayerLine = "Господи, услышь!";
+const synth = window.speechSynthesis;
+let praying = false;
+function voicePrayer() {
+  const active = g.players.some((p) => p.prayer) && !g.end;
+  if (active && !praying && enabled && synth) {
+    const voice = synth
+      .getVoices()
+      .find((v) => v.localService && /^ru([-_]|$)/i.test(v.lang));
+    if (voice) {
+      const line = new SpeechSynthesisUtterance(prayerLine);
+      line.voice = voice;
+      line.lang = voice.lang;
+      line.rate = 1.2;
+      line.pitch = 0.84;
+      synth.speak(line);
+    }
+  }
+  praying = active;
+}
+function blessing(p) {
+  if (p.prayer) {
+    label(prayerLine, p.x < 160 ? 160 : Math.min(800, p.x), 222, 17, "#ffe5a0");
+    c.save();
+    c.strokeStyle = "#ffdc75";
+    c.lineWidth = 3;
+    c.shadowBlur = 14;
+    c.shadowColor = "gold";
+    c.beginPath();
+    c.ellipse(p.x, 465, 65, 13, 0, 0, Math.PI * 2 * (1 - p.prayer / Fight.hz));
+    c.stroke();
+    c.restore();
+  }
+  if (p.tea)
+    for (let i = 0; i < 5; i++) {
+      const t = (g.tick + i * 18) % 90,
+        u = p.x + 55 * Math.sin(i * 12.3 + t * 0.04),
+        v = 460 - p.y - 2 * t;
+      rect(u - 5, v - 1, 11, 3, "#55ffab");
+      rect(u - 1, v - 5, 3, 11, "#55ffab");
+    }
+  if (!p.bolt) return;
+  c.save();
+  c.globalAlpha = Math.min(1, p.bolt / 10);
+  const bottom = 365 - p.y;
+  c.shadowBlur = 24;
+  c.shadowColor = "#508bff";
+  c.lineJoin = "round";
+  for (let j = 0; j < 3; j++) {
+    c.beginPath();
+    for (let i = 0; i <= 22; i++) {
+      const dx =
+        (22 - i) * (j - 1) * 4 +
+        Math.sin(i * 37 + j * 4 + Math.floor(g.tick / 3) * 11) *
+          24 *
+          (i === 22 ? 0 : 1);
+      c.lineTo(p.x + dx, (bottom * i) / 22);
+    }
+    c.strokeStyle = "#539cff";
+    c.lineWidth = j ? 3 : 12;
+    c.stroke();
+    c.strokeStyle = "white";
+    c.lineWidth = j ? 1 : 5;
+    c.stroke();
+  }
+  c.restore();
+}
+
+function addCard(id) {
+  const idle = sprites[id][0];
+  const shot = canvas(632, 627),
+    o = shot.getContext("2d");
+  o.imageSmoothingEnabled = false;
+  const size = idle.height * (id === 16 ? 0.41 : 0.55);
+  o.drawImage(idle, (idle.width - size) / 2, 0, size, size, 0, 0, 632, 627);
+  photos.push(shot);
+  const b = document.createElement("button");
+  b.dataset.id = id;
+  b.title = id === 16 ? "Сергей Моисеев" : Fight.names[id];
+  const thumb = canvas(138, 138),
+    src = id === 16 ? shot : heads[id],
+    w = Math.min(150, (144 * src.width) / src.height);
+  thumb.getContext("2d").drawImage(src, (138 - w) / 2, 3, w, 144);
+  b.appendChild(thumb);
+  b.onclick = () => select(id);
+  $("#grid").appendChild(b);
+}
 function roster(images) {
   for (const [n, img] of images.slice(0, 4).entries()) {
     const xs = n ? [0, 313, 627, 940, 1254] : [0, 300, 625, 940, 1248];
@@ -135,23 +360,8 @@ function roster(images) {
         .map((x, col) =>
           cut(img, x, ys[r], xs[col + 1] - x, ys[r + 1] - ys[r]),
         );
-      const idle = sprites[id][0];
-      const shot = canvas(632, 627),
-        o = shot.getContext("2d");
-      o.imageSmoothingEnabled = false;
-      const size = idle.height * 0.55;
-      o.drawImage(idle, (idle.width - size) / 2, 0, size, size, 0, 0, 632, 627);
-      photos.push(shot);
-      const b = document.createElement("button");
-      b.dataset.id = id;
-      b.title = Fight.names[id];
-      const thumb = canvas(138, 138),
-        src = heads[id],
-        w = Math.min(150, (144 * src.width) / src.height);
-      thumb.getContext("2d").drawImage(src, (138 - w) / 2, 3, w, 144);
-      b.appendChild(thumb);
-      b.onclick = () => select(id);
-      $("#grid").appendChild(b);
+      if (id === 1) sprites[id].forEach(socks);
+      addCard(id);
     }
   }
   const special = images[4];
@@ -212,20 +422,25 @@ function cycle(d) {
       ids[(ids.indexOf(side ? opponent : pick) + ids.length + d) % ids.length],
     );
 }
-Promise.all([...portraits, ...team, ride, specialSheet].map(prepare)).then(
-  (images) => {
-    heads.push(...images.slice(0, 17));
-    roster(images.slice(17));
-    const atlas = images.at(-2);
-    const sheet = images.at(-1);
-    for (let i = 0; i < 9; i++)
-      poses.push(cut(sheet, (i % 3) * 418, Math.floor(i / 3) * 418, 418, 418));
-    for (let j = 0; j < 4; j++)
-      extras.push(cut(atlas, (j % 2) * 627, Math.floor(j / 2) * 627, 627, 627));
-    $("#start").disabled = false;
-    update();
-  },
-);
+Promise.all(
+  [...portraits, ...team, ride, specialSheet, priestSheet].map(prepare),
+).then((images) => {
+  heads.push(...images.slice(0, 17));
+  roster(images.slice(17));
+  const atlas = images.at(-3);
+  const robe = images.at(-1);
+  for (let i = 0; i < 9; i++)
+    priest.push(cut(robe, (i % 3) * 418, Math.floor(i / 3) * 418, 418, 418));
+  sprites[16] = [priest[0], priest[2], priest[3], priest[4]];
+  addCard(16);
+  const sheet = images.at(-2);
+  for (let i = 0; i < 9; i++)
+    poses.push(cut(sheet, (i % 3) * 418, Math.floor(i / 3) * 418, 418, 418));
+  for (let j = 0; j < 4; j++)
+    extras.push(cut(atlas, (j % 2) * 627, Math.floor(j / 2) * 627, 627, 627));
+  $("#start").disabled = false;
+  update();
+});
 function update() {
   selectArena();
   tabs.forEach((b, i) => b.classList.toggle("on", i === mode));
@@ -283,6 +498,7 @@ $("#full").onclick = () =>
     ? document.exitFullscreen()
     : document.documentElement.requestFullscreen();
 $("#sound").onclick = () => {
+  if (enabled) synth?.cancel();
   for (const sample of [...clips, ...voices, ...speech]) sample.muted = enabled;
   $("#sound").classList.toggle("mute", !(enabled = !enabled));
   sound();
@@ -300,6 +516,8 @@ function dialog(title, detail, label, action) {
   if (!popup.open) popup.showModal();
 }
 function reset() {
+  synth?.cancel();
+  praying = false;
   silence();
   yell.pause();
   yelling = false;
@@ -322,6 +540,7 @@ function pause() {
   keys = [0, 0];
   send();
   if (!online && speaking) speaking.pause();
+  if (!online) synth?.cancel();
   paused = true;
   dialog(
     online ? "ВЫЙТИ ИЗ БОЯ?" : "ПАУЗА",
@@ -640,6 +859,8 @@ function specialUI() {
       return;
     }
     const tags = [];
+    if (p.tea) tags.push("ЧАЙ + " + Math.ceil(p.tea / Fight.hz) + " С");
+    if (p.censer) tags.push("КАДИЛО +5");
     if (p.drunk) tags.push("ПЬЯН • " + Math.ceil(p.drunk / Fight.hz) + " С");
     if (p.weak) tags.push("УРОН ×½ • " + Math.ceil(p.weak / Fight.hz) + " С");
     if (p.master) tags.push("ПЬЯНЫЙ МАСТЕР");
@@ -732,21 +953,33 @@ function fighter(p, i) {
   const running = p.horse && p.walk && !p.y && !active && !fallen && !g.end;
   const unique = fallen
     ? null
-    : p.attack === "spill"
-      ? poses[7]
-      : p.attack === "fold"
-        ? poses[8]
-        : p.toast > 5 * Fight.hz - 42 && !p.attack && !p.master
-          ? poses[6]
-          : p.master
-            ? poses[
-                p.attack === "spit"
-                  ? 5
-                  : pose === 0 && Math.sin(g.tick * 0.105) > 0
-                    ? 4
-                    : pose
-              ]
-            : null;
+    : p.id === 16
+      ? g.end && g.winner === i
+        ? priest[8]
+        : p.prayer
+          ? priest[7]
+          : p.attack === "tea"
+            ? priest[6]
+            : p.stun && !p.guard
+              ? priest[5]
+              : p.walk && !p.attack && !p.duck && Math.sin(g.tick * 0.24) > 0
+                ? priest[1]
+                : null
+      : p.attack === "spill"
+        ? poses[7]
+        : p.attack === "fold"
+          ? poses[8]
+          : p.toast > 5 * Fight.hz - 42 && !p.attack && !p.master
+            ? poses[6]
+            : p.master
+              ? poses[
+                  p.attack === "spit"
+                    ? 5
+                    : pose === 0 && Math.sin(g.tick * 0.105) > 0
+                      ? 4
+                      : pose
+                ]
+              : null;
   const img =
     unique ||
     (p.horse
@@ -829,12 +1062,14 @@ function fighter(p, i) {
   const x = -anchor,
     y = -height;
   const far = Math.abs(p.x - g.players[1 - i].x);
+  let extension = 0;
   if (p.stretch && active && p.attack !== "throw") {
     // Keep the torso and fist or boot intact, extending the sleeve or shin.
     const split = kick ? 0.72 : 0.815;
     const a = Math.round(img.width * split),
       b = a + 5;
     const extra = Math.max(0, far - (w - anchor) - 10);
+    extension = extra;
     c.drawImage(img, 0, 0, a, img.height, x, y, (a * w) / img.width, height);
     c.drawImage(
       img,
@@ -876,6 +1111,8 @@ function fighter(p, i) {
     }
     c.drawImage(img, x, y, w, height);
   }
+  if (p.id === 1) trainers(p, pose, x, y, w, height, img, extension);
+  if (p.censer) censer(p, img, x, y, w, height);
   if (p.horse && active && kick) {
     c.strokeStyle = "#ffde88";
     c.lineWidth = 5;
@@ -1049,6 +1286,8 @@ function render() {
   }
   for (const pool of g.pools) drawPool(pool);
   g.players.forEach(fighter);
+  g.players.forEach(blessing);
+  voicePrayer();
   for (const p of g.players)
     if (!p.away && (p.attack === "fold" || p.blast)) drawFold(p);
   for (const car of g.cars) {
@@ -1127,6 +1366,10 @@ function render() {
               : Fight.kicks.includes(f.attack)
                 ? 5
                 : 6;
+        if (f.attack === "lightning") {
+          sound(65, 0.78, true);
+          sound(72, 0.64);
+        }
         if (f.attack === "fold") {
           sound(980, 0.08);
           playHit(8, 0.58);
