@@ -67,7 +67,7 @@ const Cast = (() => {
     const index=t<14?3:t<29?4:t<48?5:t<60?0:1+Math.floor(g.tick/9)%2;
     save(h.x,470,0,h.dir,1);
     ellipse(0,-3,58,8,"#0a0b2277");
-    frame(actions[0][index],index===5?180:201,.5,-Math.abs(sin(g.tick*.19))*4);
+    if(!NightArt.helper(c,g,p,t))frame(actions[0][index],index===5?180:201,.5,-Math.abs(sin(g.tick*.19))*4);
     restore();
   }
   function drawRig(p,i,scene,victory) {
@@ -162,17 +162,6 @@ const Cast = (() => {
       for (let j=0;j<15;j++) {
         const x=36-((g.tick*12+j*23)%83), y=-210+j*13;
         path(j%2?"#74e9ff":"#fff7dd",null,0,x-90,y,x+41,y-3,x+18,y+2);
-      }
-      restore();
-    }
-    if (p.id===6 && !g.scene && (p.attack || p.walk)) {
-      save(p.x,470-p.y,0,p.dir,1);
-      const dt=motion(p).t;
-      for (let j=0;j<4;j++) {
-        ctx.beginPath();
-        const angle=dt*TAU-.75+j*.14;
-        ctx.arc(24,-97,82+8*j,angle-1.6,angle);
-        paint(null,j%2?"#ffdfa478":"#5effcbb5",3);
       }
       restore();
     }
@@ -271,8 +260,12 @@ const Cast = (() => {
     }
     if (p.id===5 && p.attack==="puddle" && p.age>=7 && p.age<=22) {
       save(p.x,470-p.y,0,p.dir,1);
-      curve("#7ec4ff",6,78,-78,119,-58,78,-30,125,-6);
-      curve("#edfcff",2,78,-78,119,-58,78,-30,125,-6);
+      const end=(g.shots.find(s=>s.owner===i&&s.kind==="puddle")?.x-p.x)*p.dir||125;
+      const x=p.age>=13?101:p.age>=9?97:34,y=p.age>=13?-68:p.age>=9?-107:-145;
+      const t=Math.min(1,(p.age-6)/7);
+      curve("#7ec4ff",6,x,y,x+12,y+9,x+19,y+40,x+(end-x)*t,y+(-6-y)*t);
+      curve("#edfcff",2,x,y,x+12,y+9,x+19,y+40,x+(end-x)*t,y+(-6-y)*t);
+      for(let j=0;j<6&&t===1;j++)ellipse(end+(j-3)*7,-6-Math.abs(Math.sin(j+p.age*.28))*j*3,2,2.7,"#b5f0ff");
       restore();
     }
   }

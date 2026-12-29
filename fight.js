@@ -1,10 +1,12 @@
 // Same fixed-step simulation in the browser and the authoritative LAN host.
 const Fight = (() => {
   const B = typeof module !== "undefined" ? require("./balance") : Balance;
+  const Shift=typeof module!=="undefined"?require("./night-shift"):NightShift;
   const {hz, names, skills, titles, ult, moves, costs, chaos, duration: D, stats: S, meter: M, guard: G} = B;
-  const jackson = 0, kicks = ["kick", "low", "sweep", "air", "dash"];
+  const jackson = 0, kicks = ["kick", "low", "sweep", "air", "spike", "dash"];
+  const aerial = ["air","airLight","airMedium","spike"], L=B.links;
   const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
-  const inside = x => clamp(x, 66, 894);
+  const inside = x => clamp(x, S.left, S.right);
   const close = (p, q) => Math.abs(q.x - p.x);
   const special = p => p.small ? "burp" : p.effects.demon ? "food" : skills[p.id];
   const cost = p => costs[special(p)] || costs.default;
@@ -14,7 +16,7 @@ const Fight = (() => {
   };
   function emit(g, kind, owner, extra={}) {
     const p = g.players[owner];
-    g.events.push({kind,owner,x:p.x,y:p.y+105,tick:g.tick,id:++g.serial,...extra});
+    g.events.push({kind,owner,x:p.x,y:p.y+105,tick:g.tick,time:g.clock,id:++g.serial,...extra});
     if (g.events.length > 60) g.events.shift();
   }
   function notice(g, i, title, big=false, ticks=86) {
@@ -24,36 +26,73 @@ const Fight = (() => {
     p.effects[key] = Math.max(p.effects[key]||0, time);
   }
   function round(g) {
-    const saved = g.players;
+    let saved = g.players,meters;
+    if(g.teams){
+      meters=g.teams.map((team,i)=>Object.fromEntries(Shift.roster(g,i).map(p=>[p.id,p.meter])));
+      g.ids=g.order.map(row=>row[0]);saved=null;
+    }
     g.players = g.ids.map((id,i) => ({
       id, x:i ? 701 : 259, y:0, dx:0, dy:0, dir:i ? -1 : 1,
       tea:0,prayer:0,judgment:0,bolt:0,censer:false,poison:0,buff:"",buffTime:0,scent:-1,
       hp:S.baseHP, horse:0, small:false, big:0, stretch:0, flash:0, roar:0,
       energy:S.maxEnergy, cooldown:0, stride:0, stun:0, attack:"", age:0, hit:false,
       guard:false, duck:false, walk:0, prev:0, combo:0, chain:0, buffer:0,
+      edges:[],inputs:[],physical:0,guardAt:-100,kickAt:-100,precise:-100,perfectAt:-100,
+      fly:0,flyUsed:false,lock:0,pushOff:0,pushLock:0,broken:false,control:0,series:null,
+      gait:0, landing:0, follow:0, chase:0, airStage:0, spin:0, spiked:false,
+      dashLeft:0,dashDir:0,tapDir:0,tapTicks:0,tapSide:0,attackId:0,contact:null,
+      chased:false,bounced:false,wallFlight:false,finishWindow:0,wallAim:false,gap:false,
       meter:id===7 ? 0 : saved?.[i].meter ?? M.start, idle:0, anger:0,
       effects:{}, trails:[], smoking:false, smokeLeft:S.smokeCap, demonUsed:false,
       manaLock:false, hurtTicks:0, repeats:0, lastChaos:saved?.[i].lastChaos ?? -1,
     }));
+    delete g.pending;
     Object.assign(g,{cars:[], time:S.round, intro:g.number===1 && g.ids.includes(18)?270:90, freeze:0, end:0,
       shots:[], splats:[], fx:null, events:[], notices:[null,null], scene:null,
       finish:false, winner:-1, used:[false,false]});
+    if(g.teams)Shift.setup(g,g.order,create,meters);
   }
   function create(a=0,b=1,arena=4,voice=0,seed=Math.floor(Math.random()*4294967296)) {
-    const g={arena,voice,ids:[a,b],wins:[0,0],number:1,tick:0,done:false,seed,serial:0};
+    const g={clock:-1,arena,voice,ids:[a,b],wins:[0,0],number:1,tick:0,done:false,seed,serial:0};
     round(g);
     return g;
   }
+  function squads(g,order){Shift.setup(g,order,create);return g;}
   function bot(g, brain, level) {
     const [enemy,p]=g.players;
     if (g.end && g.winner===1 && g.end===90) return 2048;
     if (g.intro || g.end || g.scene || p.effects.hide) return 0;
+    if(g.teams && !g.freeze){
+      const team=g.teams[1];
+      if(!team.lock && p.hp<29 && free(p) && p.energy>=L.tag.price){
+        const index=team.bench.findIndex(a=>a.hp>p.hp+18);
+        if(index!==-1)return index?32768:16384;
+      }
+      if(!team.shared && free(p) && p.energy>46 && !(g.clock%96))return 16384;
+    }
+    if(level===2 && p.stun && p.control>=4 && !p.broken && funded(p,L.burst.cost))return 320;
+    if(level && (p.follow || p.airStage) && enemy.buff!=="ghost") {
+      if(g.freeze) return 0;
+      if(p.follow) return canFollow(p)&&!(p.id===5&&p.hp<=34&&!p.demonUsed)&&p.energy>=(level===2?40:18)?4:0;
+      if(level===2 && p.attack==="airLight" && p.finishWindow)return p.finishWindow===7?32:0;
+      if(p.finishWindow)return p.finishWindow<=8?64|(level===2 && close(p,enemy)<145?(p.dir>0?2:1):0):0;
+      return !p.attack && p.chase<=4?16:0;
+    }
     if (enemy.buff==="ghost") {
       if (brain.wait>0 && brain.wait--) return brain.keys & (1|2|256);
       brain.wait=12;
       return brain.keys=[1,2,16,128,64,256][Math.floor(Math.random()*6)];
     }
     const d=close(enemy,p), forward=p.dir===1 ? 2 : 1;
+    if(enemy.effects.hide)return p.id===11 && p.hp<55?8192:0;
+    if(level && !g.freeze && p.contact?.outcome==="clean" && p.age-p.contact.age===2){
+      if(p.attack==="jab" && d<152)return 32;
+      if(p.attack==="body")return d<128 && !p.big && !p.horse && p.id!==10?40:64;
+    }
+    if(level && !enemy.stun && p.id===7 && d>172 && d<360 && p.anger<4 && !enemy.attack)return 0;
+    if(level && free(p) && enemy.y>0 && enemy.dy<0 && enemy.y<178 && d<130)return 40;
+    if(level && p.id===16 && g.shots.some(s=>s.owner===1&&s.kind==="satellite") && d<204)return 64;
+    if(level && p.id===9 && enemy.effects.ice && d>122)return forward|512;
     if (ready(p) && free(p) && !(p.prev&4096) && !enemy.effects.hide
       && (p.id!==8 || d<=S.handshakeRange) && (p.id!==11 || p.hp<=60)
       && (![6,8].includes(p.id) || canPair(enemy))) return 4096;
@@ -80,7 +119,7 @@ const Fight = (() => {
   }
   // Involutions, including the two new controls. Never mutate the underlying held keys.
   function remap(p,k) {
-    if (p.effects.drunk) return ((k&0x1555)<<1)|((k&0x2aaa)>>1);
+    if (p.effects.drunk) return ((k&0x5555)<<1)|((k&0xaaaa)>>1);
     if (p.effects.confused) return (k&~3)|((k&1)<<1)|((k&2)>>1);
     return k;
   }
@@ -143,7 +182,7 @@ const Fight = (() => {
         damage:S.chipDamage,radius:10,push:1.6,stun:0,ultimate:true});
     for (const key of Object.keys(e)) {
       // Hit-stop suspends reactions and movement, not the clock on a paid ability.
-      if (g.freeze && ["stun","ice","guardBreak","foldPush","pull","breakFree"].includes(key)) continue;
+      if (g.freeze && ["stun","ice","guardBreak","foldPush","pull","tether","breakFree"].includes(key)) continue;
       if (--e[key]>0) continue;
       delete e[key];
       if (key==="hide") {
@@ -165,6 +204,7 @@ const Fight = (() => {
     const p=g.players[i],q=g.players[1-i];
     let choice=rnd(g,chaos.length-(p.lastChaos>=0?1:0));
     if (p.lastChaos>=0 && choice>=p.lastChaos) choice++;
+    if(g.lab && !ultimate && chaos[g.forceChaos])choice=g.forceChaos;
     p.lastChaos=choice;
     const a=chaos[choice],dir=p.dir;
     notice(g,i,a.name,ultimate);
@@ -186,7 +226,7 @@ const Fight = (() => {
   function shot(g,i,kind,options={}) {
     if (g.shots.length>=S.maxShots) return;
     const p=g.players[i];
-    const s={owner:i,kind,born:g.tick,life:110,delay:0,mode:"straight",x:p.x+54*p.dir,y:116,
+    const s={owner:i,source:++g.serial,kind,born:g.tick,life:110,delay:0,mode:"straight",x:p.x+54*p.dir,y:116,
       v:p.dir*10,vy:0,radius:18,damage:4,stun:17,push:4,...options};
     g.shots.push(s);
     if (kind!=="milk" || !s.lane) emit(g,kind,i,{x:s.x,y:s.y});
@@ -239,12 +279,13 @@ const Fight = (() => {
         if (!s.back && (t>=34 || s.x<=25 || s.x>=935)) {s.v*=-1;s.back=true;}
         break;
     }
+    const x0=s.x,y0=s.y;
     s.x+=s.v; s.y+=s.vy;
-    if (s.egg && t<9) return true;
-    if (!q.effects.hide && Math.abs(q.x-s.x)<=s.radius+24 && q.y<s.y+s.radius &&
-        q.y+height(q)>s.y-s.radius) {
-      if (s.egg) g.splats.push({x:s.x,y:354,tick:g.tick,owner:s.owner});
-      hits.push([s.owner,s.kind,s.x,s.y,s]);return false;
+    if (s.egg && !s.assist && t<9) return true;
+    if (!q.effects.hide && q.x>=Math.min(x0,s.x)-s.radius-24 && q.x<=Math.max(x0,s.x)+s.radius+24 && q.y<Math.max(y0,s.y)+s.radius &&
+        q.y+height(q)>Math.min(y0,s.y)-s.radius) {
+      if (s.egg) g.splats.push({x:s.x,y:470-s.y,tick:g.tick,owner:s.owner});
+      hits.push([s.owner,s.assist?"assist":s.kind,s.x,s.y,s]);return false;
     }
     return s.y>0 && s.x>-125 && s.x<1085;
   }
@@ -270,8 +311,8 @@ const Fight = (() => {
     return !car.back || car.x>=-30;
   }
   const height = p => p.small?101:p.duck||p.effects.quad?138:p.big?323:p.id===10?263:222;
-  function free(p) {return !p.prayer && !p.stun && !p.attack && !p.y && !p.effects.hide && !p.effects.summon && !p.effects.burst && !p.effects.cow;}
-  function canPair(q) {return !q.prayer && !q.y && !q.effects.breakFree && !q.effects.summon && !q.effects.cow && !q.effects.burst;}
+  function free(p) {return !p.lock && !p.dashLeft && !p.spin && !p.prayer && !p.stun && !p.attack && !p.y && !p.effects.hide && !p.effects.summon && !p.effects.burst && !p.effects.cow;}
+  function canPair(q) {return !q.effects.hide && !q.prayer && !q.y && !q.effects.breakFree && !q.effects.summon && !q.effects.cow && !q.effects.burst;}
   function superMove(g,i,k,hits) {
     const p=g.players[i],q=g.players[1-i];
     if (!ready(p) || !free(p)) return;
@@ -284,7 +325,7 @@ const Fight = (() => {
       notice(g,i,"Ближе! До "+S.handshakeRange+" ед.",false,50);return;
     }
     const name=alt?(p.id===8?"Конь":"Гигант"):ult[p.id];
-    p.meter=0;g.used[i]=true;apply(p,"ultLock",M.lock);
+    p.inputs=[];p.intent=null;p.attackId++;p.contact=null;p.meter=0;g.used[i]=true;apply(p,"ultLock",M.lock);
     p.dir=q.x>=p.x?1:-1; p.smoking=false; p.guard=p.duck=false;p.buffer=0;
     notice(g,i,name,true,p.id===11?D.hide:86); emit(g,"ultimate",i,{name});
     if (alt) {
@@ -298,6 +339,9 @@ const Fight = (() => {
       const gap=p.id===6?138:55;
       p.x=center-p.dir*gap; q.x=center+p.dir*gap; q.dir=-p.dir;
       p.walk=q.walk=q.buffer=q.stun=0;q.guard=q.duck=q.smoking=false;q.attack="";
+      p.dx=q.dx=p.dy=q.dy=p.spin=q.spin=p.landing=q.landing=0;
+      for (const actor of [p,q]) {cancelMotion(actor);actor.tapTicks=actor.forward=actor.motion=0;}
+      if(g.teams)for(const team of g.teams)team.held=team.tag=null;
       delete q.effects.stun;delete q.effects.ice;
       g.scene={owner:i,kind,age:0,duration:D[kind],center,dir:p.dir};
       emit(g,kind,i);return;
@@ -306,7 +350,7 @@ const Fight = (() => {
       case 0:
         g.cars.push({owner:i,x:-36,hit:false,back:false,wait:0,total:0});emit(g,"car",i);break;
       case 1:apply(p,"overtime");emit(g,"stretch",i);break;
-      case 2:p.attack="hook";p.age=0;p.hit=false;break;
+      case 2:p.skill="hook";p.attack="hook";p.age=0;p.hit=false;break;
       case 3:apply(p,"quad");emit(g,"quad",i);break;
       case 4:randomSkill(g,i,true);randomSkill(g,i,true);break;
       case 5:
@@ -340,6 +384,11 @@ const Fight = (() => {
   function sequence(g) {
     const s=g.scene,i=s.owner,p=g.players[i],q=g.players[1-i];
     s.age++;
+    if (s.kind==="dance") {
+      // The cartwheel travels towards the defender. Only the last heel connects.
+      const step=clamp((s.age-60)/65,0,1), turn=clamp((s.age-211)/29,0,1);
+      p.x=s.center+s.dir*(-138+47*step+89*turn*turn);
+    }
     if (s.kind==="handshake" && s.age>=95) {
       const a=clamp((s.age-95)/45,0,1);
       q.x=inside(s.center+s.dir*(55-252*a));
@@ -350,64 +399,263 @@ const Fight = (() => {
     q.y=0; q.dir=q.x>=p.x?-1:1;p.dir=-q.dir;
     const dance=s.kind==="dance";
     g.scene=null;
-    resolveHits(g,[[i,dance?"dance":"slam",p.x,78,{damage:dance?S.danceDamage:S.handshakeDamage,
-      stun:dance?22:42,push:dance?5:12,ultimate:true,pierce:true,launch:!dance}]]);
-    if (dance) apply(q,"confused");
+    resolveHits(g,[[i,dance?"dance":"slam",p.x,dance?156:78,{damage:dance?S.danceDamage:S.handshakeDamage,
+      stun:dance?22:42,push:dance?10:12,ultimate:true,pierce:true,launch:true}]]);
+    if (dance) {p.spin=16;apply(q,"confused");}
     else emit(g,"slam",i,{x:q.x,y:20});
+  }
+  // Match edges are sampled even while actors are frozen. Store modifiers with
+  // each edge so a released down key cannot turn an uppercut into a punch.
+  function forget(p) {
+    p.edges=[];p.inputs=[];p.intent=null;
+    p.motion=p.forward=p.tapTicks=p.buffer=p.cmd=0;
+    p.precise=p.kickAt=p.guardAt=-100;
+    p.reserveHold=null;
+  }
+  function release(g,i) {
+    const p=g.players[i];forget(p);p.prev=p.physical=p.pressed=p.released=0;
+    if(g.teams)g.teams[i].held=null;
+  }
+  function controls(g,p,value) {
+    const raw=value&(g.teams?65535:16383), last=p.physical||0;
+    p.physical=raw;p.released=last&~raw;
+    let k=remap(p,raw),edge=remap(p,raw&~last);
+    if((k&3)===3){k&=~3;edge&=~3;p.tapTicks=0;}
+    if(edge) {
+      p.edges.push([edge,k,g.tick,g.clock]);
+      if(p.edges.length>L.edgeCap)p.edges.shift();
+    }
+    if(g.freeze)return k;
+    const event=p.edges.shift();
+    p.pressed=event?.[0]||0;
+    p.edgeTick=event?.[2]??g.tick;
+    p.edgeTime=event?.[3]??g.clock;
+    p.prev=k;
+    return event?event[1]:k;
+  }
+  function explain(g,p,name,reason="",price=0) {
+    if(g.lab)p.trace={tick:g.tick,time:g.clock,name,reason,price,edge:p.edgeTick};
+  }
+  const grounded=["jab","body","upper","kick","low","sweep"];
+  function decode(p,cmd) {
+    if(p.y||p.dy){
+      if(cmd&16)return "airLight";
+      if(cmd&32)return "airMedium";
+      return (cmd&64)&&p.airStage===2?"spike":"air";
+    }
+    return cmd&2048?"special":cmd&1024?"throw":cmd&48?(cmd&8?"upper":cmd&16?"jab":"body"):cmd&64?"kick":cmd&8?"sweep":"low";
+  }
+  function windows(p) {
+    const c=p.contact;
+    if(!p.attack || !c || c.id!==p.attackId || !["block","clean"].includes(c.outcome))return {};
+    return L[c.outcome][p.attack]||{};
+  }
+  function buffer(g,p,k,press) {
+    if(p.motionSide!==p.dir || p.y || p.dy || press&4)p.motion=p.forward=0;
+    if(press&8 && !p.y && !p.dy){p.motion=18;p.motionSide=p.dir;}
+    if(p.motion>0){
+      p.motion--;
+      if(press&(p.dir===1?2:1)){p.forward=12;p.motion=0;}
+    }
+    if(p.forward>0)p.forward--;
+    const button=p.forward && press&48 && !p.y && !p.dy?2048:press&(16|32|64|128|1024|2048);
+    if(button) {
+      p.motion=p.forward=0;
+      const cmd=button|(k&11);
+      p.inputs.push({cmd,time:g.clock,tick:p.edgeTick});
+      if(p.inputs.length>L.buffer)p.inputs.shift();
+      explain(g,p,decode(p,cmd),"В буфере");
+    }
+    while(p.inputs.length && g.clock-p.inputs[0].time>=L.buffer) {
+      const entry=p.inputs.shift();explain(g,p,decode(p,entry.cmd),"Окно закрыто");
+    }
   }
   function inputAttack(g,i,k,press) {
     const p=g.players[i],q=g.players[1-i];
-    // Down, forward, light/strong punch also activates a special.
-    if (press&8) p.motion=18;
-    if (p.motion>0) {
-      p.motion--;
-      if (press&(p.dir===1?2:1)) {p.forward=12;p.motion=0;}
+    if(p.attack && ++p.age>=moves[p.attack][2]){
+      p.attack="";p.contact=null;p.advance=null;p.finishWindow=p.airStage=0;
     }
-    if (p.forward>0) p.forward--;
-    const button=p.forward && press&48 ? ((p.forward=0),2048) : press&(16|32|64|128|1024|2048);
-    if (button) {p.buffer=7;p.cmd=button|(k&8);}
-    else if (p.buffer) p.buffer--;
-    if (p.attack) {
-      p.age++;
-      if (p.age>=moves[p.attack][2] || (p.hit && p.buffer && p.age>=moves[p.attack][1]+3
-        && ["jab","body"].includes(p.attack) && p.combo<4)) p.attack="";
-    }
-    if (p.attack || p.guard || !p.buffer) return;
-    const cmd=p.cmd;
-    p.buffer=0;
-    if (p.y || p.dy) p.attack="air";
-    else if (cmd&2048) {
-      const [price,cooldown]=cost(p);
-      if (p.energy<price || p.cooldown) {
-        if (!p.cooldown) notice(g,i,"Нужно "+price+" энергии",false,42);
-        return;
+    buffer(g,p,k,press);
+    if(!p.inputs.length || p.guard || p.lock || p.fly>L.fly.travel.length-L.fly.cancel)return;
+    const entry=p.inputs[0],cmd=entry.cmd, from=p.attack;
+    let name=decode(p,cmd), auto=false;
+    const confirmed=p.contact?.outcome==="clean";
+    if(g.simple?.[i] && cmd&16 && !(cmd&8) && !p.y && from) {
+      if(!confirmed || !["jab","body"].includes(from)){
+        if(p.hit)p.inputs.shift();return;
       }
+      name=from==="jab"?"body":"kick";
+      if(close(p,q)>moves[name][3]+(name==="body"?16:0)){p.inputs.shift();return;}
+      auto=true;
+    }
+    const route=windows(p)[name],dt=p.age-(p.contact?.age??p.age);
+    if(from) {
+      const landingKick=name==="kick"&&p.wallReady&&!p.y;
+      if(!landingKick && (!route || dt<route[0] || dt>route[1]))return;
+      if((name==="jab" && p.repeatedJab) || (p.y && (!p.airStage || !q.stun)) ||
+          (name==="special" && !L.offensive.includes(special(p)))) {
+        p.inputs.shift();explain(g,p,name,"Переход закрыт");return;
+      }
+    }
+    p.inputs.shift();
+    let price=0;
+    if(name==="special") {
+      const [fee,cooldown]=cost(p);
+      if(!funded(p,fee)||p.cooldown) {
+        if(!p.cooldown)notice(g,i,"Нужно "+fee+" энергии",false,42);
+        explain(g,p,special(p),p.cooldown?"Перезарядка":"Энергия "+Math.floor(p.energy)+" / "+fee);return;
+      }
+      price=spend(p,fee);
       const skill=p.skill=special(p);
-      p.attack=skill==="random"?"toss":moves[skill]?skill:"fire";
-      if (skill==="stretch") {p.stretch=D.stretch;emit(g,"stretch",i);}
-      if (skill==="teleport") {
+      name=skill==="random"?"toss":moves[skill]?skill:"fire";
+      if(skill==="stretch"){p.stretch=D.stretch;emit(g,"stretch",i);}
+      if(skill==="teleport"){
         const behind=-q.dir;
         p.origin=p.x;p.flash=24;q.turnDelay=18;
-        q.x=clamp(q.x,behind<0?166:66,behind>0?794:894);
+        q.x=clamp(q.x,S.left+(behind<0?100:0),S.right-(behind>0?100:0));
         p.x=q.x+behind*100;p.dir=-behind;emit(g,"teleport",i);
       }
-      if (skill==="whip" || skill==="laugh" || skill==="fold") emit(g,skill,i);
-      if(p.buff!=="energy") p.energy-=price;p.cooldown=p.cooldownFull=cooldown;
-      if (!g.notices[i]?.big || g.tick-g.notices[i].tick>60) notice(g,i,titles[skill],false,54);
-    } else {
-      p.attack=cmd&1024?"throw":cmd&16?(cmd&8?"upper":"jab"):cmd&32?(cmd&8?"upper":"body"):cmd&64?"kick":cmd&8?"sweep":"low";
-      if (p.id===6 && p.attack!=="throw") emit(g,"capoeira",i);
-      if (["jab","body","upper"].includes(p.attack)) {
+      if(["whip","laugh","fold"].includes(skill))emit(g,skill,i);
+      p.cooldown=p.cooldownFull=cooldown;
+      if(!g.notices[i]?.big || g.tick-g.notices[i].tick>60)notice(g,i,titles[skill],false,54);
+    }else{
+      p.skill="";
+      if(p.id===6 && name!=="throw")emit(g,"capoeira",i);
+      if(["jab","body","upper"].includes(name)){
         const signature={2:"moustache",3:"anime",7:"slap",13:"saber"}[p.id];
-        if (signature) emit(g,signature,i);
+        if(signature)emit(g,signature,i);
       }
     }
-    p.age=0;p.hit=false;p.walk=0;p.duck=p.attack==="sweep";
+    p.repeatedJab=from==="jab" && name==="jab";
+    p.wallAim=name==="spike" && !!(cmd&(p.dir===1?2:1));
+    p.advance=route?.[2]?from:null;
+    p.assisted=auto;p.command=entry.tick;p.intent=null;p.linked=!!from;
+    p.attack=name;p.age=0;p.hit=false;p.walk=p.landing=p.tapTicks=p.fly=p.wallReady=0;p.duck=name==="sweep";
+    p.attackId++;p.contact=null;p.follow=p.finishWindow=0;
+    if(aerial.includes(name))p.chase=0;
+    if(name==="spike")p.airStage=0;
+    explain(g,p,name,auto?"Простая серия":"",price);
+    if(auto)emit(g,"simple",i,{attack:name});
+  }
+  function funded(p,cost) {return p.buff==="energy" || p.energy>=cost;}
+  function spend(p,cost) {if(p.buff==="energy")return 0;p.energy-=cost;return cost;}
+  function cancelMotion(p) {
+    p.follow=p.chase=p.airStage=p.finishWindow=p.dashLeft=p.tapTicks=0;
+    p.softLand=p.wallFlight=p.spiked=false;p.lock=p.fly=p.wallReady=p.pushOff=0;p.advance=null;forget(p);
+    p.motion=p.forward=p.buffer=p.cmd=0;
+  }
+  function linked(p,link) {
+    return p.attack===link.from && p.contact?.id===p.attackId && p.contact.outcome===link.outcome;
+  }
+  function canFollow(p) {
+    return !!p.follow && linked(p,L.follow) && !p.chased && !p.horse && !p.big &&
+      p.id!==10 && !p.effects.ice && !p.stun && (p.energy>=L.follow.cost || p.buff==="energy");
+  }
+  function pursue(g,i,press) {
+    const p=g.players[i],q=g.players[1-i];
+    if (press&4 && canFollow(p) && q.stun && !q.effects.breakFree && q.hp) {
+      if(p.buff!=="energy")p.energy-=L.follow.cost;
+      const queued=p.edges;
+      cancelMotion(p);p.edges=queued;p.walk=0;p.chase=6;p.airStage=1;p.chased=p.flyUsed=true;
+      if(p.series)p.series.pursuit=true;
+      explain(g,p,"Подхват","",p.buff==="energy"?0:L.follow.cost);
+      p.attack="";p.dy=L.follow.dy;p.dx=L.follow.dx*p.dir;
+      emit(g,L.follow.next,i,{y:0,direction:p.dir});
+      return true;
+    }
+    if(press&4)explain(g,p,"Подхват",!funded(p,L.follow.cost)?"Энергия "+Math.floor(p.energy)+" / "+L.follow.cost:"Окно закрыто");
+    p.follow--;
+    return false;
+  }
+  function quickStep(g,i,k,press){
+    const p=g.players[i],q=g.players[1-i],dir=k&3;
+    if(p.tapTicks && (!--p.tapTicks || p.tapSide!==p.dir))p.tapDir=0;
+    if(dir===3 || k&512 || p.y || p.guard || p.attack || p.duck || (q.x-p.x)*p.dir<0)p.tapTicks=0;
+    if(!p.dashLeft && (press&3) && dir && free(p) && !(k&~3) && !p.motion && !p.forward && !p.guard){
+      const sign=dir===2?1:-1,s=sign===p.dir?L.step:L.back;
+      if(p.tapTicks && p.tapDir===dir && p.tapSide===p.dir && funded(p,s.cost)){
+        p.dashDir=sign;p.dashSide=p.dir;
+        p.dashLeft=s.travel.length;p.tapTicks=0;
+        const price=spend(p,s.cost);explain(g,p,"Шаг","",price);
+        emit(g,"quick",i,{direction:sign,y:0,price});
+      }else{p.tapDir=dir;p.tapTicks=L.step.double+1;p.tapSide=p.dir;}
+    }
+    if(!p.dashLeft)return false;
+    const s=p.dashDir===p.dashSide?L.step:L.back,age=s.travel.length-p.dashLeft;
+    if((age>=s.cancel && press&(240|1024|2048)) || (age>=s.block && k&256)){
+      p.dashLeft=0;return false;
+    }
+    const distance=s.travel[age],space=(q.x-p.x)*p.dashDir;
+    const real=space>0 && q.y<S.crossHeight && !q.effects.hide?Math.min(distance,Math.max(0,space-S.spacing)):distance;
+    p.walk=p.dashDir*real;p.guard=p.duck=p.smoking=false;p.x=inside(p.x+p.walk);
+    if(!(--p.dashLeft) || real<distance || p.x===S.left || p.x===S.right){
+      p.dashLeft=0;p.brake=5;emit(g,"brakeStep",i,{y:0,direction:p.dashDir});
+    }
+    return true;
+  }
+  function flight(g,i,k,press) {
+    const p=g.players[i],f=L.fly;
+    if(press&512 && k&3 && p.y>f.height && !p.attack && !p.flyUsed && !p.chase && !p.airStage &&
+        !p.big && !p.horse && p.id!==10 && funded(p,f.cost)){
+      p.flyUsed=true;p.fly=f.travel.length;p.flyDir=k&2?1:-1;
+      p.dy=clamp(p.dy,-f.limit,f.limit);
+      const price=spend(p,f.cost);
+      emit(g,"airDash",i,{direction:p.flyDir,price});explain(g,p,"Рывок","",price);
+    }
+    if(p.fly)p.dx=p.flyDir*f.travel[f.travel.length-p.fly];
+    else if(p.flyUsed && !p.chased && !p.attack)p.dx=clamp(p.dx,-S.sprint,S.sprint)*.8+((k&2?1:0)-(k&1?1:0))*S.speed*.2;
+  }
+  function escape(p,q){
+    delete p.effects.stun;delete p.effects.ice;delete p.effects.pull;delete p.effects.tether;
+    p.stun=p.hurtTicks=p.dx=p.control=0;p.guard=p.knocked=false;
+    apply(p,"breakFree");cancelMotion(p);
+    q.series=null;q.follow=q.airStage=q.finishWindow=0;q.contact=null;q.inputs=[];
+    q.combo=q.chain=0;
+  }
+  function defense(g,i,k,press){
+    const p=g.players[i],q=g.players[1-i],e=p.effects,t=g.clock;
+    if(press&256){p.guardAt=p.edgeTime;p.precise=t;}
+    if(press&64)p.kickAt=p.edgeTime;
+    const burst=L.burst,c=L.push;
+    if(p.stun && press&320 && Math.abs(p.guardAt-p.kickAt)<=burst.tolerance &&
+        t-Math.min(p.guardAt,p.kickAt)<=burst.tolerance+1){
+      p.guardAt=p.kickAt=-100;
+      if(p.hp && !p.broken && !e.breakFree && !e.guardBreak && !p.blocked && !p.captive &&
+         p.control>=burst.after && funded(p,burst.cost)){
+        const price=spend(p,burst.cost);p.broken=true;
+        if(g.teams)g.teams[i].broken=true;
+        escape(p,q);p.pushOff=1;p.spin=4;
+        emit(g,"release",i,{price});explain(g,p,"Разрыв","",price);return true;
+      }
+      explain(g,p,"Разрыв",p.energy<burst.cost?"Нужно 60 энергии":"Выход закрыт");
+    }
+    if(press&1024 && k&256 && p.stun && p.blocked) {
+      if(p.pushUntil>=t && p.guard && !e.guardBreak && !p.pushLock && close(p,q)<=c.range && funded(p,c.cost+1)){
+        const price=spend(p,c.cost);p.pushLock=c.lock;p.pushOff=1;p.dx=0;
+        emit(g,"repel",i,{price});explain(g,p,"Оттеснение","",price);
+      }else explain(g,p,"Оттеснение","Нет дистанции, окна или ресурса");
+    }
+    return false;
+  }
+  function separate(p,q) {
+    if(!p.pushOff)return;
+    const d=p.x<q.x?-1:1,step=L.push.travel[p.pushOff-1],px=p.x,qx=q.x;
+    p.x=inside(px+d*step/2);q.x=inside(qx-d*(step-Math.abs(p.x-px)));
+    p.x=inside(px+d*(step-Math.abs(q.x-qx)));
+    if(++p.pushOff>L.push.travel.length)p.pushOff=0;
   }
   function act(g,i,k) {
-    const p=g.players[i],q=g.players[1-i],e=p.effects,press=k&~p.prev;
-    p.prev=k;
-    if (p.chain>0 && !--p.chain) p.combo=0;
+    const p=g.players[i],q=g.players[1-i],e=p.effects,press=p.pressed;
+    for(const key of ["brake","pushLock","wallReady","turn","lock"])if(p[key])p[key]--;
+    if(!p.stun){
+      if(g.lab && (p.control || p.blocked)){p.freeAt=g.tick;p.freeTime=g.clock;}
+      p.control=0;p.captive=p.blocked=false;
+    }
+    if(!q.stun && p.series){p.lastSeries=p.series.count;p.series=null;p.chased=p.bounced=false;}
+    if(defense(g,i,k,press))return;
+    if (p.chain>0 && !--p.chain) {
+      p.combo=0;p.gap=false;if(!p.series)p.chased=p.bounced=false;p.finishWindow=p.airStage=p.follow=0;
+    }
     if (p.id===7) {
       if (!k && free(p) && !p.stun) {
         if (++p.idle>=hz) {p.anger=Math.min(S.aggression,p.anger+1);p.idle=0;}
@@ -416,12 +664,22 @@ const Fight = (() => {
     if (p.prayer && !p.stun) return;
     if (e.hide || e.summon || e.cow || e.burst) {p.walk=0;p.smoking=false;return;}
     if (p.stun) {
-      p.x+=p.dx;p.dx*=.89;p.smoking=false;
+      p.x+=p.dx;if(!p.wallFlight)p.dx*=.89;p.smoking=false;
       if (e.pull) p.x+=(q.x+q.dir*96-p.x)*.24;
+      if(e.tether)p.x+=Math.sign(q.x-p.x)*Math.min(13,Math.max(0,close(p,q)-S.spacing));
       return;
     }
-    if (!p.attack) {
-      if (!p.turnDelay) p.dir=q.x>=p.x?1:-1;
+    if (p.spin) {p.spin--;return;}
+    if (p.landing) p.landing--;
+    if(p.follow && pursue(g,i,press))return;
+    if(press&4 && p.attack==="upper" && !p.contact)explain(g,p,"Прыжок","Нажми снова при попадании");
+    flight(g,i,k,press);
+    if (p.chase)p.chase--;
+    if (p.airStage && (!q.stun || q.effects.breakFree))p.airStage=p.finishWindow=0;
+    if (quickStep(g,i,k,press))return;
+    if(!p.attack && p.lock && p.softLand)p.guard=!!(k&256) && !p.manaLock && !e.guardBreak && p.energy>0;
+    if(!p.attack && !p.lock){
+      if(!p.turnDelay && !p.airStage) p.dir=q.x>=p.x?1:-1;
       p.guard=!!(k&256) && !p.y && !p.manaLock && !e.guardBreak && p.energy>0;
       p.duck=!!(k&8) && !p.y;p.walk=0;
       if (p.id===11 && k===8192 && !p.y && !e.smokeLock && !p.exhausted && p.smokeLeft>0 && p.hp<S.baseHP) {
@@ -440,12 +698,12 @@ const Fight = (() => {
         let speed=running?S.sprint:S.speed;
         if (p.buff==="speed") speed*=1.6;
         speed*=p.id===10?S.heavySpeed:p.id===16?S.sokolovSpeed:1;
-        speed*=e.slow?S.miniSlow:1;
+        speed*=e.slow?S.miniSlow:e.assistSlow?p.slowFactor:1;
         speed*=e.quad?S.quadSpeed:e.blink?S.blinkSpeed:e.demon?S.demonSpeed+S.demonSway*Math.sin(g.tick*.37):e.chicken?S.chickenSpeed:1;
         p.walk=d*speed;
         if (running && p.buff!=="energy") p.energy-=G.run;
         p.x+=p.walk;
-        if (p.horse) p.stride+=Math.abs(p.walk);
+
         if (press&4) {
           p.dy=p.horse?S.horseJump:p.id===10||p.big?S.heavyJump:S.jump+(e.quad?S.quadJumpBonus:0);
           p.dx=p.walk;
@@ -453,49 +711,91 @@ const Fight = (() => {
       }
     }
     inputAttack(g,i,k,press);
+    if(p.fly)p.fly--;
+    const stride=L.clean[p.advance]?.[p.attack]?.[2]?.[p.age]||0;
+    if(stride && p.id!==3)p.x+=p.dir*Math.min(stride,Math.max(0,(q.x-p.x)*p.dir-S.spacing));
+    if(p.finishWindow && !--p.finishWindow)p.airStage=0;
     if ((p.attack==="dash" && p.age>=5 && p.age<18 && !p.hit) ||
        (p.id===3 && ["jab","body"].includes(p.attack) && p.age<moves[p.attack][1]))
       p.x+=p.dir*Math.min(14,Math.max(0,close(p,q)-S.spacing));
     if (p.id===6 && p.attack==="kick" && p.age<9) p.x+=p.dir*4;
-    if (!p.guard && !(k&512 && p.walk)) p.energy=Math.min(S.maxEnergy,p.energy+G.regen);
+    if (!p.guard && !p.fly && !(k&512 && (p.walk || p.flyUsed))) p.energy=Math.min(S.maxEnergy,p.energy+G.regen);
   }
   function loseHP(p,q,damage) {
     const absorbed=Math.min(q.horse,damage), before=q.hp;
     q.horse-=absorbed;q.hp=Math.max(0,q.hp-(damage-absorbed));
     if(p.buff==="vampire" && p.hp) heal(p,(before-q.hp)/2);
   }
+  function leg(p,a){return kicks.includes(a) || (p.id===6 && ["jab","body","airLight","airMedium"].includes(a));}
+  function register(g,i,a,o) {
+    const p=g.players[i],q=g.players[1-i];
+    if(p.combo && !q.stun)p.gap=true;
+    p.combo++;p.chain=M.comboWindow;
+    const h=p.series??={id:++g.serial,owner:i,count:0,types:[],manual:0,air:false,extended:false,first:g.clock};
+    const manual=o.attackId!==undefined && !o.auto && o.command!==undefined && !o.assist;
+    const duplicate=h.types.includes(a);
+    h.count++;
+    if(manual && h.last!==o.command){
+      if(!duplicate)h.types.push(a);
+      if(h.last!==undefined)h.manual++;
+      if(h.level!==undefined && h.level!==!!p.y)h.air=true;
+      h.level=!!p.y;h.last=o.command;
+    }
+    if(o.auto)h.auto=true;
+    if(o.assist)h.assisted=true;
+    if(h.count===S.maxChain)h.extended=!!(manual && !h.auto && h.air && h.types.length>=4 && h.manual>=3);
+    h.done=h.count>=L.limit || (h.count>=S.maxChain && !h.extended) ||
+      (h.count>S.maxChain && (duplicate||!manual));
+    q.control=h.count;
+    return h.count;
+  }
   function hit(g,i,a,x,y,o={}) {
     const p=g.players[i],q=g.players[1-i],e=q.effects;
-    const kick=kicks.includes(a) || (p.id===6 && ["jab","body"].includes(a));
+    const kick=leg(p,a)||o.helper===6;
     const pool=a==="puddle", rapid=a==="milk"||a==="chip";
-    if (e.hide || e.breakFree || (q.small && !kick)) return;
+    if (e.hide || e.breakFree || (q.small && !kick) || (o.assist && p.series?.assisted)) return;
+    const hp=q.hp,armor=q.horse,energy=q.energy,before=p.hp,anger=p.anger;
+    if(g.lab && q.freeTime!==undefined && !rapid && !pool){
+      const size=g.clock-q.freeTime;
+      q.windowSize=size<=S.maxStun?size:0;q.windowTick=g.tick;
+      delete q.freeTime;
+    }
     const base=o.damage ?? moves[a][4];
     const pierce=o.pierce || ["throw","car","shout","puddle","banana","hook"].includes(a);
     const blocked=!pierce && !q.turnDelay && q.guard && (y>60 || q.duck);
-    const launch=o.launch || ["upper","throw","sweep","car","banana","fridge","piano"].includes(a)
+    const launch=o.launch || ["upper","spike","throw","sweep","car","banana","fridge","piano"].includes(a)
       || (a==="fire" && o.skill==="shock");
     const high=launch || base>=S.heavyHit;
+    const precise=!!(blocked && !rapid && !pool && !o.ultimate && !o.mode?.match(/pool|pulse|trap|bomb|drop/) &&
+      g.clock-q.precise<L.perfect.ticks && g.clock-q.perfectAt>=L.perfect.lock);
+    let shattered=false;
     let damage=base, push=o.push ?? (launch?10:4);
     let stun=o.stun ?? (launch?32:a==="jab"?13:17);
     if (blocked) {
       damage=0;
       const drain=rapid?base*G.perDamage:G.base+base*G.perDamage+(high?G.heavy:0);
-      if(q.buff!=="energy") q.energy=Math.max(0,q.energy-drain);
-      push=rapid?0:3;stun=rapid?0:8;
+      if(q.buff!=="energy")q.energy=Math.max(0,q.energy-drain*(precise?L.perfect.rate:1));
+      if(precise){q.perfectAt=g.clock;q.precise=-100;}
+      push=rapid?0:3;stun=rapid?0:precise?L.perfect.stun:8;
+      if(!rapid) {
+        q.blocked=true;q.control=0;p.series=null;
+        q.pushUntil=(!o.ultimate && o.attackId!==undefined)?g.clock+L.push.last:-1;
+      }
       if (!q.energy) {
-        q.guard=false;q.manaLock=true;
+        q.guard=false;q.manaLock=true;shattered=true;q.blocked=false;
         apply(q,"guardBreak");stun=D.guardBreak;
-        notice(g,1-i,"ПРОБОЙ БЛОКА",false,52);emit(g,"break",1-i);
+        notice(g,1-i,"ЩИТ РАЗБИТ",false,52);emit(g,"break",1-i);
       }
     } else {
       if (!pool && !rapid && !o.ultimate) {
-        p.combo++;p.chain=M.comboWindow;
+        const n=register(g,i,a,o);
         p.repeats=p.lastMove===a?p.repeats+1:0;p.lastMove=a;
-        if (p.repeats<M.repeatLimit) gain(p,p.repeats?M.repeated:M.hit+base*M.damage+M.combo*Math.min(M.comboBonusLimit,p.combo-1));
-        damage=Math.max(2,Math.round(damage*Math.max(S.comboFloor,1-(p.combo-1)*S.comboFalloff)));
-        if (p.id===7) {damage+=p.anger*S.angerBonus;p.anger=0;}
+        if (!o.assist && p.repeats<M.repeatLimit) gain(p,p.repeats?M.repeated:M.hit+base*M.damage+(n>S.maxChain?0:M.combo*Math.min(M.comboBonusLimit,n-1)));
+        damage=n>S.maxChain?Math.max(1,Math.round(base*L.scaling[n-S.maxChain-1])):
+          Math.max(2,Math.round(damage*Math.max(S.comboFloor,1-(n-1)*S.comboFalloff)));
+        if (!o.assist && p.id===7) {damage+=p.anger*S.angerBonus;p.anger=0;}
       }
-      if (!pool && !rapid && !o.ultimate && p.id===10) damage*=S.heavyPower;
+      if (!pool && !rapid && !o.ultimate && !o.assist && p.id===10) damage*=S.heavyPower;
       if (a==="perfume") {damage=base;q.poison=5*hz;}
       if (a==="lightning") q.bolt=26;
       else if (p.censer && !pool && !rapid) damage+=5;
@@ -504,6 +804,11 @@ const Fight = (() => {
       if (p.effects.weak) damage*=S.resist;
       if (p.effects.overtime || p.effects.chicken) damage*=S.buffPower;
       if (p.big) damage*=S.giantPower;
+      if(o.assist){
+        damage=base;
+        if(o.helper===2){apply(q,"tether",6);push=0;}
+        if(o.helper===9||o.helper===12){apply(q,"assistSlow",o.helper===9?54:36);q.slowFactor=o.helper===9?.8:.75;}
+      }
       if (e.demon) damage*=S.resist;
       if (a==="car") damage=Math.min(base,damage);
       if (a==="fire" && o.skill==="drain" && p.hp && (p.drained||0)<S.drainCap) {
@@ -518,13 +823,32 @@ const Fight = (() => {
       if (a==="shout") stun=hz;
       if (a==="laugh" || a==="taxi" || a==="chair") push=17;
       if (!rapid && !pool) {
-        q.walk=q.buffer=0;q.guard=false;q.attack="";
+        q.walk=q.buffer=0;q.guard=q.blocked=false;q.attack="";
+        q.captive=["slam","throw","dance"].includes(a);
+        q.reaction={attack:a,height:y-q.y,at:g.clock};
+        if(o.ultimate)q.control=0;
+        cancelMotion(q);q.landing=q.spin=0;
         q.smoking=false;
         if (damage>=S.smokeInterrupt) apply(q,"smokeLock");
       }
       loseHP(p,q,damage);
-      if (launch || !q.hp) q.dy=a==="upper"?12:a==="car"?11:7;
-      if (!pool && !rapid) q.knocked=a==="car" || a==="slam";
+      if (launch || !q.hp) q.dy=a==="car"?11:7;
+      if (a==="upper") {
+        q.dy=12;
+        if (p.attack===a && !p.chased && !p.series?.done && q.hp && !p.big && !p.horse && p.id!==10)
+          p.follow=L.follow.last;
+      }else if(L.lift[a]){
+        const spec=L.lift[a];stun=spec.stun;
+        if(p.airStage && p.chased && q.hp){
+          p.finishWindow=L.finish.last;p.airStage=2;p.dx=spec.dx*p.dir;
+          q.dy=spec.dy;push=4;
+        }
+      } else if (a==="spike") {
+        q.spiked=true;q.wallFlight=p.wallAim;
+        q.dy=p.wallAim?L.wall.up:L.wall.drop;push=p.wallAim?L.wall.speed:L.wall.push;
+        p.airStage=0;p.dy=Math.min(-3,p.dy);
+      }
+      if (!pool && !rapid) q.knocked=a==="car" || a==="slam" || a==="spike";
     }
     const sign=a==="car"?(o.back?-1:1):a==="fold"?p.dir:q.x>=x?1:-1;
     if (rapid && !(blocked && q.manaLock)) {
@@ -538,25 +862,50 @@ const Fight = (() => {
       }
       q.dx=push*sign;
       if (a==="fold" && !blocked) apply(q,"foldPush",S.foldTravel);
-      if (!blocked && (p.combo>=S.maxChain || q.hurtTicks>=S.maxStun-1)) {
+      if (!blocked && (p.series?.done || q.hurtTicks>=S.maxStun-1)) {
         apply(q,"breakFree",D.breakFree+Math.min(q.stun,16));
-        q.stun=e.stun=Math.min(q.stun,16);delete e.ice;p.combo=p.chain=0;
+        p.airStage=p.finishWindow=p.follow=0;
+        q.stun=e.stun=Math.min(q.stun,16);delete e.ice;
+        p.lastSeries=p.series?.count||0;p.series=null;p.combo=p.chain=0;
       }
       g.freeze=Math.max(g.freeze,blocked?1:launch?5:3);
     }
-    g.fx={attack:a,x:q.x+(x<q.x?-36:36),y:470-y,tick:g.tick,blocked,id:p.id,heavy:launch&&!blocked};
-    emit(g,"hit",i,{attack:a,x:q.x,y,blocked,damage});
+    const dir=o.v?Math.sign(o.v):sign;
+    const contactX=q.x-dir*(q.small?21:q.big?50:36),cy=clamp(y,q.y+8,q.y+height(q)-6);
+    g.fx={attack:a,x:contactX,y:470-cy,tick:g.tick,blocked,id:p.id,heavy:launch&&!blocked};
+    if(!blocked&&!pool&&!rapid){p.displayCount=p.combo||p.lastSeries||0;p.displayAt=g.clock;}
+    // Keep each contact, including both halves of a simultaneous trade.
+    emit(g,"hit",i,{attack:a,x:q.x,y:cy,blocked,damage,contactX,target:1-i,instance:o.attackId??o.source??p.attackId,
+      material:g.arena,deltaHP:hp-q.hp,armor:armor-q.horse,drain:energy-q.energy,heal:p.hp-before,
+      direction:dir,force:[q.dx,q.dy],counter:!!o.counter&&!blocked,precise:precise&&!shattered,shattered,
+      rapid,charged:!!(anger&&!p.anger),launch:g.fx.heavy});
     return !blocked && !rapid && !pool;
   }
   function resolveHits(g,hits) {
     // Both fighters earn their existing combo bonus on a trade. Interrupt
     // their chains only after scoring every contact from this same frame.
     let interrupted=0;
-    for (const h of hits) if (hit(g,...h)) interrupted|=1<<(1-h[0]);
+    for (const h of hits) {
+      const clean=hit(g,...h),id=h[4]?.attackId;
+      const p=g.players[h[0]];
+      if(id!==undefined && id===p.attackId && p.attack===h[1]) {
+        const event=g.events.at(-1);
+        const blocked=event?.kind==="hit" && event.tick===g.tick && event.owner===h[0] && event.blocked;
+        p.contact={id,age:p.age,outcome:clean?"clean":blocked?"block":"immune"};
+      }
+      if (clean) interrupted|=1<<(1-h[0]);
+    }
     for (let i=0;i<2;++i) if (interrupted&(1<<i)) {
       const p=g.players[i];
       p.combo=p.chain=0;
+      p.follow=p.airStage=p.finishWindow=0;p.chased=p.bounced=p.gap=false;p.series=null;
+      if(p.contact)p.contact.outcome="interrupted";
     }
+  }
+  function reach(p){
+    const a=p.attack,m=moves[a];
+    return p.stretch && a!=="throw"?S.reach:m[3]*(p.big?S.giantReach:1)
+      +(a==="jab"||a==="body"?(S.handReachBonus[p.id]||0):0);
   }
   function detect(g,i,hits) {
     const p=g.players[i], q=g.players[1-i], a=p.attack,m=moves[a];
@@ -566,46 +915,82 @@ const Fight = (() => {
     }
     if (a==="tea" && !p.hit && p.age>=m[1]) {p.tea=6*hz;p.hit=true;}
     if (!m || !m[4] || p.hit || p.age<m[1]) return;
+    if(p.age===B.motion(a).last+1 && m[3]){
+      const short=Math.ceil(close(p,q)-reach(p));
+      emit(g,"miss",i,{attack:a,direction:p.dir,short});
+      explain(g,p,a,q.small?"Достань ногой":short>0?"Не хватило "+short+" ед.":"Промах по высоте");
+    }
     if (!m[3]) {
       cast(g,i,a,hits);p.hit=true;return;
     }
     const d=(q.x-p.x)*p.dir, h=p.y+m[5];
-    const reach=p.stretch && a!=="throw"?S.reach:m[3]*(p.big?S.giantReach:1)
-      +(a==="jab"||a==="body"?(S.handReachBonus[p.id]||0):0);
-    if (p.age<m[1]+5 && d>=0 && d<=reach && h>=q.y &&
-        ((q.small && (kicks.includes(a) || (p.id===6 && ["jab","body"].includes(a)))) || h<=q.y+height(q)) && !(a==="throw" && q.y) && !q.effects.hide) {
+    if (p.age<=B.motion(a).last && d>=0 && d<=reach(p) && h>=q.y &&
+        ((q.small && leg(p,a)) || h<=q.y+height(q)) && !(a==="throw" && q.y) && !q.effects.hide) {
       p.hit=true;
-      hits.push([i,a,p.x,h]);
+      hits.push([i,a,p.x,h,{attackId:p.attackId,command:p.command,auto:p.assisted,counter:!!q.attack && q.age<moves[q.attack][1]}]);
     }
   }
   function move(g,keys) {
     const ps=g.players;
+    const before=ps.map(p=>p.x),speed=ps.map(p=>p.walk);
     ps.forEach((p,i)=>{
       if (p.effects.stun) p.hurtTicks++;else p.hurtTicks=0;
-      if (p.hurtTicks>=S.maxStun) {
-        delete p.effects.stun;delete p.effects.ice;p.stun=0;
-        apply(p,"breakFree");
-      }
+      if (p.hurtTicks>=S.maxStun)escape(p,ps[1-i]);
       if (p.effects.foldPush) p.x=inside(p.x+Math.sign(p.dx)*S.foldSpeed);
       act(g,i,keys[i]);
       if (p.y || p.dy) {
         if (!p.stun) p.x+=p.dx;
         p.y=Math.max(0,p.y+p.dy);p.dy-=S.gravity;
+        if(p.wallFlight && (p.x<=S.left || p.x>=S.right)){
+          const owner=ps[1-i],w=L.wall;
+          if(!owner.bounced && owner.chain && p.y && Math.abs(p.dx)>=w.threshold){
+            owner.bounced=true;if(owner.series)owner.series.wall=true;p.dx*=-w.retain;p.dy=w.dy;
+            emit(g,"wall",1-i,{x:inside(p.x),y:p.y+90});
+          }else p.dx=0;
+          p.wallFlight=false;
+        }else if(p.wallFlight)p.dx*=.89;
         if (!p.y) {
-          p.dy=p.dx=0;
-          if (p.attack==="air") p.attack="";
+          p.dy=p.dx=p.airStage=p.chase=p.finishWindow=p.buffer=0;p.wallFlight=false;
+          if (p.spiked) {
+            p.spiked=false;
+            emit(g,"ground",1-i,{x:p.x,y:0});
+          }
+          if (!p.stun) p.landing=7;
+          p.fly=p.flyUsed=0;
+          if(aerial.includes(p.attack)){
+            p.softLand=p.contact?.outcome==="clean"||p.contact?.outcome==="block";
+            p.lock=p.softLand?L.landHit+1:p.attack==="airLight"?0:L.landMiss+1;
+            p.attack="";p.contact=null;
+          }
+          if(p.series?.wall){p.wallReady=7;p.lock=0;}
+          if(!p.stun && !p.effects.hide && p.buff!=="ghost")emit(g,"land",i,{y:0});
         }
       }
       p.x=inside(p.x);
     });
+    separate(ps[0],ps[1]);separate(ps[1],ps[0]);
     let [l,r]=ps[0].x<=ps[1].x?ps:[ps[1],ps[0]];
     if (r.x-l.x<S.spacing && Math.abs(r.y-l.y)<S.crossHeight && !l.effects.hide && !r.effects.hide) {
-      l.x=clamp((l.x+r.x-S.spacing)/2,66,894-S.spacing);r.x=l.x+S.spacing;
+      l.x=clamp((l.x+r.x-S.spacing)/2,S.left,S.right-S.spacing);r.x=l.x+S.spacing;
     }
-    for (const [p,dir] of [[l,1],[r,-1]]) if (!p.turnDelay && (!p.attack || p.y)) p.dir=dir;
+    for (const [p,dir] of [[l,1],[r,-1]]) if (!p.turnDelay && !p.attack && !p.airStage && p.dir!==dir){p.turn=5;p.tapTicks=0;p.dir=dir;}
+    ps.forEach((p,i)=>{
+      if(Math.abs(speed[i])>5&&!p.walk&&!p.stun&&!p.y)p.brake=5;
+      if(p.id===5||p.id===8){
+        p.rest=!p.walk&&!p.y&&!p.stun&&!p.guard&&!p.duck&&!p.attack&&!p.landing&&!p.horse&&!p.effects.toast?(p.rest||0)+1:0;
+      }
+      if (!p.walk || p.y || p.stun) return;
+      const travel=Math.sign(p.walk)*clamp((p.x-before[i])*Math.sign(p.walk),0,Math.abs(p.walk));
+      if (Math.abs(travel)<.01) {p.walk=0;return;}
+      if(p.horse){p.stride+=Math.abs(travel);return;}
+      // Signed distance also runs the walk cycle backwards on retreat.
+      p.gait=(p.gait+travel*p.dir/(Math.abs(p.walk)>5 && p.walk*p.dir>0?116:176)+1)%1;
+    });
   }
   function endRound(g) {
-    const [a,b]=g.players.map(p=>p.hp+p.horse);
+    if(Shift.outcome(g,emit))return;
+    if(g.teams)for(const t of g.teams)t.tag=t.call=t.held=null;
+    const [a,b]=g.players.map((p,i)=>g.teams?Shift.score(g,i):p.hp+p.horse);
     g.winner=Math.abs(a-b)<.00001?-1:a>b?0:1;
     if (g.winner>=0) g.wins[g.winner]++;
     g.end=g.ids[g.winner]===6?180:116;
@@ -615,6 +1000,7 @@ const Fight = (() => {
       p.prayer=p.judgment=p.poison=p.tea=p.bolt=p.buffTime=0;p.buff="";
       p.effects={};p.trails=[];p.smoking=p.guard=p.duck=false;
       p.stun=p.walk=p.roar=p.stretch=p.big=p.chain=p.combo=0;
+      cancelMotion(p);p.spin=p.landing=0;p.chased=p.bounced=false;
       p.attack="";p.anger=0;p.flash=0;
       delete p.helper;delete p.loan;
     }
@@ -641,7 +1027,9 @@ const Fight = (() => {
     g.splats=g.splats.filter(s=>g.tick-s.tick<44);
     if (g.intro) {g.intro--;return;}
     if (g.end) {afterRound(g,raw);return;}
+    if(g.replacing){Shift.replace(g,raw,emit);return;}
     if (g.scene) {
+      g.players.forEach((p,i)=>{p.prev=remap(p,raw[i]||0);p.physical=raw[i]||0;});
       sequence(g);
       if (g.players.some(p=>!p.hp)) endRound(g);
       return;
@@ -653,18 +1041,26 @@ const Fight = (() => {
     const expired=[];
     for (let i=0;i<2;i++) ageEffects(g,i,expired);
     for (const [target,key] of expired) apply(target,key);
+    if(g.teams)for(let i=0;i<2;i++)Shift.age(g,i,emit);
     if (g.players.some(p=>!p.hp)) {endRound(g);return;}
-    if (g.freeze) {
-      // Preserve very short taps across hit-stop, even over SSE.
-      g.pending=raw.map((v,i)=>(g.pending?.[i]||0)|(v & ~g.players[i].prev));
-      g.freeze--;return;
-    }
-    if (g.pending) {
-      raw=raw.map((v,i)=>v|g.pending[i]);
-      delete g.pending;
-    }
-    const keys=g.players.map((p,i)=>remap(p,raw[i]||0)),hits=[];
-    const requested=[0,1].filter(i=>keys[i]&4096 && !(g.players[i].prev&4096) && free(g.players[i]) && ready(g.players[i]) && !g.players[1-i].effects.hide);
+    const keys=g.players.map((p,i)=>controls(g,p,raw[i]||0)),hits=[];
+    if(g.freeze){g.freeze--;return;}
+    g.clock++;
+    if(g.teams)for(let i=0;i<2;i++)keys[i]=Shift.command(g,i,keys[i],{free,emit,spend,funded,rnd});
+    const requested=[];
+    g.players.forEach((p,i)=>{
+      const fresh=p.pressed&4096;
+      if(p.attack && grounded.includes(p.attack) && !p.y && !p.stun && p.id!==7 &&
+          moves[p.attack][2]-p.age-1<=L.intent){
+        if(fresh)p.intent={mask:keys[i],id:p.attackId};
+        if(p.intent && p.intent.id===p.attackId && p.age+1===moves[p.attack][2]){
+          p.attack="";p.contact=null;
+        }else return;
+      }
+      const want=fresh||p.intent;
+      if(p.intent){keys[i]=p.intent.mask;p.intent=null;}
+      if(want && free(p) && ready(p) && !g.players[1-i].effects.hide)requested.push(i);
+    });
     // An exclusive two-person sequence cannot eat the other player's input.
     // Resolve non-cinematic casts first. Tied cinematics alternate initiative.
     const film=i=>g.ids[i]===6 || (g.ids[i]===8 && !(keys[i]&8));
@@ -676,12 +1072,13 @@ const Fight = (() => {
     if (g.scene) {g.players.forEach((p,i)=>p.prev=keys[i]);return;}
     move(g,keys);
     for(let i=0;i<2;i++) detect(g,i,hits);
+    if(g.teams)for(let i=0;i<2;i++)Shift.assist(g,i,hits,emit,shot);
     g.shots=g.shots.filter(s=>advance(g,s,hits));
     g.cars=g.cars.filter(s=>advanceCar(g,s,hits));
     resolveHits(g,hits);
     g.time--;
     if (!g.time || g.players.some(p=>!p.hp)) endRound(g);
   }
-  return {scents:B.scents,ult,kicks,hz,jackson,skills,titles,create,step,bot,names,moves,ready,special,cost,remap,balance:B};
+  return {squads,height,reach,release,windows,scents:B.scents,ult,kicks,hz,jackson,skills,titles,create,step,bot,names,moves,ready,canFollow,special,cost,remap,balance:B};
 })();
 if (typeof module!=="undefined") module.exports=Fight;

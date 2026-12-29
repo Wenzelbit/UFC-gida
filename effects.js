@@ -227,9 +227,10 @@ const Effects = (() => {
     const dance=g.scene?.kind==="dance"||
       (g.end&&g.winner>=0&&g.ids[g.winner]===6);
     if(dance){
-      // Soft moving spots only. The dance floor follows the bass drum.
+      // The bass drum and the first motion beat share the scene clock.
+      const beat=g.scene?.age??(180-g.end);
       for(let j=0;j<4;j++){
-        const x=120+240*j, follow=x+108*sin(t*0.047+j);
+        const x=120+240*j, follow=x+108*sin(beat*Math.PI/60+j);
         const col=["#bb65fd","#33edfc","#ff5eae","#ffe767"][j];
         const gradient=c.createLinearGradient(0,135,0,470);
         gradient.addColorStop(0,col+"08");
@@ -237,7 +238,7 @@ const Effects = (() => {
         poly(gradient,[x-12,112,x+12,112,follow+100,470,follow-100,470],null);
         oval(follow,470,100,12,col+"55",null);
         for(let l=0;l<4;l++)
-          rect(j*240+l*60,488,58,4,col+((l+j+Math.floor(t/18))%3?"5b":"c6"));
+          rect(j*240+l*60,488,58,4,col+((l+j+Math.floor(beat/15))%3?"5b":"c6"));
       }
     }
     // Ambient motifs for the three arenas not covered by the original weather.
@@ -278,7 +279,7 @@ const Effects = (() => {
     for(const s of g.shots){
       if(falls.includes(s.kind)||s.mode==="bomb"||s.mode==="pulse"){
         const age=t-s.born;
-        target(s.x,s.radius,age/max(1,age+(s.delay||0)));
+        target(s.x,s.radius,age/max(1,age+(s.delay||0)+(s.mode==="drop"?Math.max(0,Math.ceil((s.y-20)/(s.kind==="piano"?32:26))):0)));
       }
       if(s.kind==="taxi" && s.delay>0){
         c.save();
@@ -383,8 +384,8 @@ const Effects = (() => {
       }
       shards(t,tint,16);
     }
-    if(["anime","slap","saber","moustache","capoeira","hook"].includes(k)){
-      const radius=min(67,14+9*t);
+    if(!e.blocked && ["anime","slap","saber","moustache","hook"].includes(k)){
+      const radius=k==="slap"?min(28,9+4*t):min(50,14+7*t);
       c.rotate(-0.15*d);
       const pts=[];
       for(let n=0;n<26;n++) {
@@ -393,8 +394,8 @@ const Effects = (() => {
       }
       poly(tint,pts);
       const word={anime:"БАМ!",slap:"ЛЕЩ!",saber:"ВЖУХ!",moustache:"УСЬ!",
-        capoeira:"ХОП!",hook:"ЛИПТОН!"}[k];
-      label(e.blocked?"БЛОК":word,0,7,21,"#fff");
+        hook:"ЛИПТОН!"}[k];
+      if(k!=="slap"||e.charged)label(word,18*d,-52-t*.55,k==="slap"?18:21,"#fff");
     }
   }
   function eventFx(e) {
@@ -403,7 +404,12 @@ const Effects = (() => {
     const p=g.players[e.owner],d=p.dir;
     c.translate(e.x,470-e.y);
     c.globalAlpha=clamp((31-t)/17);
-    if(k==="hit" && ![...falls,"microwave","alarm"].includes(e.attack))impact(e,t,d);
+    if(k==="hit" && ![...falls,"microwave","alarm"].includes(e.attack)){
+      c.save();
+      const [x,y]=NightStage.point(g,e);
+      c.translate(x-e.x,y-470+e.y);impact(e,t,e.direction??d);
+      c.restore();
+    }
     if(k==="impact"){
       const tint=propTint[e.attack]||"#ffdc54";
       const r=6+t*7;
@@ -422,8 +428,10 @@ const Effects = (() => {
       }
     }
     if(k==="break"){
+      const hit=g.events.find(h=>h.kind==="hit"&&h.tick===e.tick&&h.target===e.owner);
+      if(hit)c.translate(hit.contactX-e.x,e.y-hit.y);
       shards(t,"#86eaff",23);
-      oval(0,0,18+3*t,28+3*t,null,"#ff4e3e",5);
+      if(t<6)arc(0,0,18+3*t,.24,2.1,"#eaffff",3);
     }
     if(k==="ultimate"||k==="demon"||k==="return"||k==="mini"){
       const tint=k==="demon"?"#ff7047":colors[p.id];
@@ -461,7 +469,7 @@ const Effects = (() => {
       const t=g.tick-e.tick-(e.kind==="fold"?Balance.moves.fold[1]:0);
       if(t<0||t>=16)continue;
       const k=e.kind==="hit"?e.attack:e.kind;
-      const value=({fold:6,slam:8,break:5,wind:2,handshake:1,impact:e.attack==="alarm"?3:7})[k]||
+      const value=({fold:6,slam:8,ground:6,break:5,wind:2,handshake:1,impact:e.attack==="alarm"?3:7})[k]||
         (e.kind==="hit"&&["satellite","fridge","microwave","piano","car","taxi","duck"].includes(k)?7:0);
       strength=max(strength,value*(1-t/16)**2);
     }
@@ -490,7 +498,7 @@ const Effects = (() => {
     }
     for(const p of g.players){c.save();status(p);c.restore()}
     for(const s of g.shots){c.save();projectile(s);c.restore()}
-    for(const e of g.events){c.save();eventFx(e);c.restore()}
+    if(!NightLab.settings.bare)for(const e of g.events){c.save();eventFx(e);c.restore()}
     c.restore();
   }
   return { behind,front,shake,signature };

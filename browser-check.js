@@ -25,7 +25,97 @@ async function check() {
       return page;
     }
     const a=await player();
-    for (const [width,height] of [[844,390],[390,844],[1280,720]]) {
+    await a.keyboard.press("t");
+    await a.keyboard.press("p");
+    await a.keyboard.press("m");
+    await a.keyboard.press("BracketLeft");
+    const tick=await a.evaluate(()=>g.tick);
+    await a.keyboard.press("Period");
+    await a.waitForFunction(t=>g.tick>t,tick);
+    await a.evaluate(t=>{
+      if(g.tick!==t+1||g.arena!==4)throw Error("Practice changed the match");
+      render();reset();
+    },tick);
+    await a.evaluate(async()=>{
+      if(pick!==5||opponent!==8||arena!==4)throw Error("Moon defaults");
+      await NightArt.prepare([5,8],4);
+      start(true);paused=true;
+      for(let t=0;t<152;t++){
+        Fight.step(g,[0,t?0:4096]);
+        const state=JSON.stringify(g);
+        render();
+        if(JSON.stringify(g)!==state)throw Error("Renderer modified the handshake");
+      }
+      if(g.scene||g.players[0].hp!==78)throw Error("Handshake failed");
+      reset();pick=6;opponent=12;arena=6;update();
+    });
+    await a.keyboard.press("t");
+    await a.waitForFunction(()=>g?.training && g.arena===6 && Fight.ready(g.players[0]));
+    await a.keyboard.press("r");
+    await a.waitForFunction(()=>g.scene?.kind==="dance");
+    await a.locator("#home").click();
+    await a.locator("#practice").click();
+    await a.evaluate(()=>{
+      if(!g.training || g.scene || g.players[1].hp!==100)throw Error("Practice reset");
+      const poses=new Set(),[p,q]=g.players;
+      Fight.step(g,[4096,0]);
+      for(let t=0;t<Balance.duration.dance;t++){
+        poses.add(Anime.choose(g,p,0));
+        if(t%12===0)render();
+        Fight.step(g,[0,0]);
+      }
+      if(poses.size!==16 || !p.spin || q.hp!==85)throw Error("Dance timing");
+      render();
+      for(const pair of [[6,12],[12,6]]){
+        g=Fight.create(...pair,6);g.intro=0;
+        g.players[0].x=423;g.players[1].x=537;
+        const keys={0:40,10:4,20:16,27:64};
+        for(let t=0;t<117;t++){
+          Fight.step(g,[keys[t]||0,0]);
+          if(t%4===0)render();
+          if(t===43 && g.players[0].combo!==3)throw Error("Aerial route");
+        }
+        for(const [command,count] of [[1,8],[514,4]]){
+          const frames=new Set();
+          for(let t=0;t<45;t++){
+            Fight.step(g,[command,0]);
+            frames.add(Anime.choose(g,g.players[0],0));
+          }
+          if(frames.size!==count)throw Error("Walk/run phases "+frames.size);
+        }
+      }
+      reset();
+    });
+    // Render the featured versus screen, both guard and hit outcomes, then
+    // verify the new pose selection never mutates the authoritative snapshot.
+    await a.evaluate(()=>{
+      if(ctx.canvas.width!==1920 || ctx.canvas.height!==1080)throw Error("Render density");
+      const original=enabled;
+      enabled=false;
+      for(const pair of [[6,12],[12,6]]) {
+        g=Fight.create(...pair,5);g.intro=56;render();
+        for(const [command,guard] of [[128,264],[40,0],[64,0],[16,16]]) {
+          g=Fight.create(...pair,5);g.intro=0;
+          g.players[0].x=419;g.players[1].x=535;
+          for(let t=0;t<16 && !g.fx;t++)Fight.step(g,[t?0:command,guard]);
+          const events=g.events.filter(e=>e.kind==="hit");
+          if(!g.fx || g.fx.blocked!==(guard===264) || events.length!==(guard===16?2:1))
+            throw Error("Unexpected contact "+command);
+          if(events.some(e=>!Number.isFinite(e.contactX) || Math.abs(e.direction)!==1))
+            throw Error("Missing impact position");
+          const state=JSON.stringify(g);
+          render();render();
+          if(JSON.stringify(g)!==state)throw Error("Renderer changed gameplay");
+        }
+      }
+      g=Fight.create(12,6,5);g.intro=0;g.players[0].meter=100;
+      Fight.step(g,[4096,0]);render();
+      if(Anime.choose(g,g.players[0],0)!==13)throw Error("Mini pose");
+      Fight.step(g,[2048,0]);render();
+      if(Anime.choose(g,g.players[0],0)!==14)throw Error("Mini special");
+      enabled=original;reset();
+    });
+    for (const [width,height] of [[844,390],[390,844],[1920,1080],[1280,720]]) {
       await a.setViewportSize({width,height});
       const grid=await a.evaluate(()=>{
         const cells=[...document.querySelectorAll("#grid button")].map(b=>b.getBoundingClientRect());
@@ -88,12 +178,14 @@ async function check() {
     });
     const b=await player();
     for (const p of [a,b]) {
+      await p.evaluate(()=>{arena=4;update()});
       await p.locator("nav button").nth(2).click();
       await p.locator("#start").click();
       await p.locator("#net-find").click();
     }
     await Promise.all([a,b].map(p=>p.waitForFunction(()=>online && g && !g.intro)));
-    const seats=await Promise.all([a,b].map(p=>p.evaluate(()=>({seat,code,ids:g.ids}))));
+    const seats=await Promise.all([a,b].map(p=>p.evaluate(()=>({seat,code,ids:g.ids,arena:g.arena}))));
+    assert.ok(seats.every(s=>s.arena===4));
     assert.deepEqual(seats.map(s=>s.seat).sort(),[0,1]);
     assert.equal(seats[0].code,seats[1].code);
     assert.deepEqual(seats[0].ids,seats[1].ids);
@@ -106,7 +198,7 @@ async function check() {
     await a.locator("#home").click();
     await b.waitForFunction(()=>!g && document.querySelector("#popup").open);
     assert.deepEqual(errors,[]);
-    console.log("19 fighters, 3 viewports, arrows, F/Num8, both alt ultimates, quick match, synchronized hit and disconnect OK");
+    console.log("19 fighters, 4 viewports, Moon handshake, arrows, F/Num8, both alt ultimates, quick match, synchronized hit and disconnect OK");
   } finally {
     await browser?.close();
     host.close();

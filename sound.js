@@ -3,7 +3,7 @@
 const FXAudio = (() => {
   const sources = new Set(), samples = new Map(), recent = new Map();
   let bus, noise, lastTick = -1, lastRound = -1, lastEvent = -1, kwon = [];
-  let pan = 0;
+  let pan = 0,channel="effects",duck=1;
   function setKwon(urls) {
     // Supply only actual recordings. Missing entries leave the toast subtitled.
     kwon = urls.slice(0, 10);
@@ -19,7 +19,7 @@ const FXAudio = (() => {
     if (!name) return;
     if (!samples.has(name)) samples.set(name, new Audio(name));
     const a = samples.get(name);
-    a.volume = volume;
+    a.volume = volume*NightLab.settings.voice;
     a.currentTime = 0;
     a.play().catch(() => {});
   }
@@ -32,6 +32,7 @@ const FXAudio = (() => {
     silence();
     lastTick = lastRound = lastEvent = -1;
     recent.clear();
+    duck=1;
   }
   function init() {
     if (bus) return;
@@ -53,7 +54,8 @@ const FXAudio = (() => {
     }
   }
   function voice(type, from, to, dur, level, delay = 0, attack = 0.004) {
-    if (sources.size >= 64) return;
+    level*=NightLab.settings[channel]*(channel==="music"?duck:1);
+    if (level<=0 || sources.size >= 64) return;
     const start = audio.currentTime + delay, end = start + dur;
     const gain = audio.createGain(), isNoise = type === "noise";
     const source = isNoise ? audio.createBufferSource() : audio.createOscillator();
@@ -125,12 +127,27 @@ const FXAudio = (() => {
     pluck(f*2,f*1.83,0.23,0.09,t);
   }
   function hit(e) {
+    if(e.kind==="hit"){
+      if(e.precise){chime(1470);tone(2150,2040,.09,.08);return;}
+      if(e.shattered)return;
+      if(e.attack==="lightning"){sound(65,.78,true);sound(72,.64);}
+      if(Fight.moves[e.attack] && !["fire","fold","ice","laugh","hook"].includes(e.attack)){
+        const n=e.blocked?9:e.attack==="whip"?8:e.launch?7:Fight.kicks.includes(e.attack)?5:6;
+        playHit(n,e.blocked?.29:.68);
+      }
+      if(e.attack==="airMedium")pluck(340,92,.14,.18);
+      if(e.attack==="airLight")hiss(2270,650,.08,.14);
+    }
     if(e.blocked) {
       tone(477,325,0.16,0.09);
       return;
     }
     if(e.kind==="hit" && ["satellite","fridge","microwave","alarm","piano","slam"].includes(e.attack))return;
     switch(Effects.signature(e)) {
+      case "dance":boom();clap(.02);tone(690,90,.32,.27);break;
+      case "airJab":clap();break;
+      case "airKick":hiss(2200,140,.19,.3);tone(170,58,.21,.28);break;
+      case "spike":hiss(3000,70,.36,.38);pluck(460,49,.29,.25);break;
       case "ice": case "break": shatter(); break;
       case "chip": tone(1250,970,0.06,0.081);break;
       case "remote": chime(1330); break;
@@ -151,33 +168,41 @@ const FXAudio = (() => {
       case "moustache": pluck(330,76,0.21,0.2);break;
     }
   }
-  // An original syncopated 120 BPM pattern. Nine ticks at 72 Hz make a
-  // sixteenth note. Advance by the current scene frame, never by wall time.
   function dance(frame) {
+    // At 72 Hz two 4/4 bars of 144 BPM land exactly on the heel at tick 240.
+    // Play a single subdivision at a time so pausing cuts the groove cleanly.
     if(frame<0)return;
-    const step = Math.floor(frame/9)%16;
+    const step=Math.floor(frame*2/15)%16;
     pan=0;
-    if(step%4===0){
-      tone(133,41,0.24,0.35);
-      hiss(2000,110,0.064,0.17);
+    const bass=[110,0,0,165,0,0,147,0,98,0,0,147,0,165,0,131][step];
+    if(bass){
+      tone(175,46,.2,.44);
+      tone(bass/2,bass/2,.27,.25);
+      hiss(2500,128,.07,.29);
     }
-    if(step===4||step===12)clap();
-    if(step%2===0||step===11||step===15)
-      hiss(8300,6400,step%4===2?0.12:0.06,0.17);
-    const bass=[110,0,165,110,0,131,0,147,98,0,123,147,0,165,0,82][step];
-    if(bass) {
-      pluck(bass,bass*0.98,0.28,0.22);
-      tone(bass/2,bass/2,0.3,0.16);
+    if([4,10,12].includes(step)){clap();clap(.023);}
+    if(step%2===0 || [3,7,13,15].includes(step))
+      hiss(8700,5100,step%4===2 ? .143:.067,step%2 ? .09:.18);
+    // A struck string with a bright, bending overtone, answered by low drums.
+    const wire=[330,0,392,0,0,330,440,0,294,0,0,330,0,392,440,0][step];
+    if(wire){
+      pluck(wire*1.14,wire,.26,.23);
+      tone(wire*2.08,wire*2,.21,.115);
+      tone(wire*2.9,wire*3.1,.09,.07);
+      hiss(3300,870,.05,.22);
+    } else if(step%2){
+      pluck(235,frame>205?108:158,.14,.23);
+      hiss(970,360,.11,.14);
     }
-    const lead=[0,659,0,880,0,784,659,0,587,0,784,0,0,659,494,0][step];
-    if(lead) {
-      pluck(lead*0.9,lead,0.18,0.12);
-      tone(lead*1.5,lead*1.5,0.24,0.064);
-    }
+    if(frame>=219 && frame<230)hiss(300,4800,.29,.45,0,.24);
   }
   function play(e) {
     switch(e.kind) {
       case "hit": case "impact": hit(e); break;
+      case "miss":hiss(1550,490,.12,.1);break;
+      case "release":hiss(6900,212,.31,.43);pluck(218,723,.18,.16);break;
+      case "repel":hiss(1300,331,.15,.25);tone(690,391,.15,.14);break;
+      case "airDash":hiss(690,5100,.14,.24);break;
       case "break": shatter(); boom(0.07); break;
       case "slap": hiss(500,3500,0.14,0.34); break;
       case "anime": hiss(5500,700,0.32,0.35); buzz(89,1450,0.25,0.072); break;
@@ -188,6 +213,10 @@ const FXAudio = (() => {
         seq([294,277],0.41,0.21,0.14);seq([294,277],0.16,0.17,0.1,0.66);
         clap(0.95); hiss(420,2110,0.48,0.35,1.26);break;
       case "slam": boom(); clap(0.034); break;
+      case "pursuit": hiss(260,6200,.23,.49);pluck(120,870,.19,.19);break;
+      case "quick": hiss(630,4010,.14,.23);hiss(810,187,.09,.19,.06);break;
+      case "wall": boom();hiss(1580,220,.2,.17);break;
+      case "ground": boom();clap(.06);break;
       case "burp": sample("burp.mp3",0.9); break;
       case "loan": seq([523,659,784,1047],0.09,0.35);chime(1318,0.29);break;
       case "payment": chime(1244);seq([880,659],0.09,0.17,0.12,0.05);break;
@@ -247,11 +276,48 @@ const FXAudio = (() => {
       case "mini": seq([1976,1318,988,659],0.064,0.16);break;
       case "whip": hiss(930,9400,0.19,0.28);break;
       case "drone": buzz(115,262,0.43,0.073);buzz(119,268,0.47,0.059);break;
-      case "fire": hiss(1360,207,0.31,0.29);pluck(381,74,0.18,0.11);break;
+      case "fire":
+        if(Fight.skills[g.ids[e.owner]]==="shock"){
+          hiss(4400,87,.47,.45);tone(560,70,.56,.27);buzz(112,60,.27,.09);
+        }else{hiss(1360,207,.31,.29);pluck(381,74,.18,.11);}
+        break;
       case "egg": tone(365,650,0.17,0.13);break;
     }
   }
 
+  function score(){
+    const t=g.tick,a=g.arena,step=lastTick<0?t-1:lastTick;
+    const beat=n=>Math.floor(t/n)!==Math.floor(step/n);
+    const speaking=g.players.some(p=>p.effects.toast||p.roar||p.prayer);
+    duck+=((speaking?.55:1)-duck)*.14;pan=0;
+    channel="room";
+    if(beat(153))hiss([312,247,153,433,102,285,171][a],119,.93,.039,0,.24);
+    if(a===1&&beat(505))tone(1470,1467,1.35,.034);
+    for(const p of g.players){
+      if(!p.walk||p.y||g.freeze||p.effects.hide||p.buff==="ghost"||!beat(p.horse?9:Math.abs(p.walk)>5?11:19))continue;
+      pan=(p.x-480)/800;
+      if(p.horse){pluck(330,93,.105,.23);tone(157,62,.13,.23,.036)}
+      else {hiss(a===1?476:1133,215,.12,a===1?.062:.125);tone(a===0?313:142,68,.08,.075)}
+    }
+    channel="music";pan=0;
+    const unit=a===5?23:18;
+    if(!g.end&&!g.scene&&beat(unit)){
+      const count=Math.floor(t/unit),n=count%16;
+      const bass=[55,55,82.41,65.41,55,73.42,82.41,110,49,49,73.42,98,65.41,82.41,73.42,61.74][n];
+      if(a===5){
+        if(!(n%2))for(const r of [2,3,5,7])tone(bass*r,bass*r,.58,.047,0,.026);
+        hiss(2600,850,.24,.048);
+      }else{
+        if(!(n%4))tone(132,42,.22,.21);
+        if(n%4===2){hiss(1840,434,.157,.16);tone(182,129,.088,.12)}
+        if(n===6||n===14)pluck(bass*6,bass*6,.24,.052);
+      }
+      if(!(n%2)||n===7||n===15)pluck(bass*1.03,bass,.28,.14);
+      hiss(5750,2840,.06,.061,0,.08);
+      if(g.number>=3)hiss(6610,2310,.09,.055);
+    }
+    channel="effects";
+  }
   function update() {
     if (!g) return;
     if(g.tick<lastTick||g.number!==lastRound)reset();
@@ -264,6 +330,7 @@ const FXAudio = (() => {
     }
     if (lastTick === g.tick) return;
     init();
+    score();
     for(const e of g.events){
       if(e.id<=lastEvent)continue;
       lastEvent=e.id;
@@ -278,11 +345,16 @@ const FXAudio = (() => {
     const dancing=g.scene?.kind==="dance";
     const winning=!g.finish&&g.end&&g.winner>=0&&g.ids[g.winner]===6;
     if(dancing||winning){
+      channel="music";
       const f=dancing?g.scene.age:180-g.end;
-      if(Math.floor(f/9)!==Math.floor((f-g.tick+lastTick)/9))dance(f);
+      if(Math.floor(f*2/15)!==Math.floor((f-g.tick+lastTick)*2/15))dance(f);
+      channel="effects";
     }
     lastTick=g.tick;
     lastRound=g.number;
   }
-  return {update,reset,setKwon,unlock};
+  function seek(game){
+    reset();lastTick=game.tick;lastRound=game.number;lastEvent=game.serial;
+  }
+  return {update,reset,setKwon,unlock,seek};
 })();

@@ -396,7 +396,7 @@ test("Соколов chip barrage terminates, cannot stun-lock or fund its own m
   assert.ok(!p.effects.burst && g.shots.length===0);
 });
 
-test("all 289 pairs of simultaneous R commands stay deterministic after snapshot transfer",()=>{
+test("all "+F.names.length**2+" pairs of simultaneous R commands stay deterministic after snapshot transfer",()=>{
   for(let i=0;i<F.names.length;i++) for(let j=0;j<F.names.length;j++) {
     const g=match(i,j,130,i*61+j);
     tick(g,1,R,R);

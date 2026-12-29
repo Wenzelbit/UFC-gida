@@ -51,6 +51,7 @@ const Balance = (() => {
     jab:[1,4,16,167,2,171], body:[1,8,24,164,5,126], kick:[2,10,29,203,4,172],
     low:[4,7,24,172,3,52], sweep:[4,11,34,196,4,32], upper:[3,8,34,130,5,120],
     throw:[1,5,32,110,5,100], air:[9,4,24,189,4,66], fire:[1,12,38,0,4,116],
+    airLight:[1,4,17,154,3,108], airMedium:[3,5,21,172,4,91], spike:[9,6,24,189,6,66],
     stretch:[0,0,9,0,0,0], teleport:[0,0,12,0,0,0], whip:[1,9,28,450,5,112],
     shout:[0,0,0,960,10,130], car:[0,0,0,0,18,65], dash:[9,6,31,145,5,121],
     ice:[1,14,39,0,4,108], burp:[1,9,31,0,3,68], food:[1,8,24,0,4,145],
@@ -89,7 +90,7 @@ const Balance = (() => {
     repeatLimit:3, limit:100, lock:5*hz, comboWindow:37, comboBonusLimit:4};
   const guard = {base:7, perDamage:3.6, heavy:8, recoverAt:24, regen:0.35, run:1.2};
   const stats = {
-    speed:4, sprint:7, gravity:0.78, jump:19.1, heavyJump:11.2, heavySpeed:0.68,
+    left:66,right:894,speed:4, sprint:7, gravity:0.78, jump:19.1, heavyJump:11.2, heavySpeed:0.68,
     heavyPower:1.45, horseJump:9.6, spacing:91, crossHeight:156, reach:480,
     quadSpeed:1.62, quadJumpBonus:1, blinkSpeed:2.05, chickenSpeed:1.25, sokolovSpeed:1.06,
     demonSpeed:1.3, demonSway:.36, giantReach:1.45, giantPower:2, buffPower:1.35,
@@ -97,6 +98,7 @@ const Balance = (() => {
     drainHeal:2, drainCap:20, heavyHit:6, smokeInterrupt:4, hookStun:42, pull:21,
     foldPush:98, foldTravel:20, foldSpeed:55, carStun:53, satelliteStun:42,
     maxChain:5, maxStun:86, round:60*hz, baseHP:100, maxEnergy:100,
+    chaseCost:18, sparkHP:30,
     aggression:5, angerBonus:2, smokeHeal:4, smokeCap:30, smokeCost:18, absenceHeal:50,
     demonHP:30, demonPower:1.5, resist:0.5, mortgage:12, rate:100, payments:6, paymentEvery:hz,
     handshakeRange:180, handshakeDamage:22, danceDamage:15, blinkEvery:43,
@@ -105,6 +107,35 @@ const Balance = (() => {
     chipEvery:6, chipDamage:0.85, windEvery:119, windDamage:4, puddleEvery:45,
     horseHP:20, foldStun:hz, maxShots:90, miniSlow:0.55,
   };
-  return {scents,hz,names,skills,titles,ult,toasts,moves,costs,chaos,duration,meter,guard,stats};
+  // Windows count moving ticks after a confirmed contact. Hit-stop costs none.
+  const links={
+    step:{double:11,cost:12,travel:[8,13,16,16,13,10,7,5],cancel:5,block:5},
+    back:{cost:14,travel:[7,11,12,12,9,6,4,3,2,0],cancel:9,block:7},
+    fly:{cost:16,travel:[15,17,18,16,13,10],height:48,cancel:4,limit:3},
+    follow:{from:"upper",outcome:"clean",first:1,last:10,cost:stats.chaseCost,next:"pursuit",dy:13.5,dx:9},
+    finish:{first:3,last:8,next:"spike",active:3},
+    wall:{speed:16,up:4,threshold:6,retain:.4,dy:5,drop:-12,push:3},
+    // Inclusive ages from confirmed impact. Optional third entry = forward steps.
+    clean:{
+      jab:{jab:[3,5],body:[3,8,[4,4,4,4]],kick:[3,7],low:[3,7]},
+      body:{upper:[3,8,[6,6,5,5]],kick:[3,8],sweep:[3,8],special:[4,9]},
+      kick:{special:[4,9]},low:{body:[3,6]},
+      airLight:{airMedium:[3,7],spike:[3,8]},airMedium:{spike:[3,8]}
+    },
+    block:{jab:{body:[4,6],low:[4,6]}},
+    offensive:"drone drain shock fire whip ice laugh fold egg perfume food burp".split(" "),
+    buffer:7,intent:5,edgeCap:12,limit:7,scaling:[.45,.35],landHit:3,landMiss:6,
+    lift:{airLight:{dx:3,dy:6.5,stun:14},airMedium:{dx:2,dy:3,stun:15}},
+    perfect:{ticks:3,lock:18,rate:.7,stun:6},push:{cost:22,range:220,last:4,lock:108,travel:[19,17,15,13,10,6]},
+    burst:{cost:60,after:4,tolerance:2}, tag:{hold:14,price:20,commit:8,attack:19,lock:216,forced:72,time:180*hz,
+      assist:12,windup:12,active:8,recover:18,shared:144,cooldown:432}
+  };
+  function motion(id) {
+    const m=moves[id];
+    if(!m) throw Error("Unknown motion "+id);
+    const [pose,start,end,reach,damage,height]=m;
+    return {id,pose,start,end,reach,damage,height,last:start+({airLight:2,airMedium:3,spike:links.finish.active-1}[id]??4)};
+  }
+  return {links,motion,scents,hz,names,skills,titles,ult,toasts,moves,costs,chaos,duration,meter,guard,stats};
 })();
 if (typeof module !== "undefined") module.exports = Balance;

@@ -20,7 +20,7 @@ window.Lobby = (() => {
   const el = key => ui.querySelector("#net-" + key);
   let options, connection, poll, pending, clock, activeTab;
   let servers = [], latency, available = false;
-  const stages = ["Крыша", "Снежный храм", "Ночной офис", "Дикий Запад", "НПО на Луне", "Витражная терраса"];
+  const stages = ["Крыша", "Снежный храм", "Ночной офис", "Дикий Запад", "НПО на Луне", "Витражная терраса", "Высота НПО"];
   const status = { waiting: "Ждём бойца", playing: "Идёт бой", finished: "Матч окончен" };
 
   function init() {
@@ -149,7 +149,7 @@ window.Lobby = (() => {
     };
     const title = cell(room.name);
     const sub = document.createElement("small");
-    sub.textContent = stages[room.arena] + (room.spectators ? " · Зрители " + room.spectators : "");
+    sub.textContent = (room.trio?"3×3 • ":"")+stages[room.arena] + (room.spectators ? " · Зрители " + room.spectators : "");
     title.append(sub);
     cell(room.players + " / " + room.maxPlayers);
     cell(status[room.status]).className = "net-" + room.status;
@@ -269,6 +269,7 @@ window.Lobby = (() => {
       el("time").textContent = [Math.floor(t / 60), t % 60].map(n => String(n).padStart(2, "0")).join(":");
     }, 500);
     const args = new URLSearchParams({ ...params, id: options.pick, arena: options.arena, peer: playerId() });
+    if(options.team)args.set("team",options.team.join(","));
     const stream = new EventSource("/stream?" + args);
     const c = connection = { stream, started: false };
     const fail = reason => {
@@ -309,7 +310,7 @@ window.Lobby = (() => {
         }
       }
       if (!msg.game) return;
-      if (c.started) return options.onGame(msg.game);
+      if (c.started) return options.onGame(msg.game,msg.raw);
       c.started = true;
       clearInterval(clock);
       ui.close();

@@ -1,3 +1,17 @@
+#trios{display:flex;gap:12px;flex-wrap:wrap;margin:1em 0}
+#trios > div{display:grid;gap:.45em;flex:1;min-width:12em}
+#trios select,#squadPlay{font:inherit;background:#20384e;color:#f4f0e7;padding:.45em;border:1px solid #57ddda}
+#trios small{display:block;color:#ffdea3;font-size:.77em;line-height:1.35;letter-spacing:0;white-space:normal}
+#guide .close{position:sticky;top:0;z-index:3;float:right;background:#101827}
+#squadPlay{color:#ffb547;width:100%}
+.tuning {background:#101827;text-align:left;padding:.6em 1em;margin:.4em 0;color:#f4f0e7}
+.tuning summary {cursor:pointer;color:#57ddda}
+#rebind,#setupLab {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.35em;padding:.6em 0}
+#rebind button,#defaults,#replay,#setupLab input,#setupLab select {padding:.45em;font:inherit;font-size:.83em;color:#f4f0e7;background:#1f3146;border:1px solid #51879c;max-width:100%}
+#setupLab label{display:flex;flex-direction:column;font-size:.9em}
+#rebind button:focus,#replay:enabled {border-color:#ffb547;color:#ffb547}
+#replay:disabled{opacity:.55}
+#conflict{color:#ffb547}
 @font-face {
   font-family: Russo;
   src: url(russo.ttf);
@@ -434,22 +448,12 @@ footer {
   margin-right: 5.2cqw;
 }
 main[data-arena="4"] {
-  background-image: url(moon.png);
+  background-image: url(night-moon3.png);
 }
-main:is([data-arena="1"], [data-arena="2"], [data-arena="3"]) {
-  background-image: url(arenas.png);
-  background-size: 100% 301%;
-  background-repeat: no-repeat;
-}
-main[data-arena="1"] {
-  background-position: center top;
-}
-main[data-arena="2"] {
-  background-position: center center;
-}
-main[data-arena="3"] {
-  background-position: center bottom;
-}
+main[data-arena="0"] {background-image:url(night-loc0.png)}
+main[data-arena="1"] {background-image:url(night-loc1.png)}
+main[data-arena="2"] {background-image:url(night-loc2.png)}
+main[data-arena="3"] {background-image:url(night-loc3.png)}
 footer {
   bottom: 1.55%;
   justify-content: space-between;
@@ -529,15 +533,42 @@ footer {
   flex:0 0 6.85cqw;
   height:6.42cqw;
 }
-main[data-arena="5"] { background-image:url(terrace.png) }
+main[data-arena="5"] { background-image:url(terrace-anime.png) }
+main[data-arena="6"] { background-image:url(summit-anime.png) }
+main[data-arena="6"] #menu {
+  background:linear-gradient(#05041178, #15103444 37%, #10091c70 65%, #070518fa 96%);
+}
+#menu:after {background:none}
+#home small { display:inline; color:#ffd283; font-size:.66em; letter-spacing:.08em; margin-left:.55em }
+#practice {
+  display:flex;
+  justify-content:center;
+  gap:.65cqw;
+  width:14.8cqw;
+  font-size:1.26cqw;
+  transform:skewX(-9deg);
+  color:#ffe193;
+  border-color:#ffbf59;
+  background:#160e19e6;
+}
+#menu[hidden] ~ header {top:.65%;font-size:1.2cqw}
+#menu[hidden] ~ header div button {height:2.55cqw;width:2.55cqw}
+#menu[hidden] ~ header #practice {display:none}
+#menu[hidden] ~ header #demo {display:none}
+header #demo {display:flex;align-items:center;justify-content:center;gap:.45cqw;white-space:nowrap;width:8cqw;padding:0;font-size:1.1cqw;color:#57ddda;border-color:#57ddda;background:#101827;transform:skewX(-9deg)}
+header #demo kbd {font-size:1cqw;padding:.15cqw .38cqw}
 #grid button:focus-visible {outline:.25cqw solid white;z-index:2}
-.hero em {font-size:1.04cqw;line-height:1.55;min-height:3.3cqw}
+.hero em {font-size:.98cqw;line-height:1.4;min-height:4.15cqw;white-space:nowrap}
 .hero span {font-size:2.45cqw;bottom:-4%}
 .selected span:before {bottom:5.2cqw}
 #option.network {justify-content:center;font-size:1.19cqw}
 #option button[hidden] {display:none}
 #guide {max-height:92dvh;overflow-y:auto}
 #guide p {text-align:left}
+#nightOptions {display:grid;grid-template-columns:1fr 1fr;gap:.45em 1em;text-align:left;padding:.8em;background:#101827;color:#f4f0e7}
+#nightOptions label {display:flex;align-items:center;justify-content:space-between;font-size:.85em}
+#nightOptions input {accent-color:#57ddda;max-width:45%;margin-left:.5em}
+@media(max-width:540px){#nightOptions{grid-template-columns:1fr}}
 #guide .close {font-size:1.6em}
 @media (max-height:480px) {
   #guide {font-size:12px;padding:1em 2em}

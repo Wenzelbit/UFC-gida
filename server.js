@@ -2,6 +2,7 @@ const http = require("node:http");
 const fs = require("node:fs");
 const crypto = require("node:crypto");
 const Fight = require("./fight");
+const Shift = require("./night-shift");
 
 const types = {
   html: "text/html; charset=utf-8",
@@ -12,11 +13,15 @@ const types = {
 };
 const files = new Set([
   "index.html", "style.css", "lobby.css", "balance.js", "fight.js", "client.js",
+  "anime.js", "summit-anime.png", "semin-anime.png", "versus-anime.png", "terrace-anime.png",
+  "makarov-step.png","semin-step.png","makarov-fight.png","semin-fight.png",
+  "makarov-dance.png","makarov-salute.png",
+  "makarov-live.png","semin-live.png",
   "cast.js", "effects.js", "sound.js", "lobby.js", "team.js", "portraits.js",
   "special.js","priest.js","kuzin.js","terrace.png","ride.js", "roof.png", "moon.png", "arenas.png", "russo.ttf",
 ]);
 for (const name of fs.readdirSync(__dirname))
-  if (/^(art-[a-z0-9_-]+\.js|[a-z0-9_-]+\.(wav|ogg|mp3))$/i.test(name))
+  if (/^(art-[a-z0-9_-]+\.js|night-[a-z0-9_-]+\.(png|js)|[a-z0-9_-]+\.(wav|ogg|mp3))$/i.test(name))
     files.add(name);
 
 function serveFile(req, res, file) {
@@ -50,7 +55,7 @@ function createServer({ fight = Fight, waitMs = 300000, rematchMs = 120000,
     return {
       queue: queue.size,
       rooms: [...rooms.values()].filter(r => r.public).map(r => ({
-        name: r.name, code: r.code, arena: r.arena,
+        name: r.name, code: r.code, arena: r.arena,...(r.trio?{trio:true}:{}),
         players: Math.min(seats, r.clients.length), maxPlayers: seats,
         spectators: Math.max(0, r.clients.length - seats), maxSpectators,
         status: !r.game ? "waiting" : r.game.done ? "finished" : "playing",
@@ -78,8 +83,8 @@ function createServer({ fight = Fight, waitMs = 300000, rematchMs = 120000,
     do code = String(crypto.randomInt(100000, 1000000));
     while (rooms.has(code));
     const r = {
-      code, name: name || "Арена " + code, public: listed, arena: host.arena,
-      clients: [], keys: [0, 0], taps: [0, 0], ready: [false, false],
+      trio:!!host.team,code, name: name || "Арена " + code, public: listed, arena: host.arena,
+      clients: [], keys: [0, 0], ready: [false, false],
       last: performance.now(),
     };
     rooms.set(code, r);
@@ -88,15 +93,16 @@ function createServer({ fight = Fight, waitMs = 300000, rematchMs = 120000,
   function start(r) {
     const [a, b] = r.clients;
     r.game = fight.create(a.id, b.id, r.arena, crypto.randomInt(5));
-    r.keys.fill(0);
-    r.taps.fill(0);
+    if(r.trio)fight.squads(r.game,[a.team,b.team]);
+    r.keys.fill(0);r.raw=[];r.released=0;
+    r.queue=[[],[]];r.ack=[0,0];r.steps=[0,0];
     r.ready.fill(false);
     r.last = performance.now();
     broadcast(r);
   }
   function broadcast(r) {
     // Drop intermediate images for a slow spectator, never the final state.
-    const msg = frame({ game: r.game });
+    const msg = frame({ game: r.game, ack:r.ack, applied:r.steps, raw:r.raw });
     for (const c of r.clients)
       if (alive(c) && (!c.res.writableNeedDrain || r.game.done)) c.res.write(msg);
   }
@@ -112,13 +118,15 @@ function createServer({ fight = Fight, waitMs = 300000, rematchMs = 120000,
   function match() {
     // Pair only current queue members. This runs synchronously, with no awaits
     // between removal from the queue and assignment to an authoritative room.
-    const pool = [...queue].filter(alive);
+    for(const team of [false,true]){
+    const pool = [...queue].filter(p=>alive(p)&&!!p.team===team);
     while (pool.length > 1 && rooms.size < maxRooms) {
       const first = pool.shift();
       const [second] = pool.splice(crypto.randomInt(pool.length), 1);
       const room = roomFor(first, "Быстрая игра", false);
       enter(room, first);
       enter(room, second);
+    }
     }
   }
   function connect(res, params) {
@@ -139,6 +147,8 @@ function createServer({ fight = Fight, waitMs = 300000, rematchMs = 120000,
     const id = Number(params.get("id"));
     if (!Number.isInteger(id) || id < 0 || id >= fight.names.length)
       return fail("Боец не найден. Обновите страницу.");
+    const team=params.has("team")?params.get("team").split(",").map(Number):null;
+    if(team&&(!Shift.valid(team)||team[0]!==id))return fail("Проверь состав команды");
     let room;
     if (mode === "queue" || mode === "create") {
       if (rooms.size >= maxRooms || (mode === "queue" && queue.size >= maxRooms * seats))
@@ -146,6 +156,7 @@ function createServer({ fight = Fight, waitMs = 300000, rematchMs = 120000,
     } else {
       room = rooms.get(code);
       if (!room) return fail("Комната не найдена. Проверьте код или обновите список.");
+      if (!room.game && room.trio!==!!team)return fail(room.trio?"Здесь играют 3×3. Выбери команду в разделе Смена":"Здесь играют дуэль");
       if (room.game?.done) return fail("Матч уже завершён.");
       if (mode === "play" && room.game) return fail("Место уже занято. Можно смотреть бой.");
       if (mode === "watch" && !room.game) return fail("Матч ещё не начался.");
@@ -153,8 +164,8 @@ function createServer({ fight = Fight, waitMs = 300000, rematchMs = 120000,
     }
     const now = performance.now();
     const c = {
-      res, id, peer, token: crypto.randomUUID(), seq: 0, joined: now, seen: now, ping: now,
-      arena: /^[0-5]$/.test(params.get("arena")) ? Number(params.get("arena")) : 4,
+      res, team, id, peer, token: crypto.randomUUID(), seq: 0, joined: now, seen: now, ping: now,
+      arena: /^[0-6]$/.test(params.get("arena")) ? Number(params.get("arena")) : 4,
     };
     tokens.set(c.token, c);
     if (peer) peers.set(peer, c);
@@ -179,15 +190,27 @@ function createServer({ fight = Fight, waitMs = 300000, rematchMs = 120000,
       return res.writeHead(400).end();
     c.seen = performance.now();
     if (n > c.seq) {
+      const last=c.seq;
       c.seq = n;
       if (r.game?.done) {
         if (params.has("again")) r.ready[c.seat] = true;
         if (r.ready.every(Boolean)) start(r);
       } else if (r.game) {
         r.last = c.seen;
-        const old = r.keys[c.seat];
-        r.keys[c.seat] = k & 16383; // All 14 controls, including the 8192 hold.
-        r.taps[c.seat] |= r.keys[c.seat] & ~old;
+        const i=c.seat,queue=r.queue[i],mask=r.game.teams?65535:16383;
+        const history=(params.get("h")||"").split(",").slice(-8).filter(Boolean).map(Number);
+        if(params.has("reset")){
+          r.keys[i]=0;queue.length=0;r.released|=1<<i;fight.release?.(r.game,i);
+        }else if(params.get("v")==="2"){
+          // A contiguous suffix ending just BEFORE n recovers missing edges.
+          // Older POSTs are harmless. Never rewind; schedule on host ticks.
+          history.forEach((value,j)=>{
+            const seq=n-history.length+j;
+            if(seq>last && Number.isSafeInteger(value))queue.push([seq,value&mask,c.seen]);
+          });
+        }
+        queue.push([n,params.has("reset")?0:k&mask,c.seen]);
+        if(queue.length>12)queue.splice(0,queue.length-12);
       }
     }
     res.writeHead(204).end();
@@ -246,7 +269,7 @@ function createServer({ fight = Fight, waitMs = 300000, rematchMs = 120000,
     }
     if (now >= nextQueueUpdate) {
       nextQueueUpdate = now + 1000;
-      for (const c of queue) send(c, { queued: true, queue: queue.size });
+      for (const c of queue) send(c, { queued: true, queue: [...queue].filter(p=>!!p.team===!!c.team).length });
     }
   }
   // Accumulate fractional time instead of rounding 1000 / 72 to 14 ms.
@@ -262,8 +285,15 @@ function createServer({ fight = Fight, waitMs = 300000, rematchMs = 120000,
     if (steps) for (const r of rooms.values()) {
       if (!r.game || r.game.done) continue;
       for (let i = 0; i < steps && !r.game.done; i++) {
-        fight.step(r.game, [r.keys[0] | r.taps[0], r.keys[1] | r.taps[1]]);
-        r.taps.fill(0);
+        for(const [i,q] of r.queue.entries()){
+          while(q.length>1 && performance.now()-q[0][2]>220)q.shift();
+          if(!q.length)continue;
+          const [n,k]=q.shift();
+          r.keys[i]=k;r.ack[i]=n;r.steps[i]=r.game.tick+1;
+        }
+        fight.step(r.game,r.keys.slice());
+        r.raw.push([r.game.tick,...r.keys,r.released]);r.released=0;
+        if(r.raw.length>14)r.raw.shift();
       }
       if (r.game.done) r.last = now;
       broadcast(r);

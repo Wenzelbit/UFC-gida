@@ -2,16 +2,16 @@
 <html lang="ru">
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
-  <title>UFC GIDA • Ночная смена</title>
+  <title>UFC GIDA • Anime Remaster</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23100e1e'/%3E%3Cpath d='M27 6H8L4 26H23L26 14H16L15 18H20L19 21H11L13 11H26Z' fill='%23ffac35'/%3E%3C/svg%3E" />
   <link rel="stylesheet" href="style.css" />
   <link rel="stylesheet" href="lobby.css" />
   <main id="stage">
-    <canvas id="screen" width="960" height="540"></canvas>
+    <canvas id="screen" width="1920" height="1080"></canvas>
     <section id="menu">
       <button class="hero selected" data-i="0">
         <canvas width="632" height="627"></canvas
-        ><span><small>ИГРОК 1</small>ДЖЕКСОН</span>
+        ><span><small>ИГРОК 1</small>КВОН</span>
       </button>
       <button class="hero" data-i="1">
         <canvas width="632" height="627"></canvas
@@ -42,8 +42,10 @@
       </footer>
     </section>
     <header>
-      <button id="home"><i>///</i> UFC GIDA</button>
+      <button id="home"><i>///</i> UFC GIDA <small>ANIME REMASTER</small></button>
       <div>
+        <button id="demo" disabled title="Квон против Морозова. Enter передаёт управление игроку"><kbd>C</kbd> ДЕМО</button>
+        <button id="practice" disabled><kbd>T</kbd> ТРЕНИРОВКА</button>
         <button id="sound" title="Звук" aria-label="Звук">
           <svg viewBox="0 0 24 24">
             <path d="M3 9h4l5-5v16l-5-5H3z" fill="currentColor" />
@@ -60,6 +62,14 @@
     <dialog id="guide">
       <button class="close" onclick="guide.close()">×</button>
       <h2>УПРАВЛЕНИЕ</h2>
+      <div id="nightOptions"></div>
+      <details class="tuning" id="shiftPanel"><summary>Смена 3×3 · состав и порядок</summary>
+      <p>Выбери три разных пропуска в каждой команде. Активный игрок стоит первым. Коротко нажми Z или X для помощи. Удерживай 14 тактов для замены. У второго игрока это Num 7 и Num +.</p>
+      <div id="trios"></div><button id="squadPlay">ИГРАТЬ 3×3</button></details>
+      <details class="tuning"><summary>Клавиши обоих игроков</summary><div id="rebind"></div><button id="defaults">Вернуть раскладку</button><p id="conflict" role="status"></p></details>
+      <details class="tuning"><summary>Условия тренировки</summary><div id="setupLab"></div><button id="recentPair" disabled>Последняя тренировочная пара</button></details>
+      <button id="replay" disabled>Повтор последнего боя</button>
+      <p>В повторе P ставит на паузу, точка даёт один шаг, скобки [ и ] перематывают на две секунды, ↓ и ↑ меняют скорость от ¼× до 4×. В тренировке клавиши 1–3 выбирают запись, N меняет способ повтора, Y показывает контрольную серию, U возвращает к ошибке.</p>
       <table>
         <tr>
           <th>Действие</th>
@@ -97,12 +107,24 @@
           <td>Num 9</td>
         </tr>
         <tr><td>Перекур Полехиной</td><td>Удерживать F</td><td>Num 8</td></tr>
+        <tr><td>Апперкот → погоня</td><td>S + ↑, затем W</td><td>K + Num 2, затем I</td></tr>
+        <tr><td>Погоня и удар в пол</td><td>←, ↑, →</td><td>Num 1, 2, 4</td></tr>
+        <tr><td>Рывок в полёте</td><td>A или D + Shift</td><td>J или L + Num Enter</td></tr>
+        <tr><td>Оттеснение в блоке</td><td>Пробел + Q</td><td>Num 0 + 6</td></tr>
+        <tr><td>Разрыв после 4 ударов</td><td>Пробел + →</td><td>Num 0 + 4</td></tr>
+        <tr><td>К стене вместо пола</td><td>Вперёд + →</td><td>Вперёд + Num 4</td></tr>
       </table>
+      <p>Погоня стоит 18 энергии. Нажми W при попадании апперкота и продолжай удары в ритм вспышек. Вплотную попробуй ←, ↑, S + ↑, W, ←, ↑, →. Для апперкота присядь и нажми ↑ заново. В воздухе ← и ↑ бьют рукой, → и ↓ ногой. У Макарова быстрые и сильные удары проходят по мини-Сёмину. Двойной шаг вперёд стоит 12, назад 14. В обычном прыжке нажми бег заново выше 48 ед. Рывок стоит 16. При 30 HP и ниже загорается аура. Она не усиливает удары.</p>
+      <p>Щит за три такта до попадания экономит 30% стамины. Оттеснение стоит 22 и требует ещё одну единицу в запасе. Разрыв стоит 60, доступен раз за раунд. Простые серии работают локально по отдельным нажатиям лёгкого удара. В таблице приведены исходные клавиши.</p>
+      <p>T запускает тренировку и сбрасывает позиции. B меняет поведение манекена. V начинает и завершает запись команд для повтора. P останавливает бой, точка продвигает на один такт. H показывает опоры и зоны контакта.</p>
+      <p>Попробуй ← и нажми ↑ на вспышке. Затем выбери прыжки через B и перехвати соперника на снижении. Для проверки отскока нажми G у правой стены и заверши погоню с направлением вперёд. V записывает ввод первого игрока на срок до 10 секунд.</p>
+      <p>Просмотр поз в тренировке работает и на паузе. H показывает точки опоры и диапазон атаки, M зеркалит боевой слой, [ и ] меняют задник. Физика и команды при этом сохраняются.</p>
       <p>S + ↑ — апперкот. S + ↓ — подсечка. В прыжке удар становится летящим. Присед + блок защищает от низких ударов. Захват пробивает блок.</p>
       <p>Жёлтая шкала — стамина. Бег, спецприёмы и удары по защите расходуют её. Отпусти блок для восстановления. После пробоя нужно 24 ед.</p>
       <p>Фиолетовая шкала — ульта. Чередуй разные удары в комбо. Максимов набирает агрессию, стоя спокойно. Морозов хватает вблизи, S + R — конь. У Вальяникова S + R — гигант. На втором игроке это K + Num 9.</p>
       <p>Полехина — Fold, СМС и перекур. Моисеев — чай, молния и кадило. Кузин — духи и случайное усиление на 5 с. Подосёнов зовёт Ромчика на 10 с.</p>
       <p>После победы нажми E / Num 3 для добивания. Esc — пауза. По сети бой продолжается, пока открыто меню.</p>
+      <p>Квон при 30 HP или меньше и 100 энергии один раз за раунд становится Пьяным мастером на 10 секунд. E превращается в «Плевок едой». Тост через 2 секунды меняет местами семь пар кнопок соперника на 6 секунд.</p>
     </dialog>
     <dialog id="popup">
       <h2 id="message"></h2>
@@ -120,7 +142,15 @@
   <script src="portraits.js"></script>
   <script src="art-roster.js"></script>
   <script src="balance.js"></script>
+  <script src="night-shift.js"></script>
   <script src="fight.js"></script>
+  <script src="night-replay.js"></script>
+  <script src="night-demo.js"></script>
+  <script src="night-atlas.js"></script>
+  <script src="night-art.js"></script>
+  <script src="night-stage.js"></script>
+  <script src="night-lab.js"></script>
+  <script src="anime.js"></script>
   <script src="cast.js"></script>
   <script src="effects.js"></script>
   <script src="sound.js"></script>

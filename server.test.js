@@ -66,6 +66,32 @@ async function fixture(t, options) {
 }
 const timeout = { timeout: 8000 };
 
+test("v2 input suffix restores missing 11, ignores duplicate 12, preserves 2 taps and neutral",timeout,async t=>{
+  const {stream,post}=await fixture(t);
+  const a=await stream(5,"create"),b=await stream(8,"join",{code:a.code});
+  await b.nextGame(g=>!g.intro);
+  const send=(n,k,h="")=>post("/input?"+new URLSearchParams({code:a.code,n,k,h,v:2}),a.token);
+  await send(10,2);await send(12,2,"2,0");await send(11,32);await send(12,64);await send(13,0);
+  const event=await a.until(m=>m.ack?.[0]===13);
+  assert.ok(event.game.events.some(e=>e.kind==="quick"));
+  assert.equal(event.game.players[0].physical,0);assert.equal(event.game.players[0].attack,"");
+  assert.equal(event.applied[0],event.raw.findLast(v=>v[1]===0)[0]-(event.game.tick-event.applied[0]));
+  await send(15,0);await send(14,32);await send(16,0);
+  assert.equal((await a.until(m=>m.ack?.[0]===16)).game.players[0].attack,"");
+});
+test("team room refuses duel, admits a legal trio, preserves changes for spectator",timeout,async t=>{
+  const {stream}=await fixture(t);
+  const a=await stream(5,"create",{team:"5,7,9"});
+  const denied=await stream(2,"join",{code:a.code});assert.ok(denied.error);
+  const b=await stream(8,"join",{code:a.code,team:"8,11,0"});await b.nextGame(g=>!g.intro);
+  await a.input(1,16384);
+  await b.nextGame(g=>!!g.teams[0].tag);
+  const v=await stream(3,"watch",{code:a.code});
+  const snap=await v.nextGame(g=>g.ids[0]===7);
+  assert.equal(snap.teams[0].bench[0].id,5);assert.ok(snap.teams[0].lock>0);
+  await a.input(2,0);
+});
+
 test("cancellation, duplicates across modes, and queue cleanup on lost connection", timeout, async t => {
   const { stream, directory, post, eventually } = await fixture(t);
   const a = await stream(0, "queue");
