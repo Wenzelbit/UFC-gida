@@ -110,10 +110,10 @@ test("public and private discovery, late join, spectator access, sync and 14-bit
   const invited = await stream(9, "join", { code: hidden.code });
   assert.equal(invited.seat, 1);
   assert.deepEqual((await directory()).rooms, []);
-  const host = await stream(11, "create", { visibility: "public", name: "  Тест  42 ", arena: 2 });
+  const host = await stream(11, "create", { visibility: "public", name: "  Тест  42 ", arena: 6 });
   const code = host.code;
   const room = async () => (await directory()).rooms[0];
-  assert.deepEqual(await room(), { name: "Тест 42", code, arena: 2, players: 1,
+  assert.deepEqual(await room(), { name: "Тест 42", code, arena: 6, players: 1,
     maxPlayers: 2, spectators: 0, maxSpectators: 8, status: "waiting" });
   assert.match((await stream(11, "join", {code})).error, /уже/);
   assert.match((await stream(2, "watch", {code})).error, /не начался/);
@@ -131,7 +131,7 @@ test("public and private discovery, late join, spectator access, sync and 14-bit
   await guest.input(1, 1);
   const snapshots = await Promise.all([host, guest, audience].map(c =>
     c.nextGame(g => g.players[0].prev === 8192 && g.players[1].prev === 1)));
-  assert.equal(snapshots[0].arena, 2);
+  assert.equal(snapshots[0].arena, 6);
   assert.deepEqual(snapshots[0], snapshots[1]);
   assert.deepEqual(snapshots[1], snapshots[2]);
   await audience.close();
@@ -151,7 +151,7 @@ test("rematch requires both votes, resets controls, preserves fighters and arena
     return g;
   } };
   const { stream, directory } = await fixture(t, { fight, rematchMs: 650 });
-  const a = await stream(0, "create", { visibility: "public", arena: 5 });
+  const a = await stream(0, "create", { visibility: "public", arena: 7 });
   const b = await stream(1, "join", { code: a.code });
   await Promise.all([a.nextGame(g => g.done), b.nextGame(g => g.done)]);
   await a.input(1, 0, true);
@@ -160,7 +160,7 @@ test("rematch requires both votes, resets controls, preserves fighters and arena
   await b.input(1, 0, true);
   const again = await a.nextGame(g => !g.done);
   assert.deepEqual(again.ids, [0, 1]);
-  assert.equal(again.arena, 5);
+  assert.equal(again.arena, 7);
   assert.equal(again.tick, 0);
   assert.deepEqual(again, await b.nextGame(g => !g.done));
   assert.match((await a.until(m => m.error)).error, /реванша/);

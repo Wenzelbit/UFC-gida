@@ -331,3 +331,5 @@
   #lobby .net-tabs button { padding-block: .4em; }
 }
 #lobby[data-arena="5"] #net-quick { background-image:url(terrace.png) }
+#lobby[data-arena="6"] #net-quick {background-image:url(theatre.png)}
+#lobby[data-arena="7"] #net-quick {background-image:url(mist.png)}

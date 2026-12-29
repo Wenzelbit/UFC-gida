@@ -612,3 +612,5 @@ main[data-arena="5"] { background-image:url(terrace.png) }
 #arenas [aria-live] {flex:1}
 #menu #arenas button {width:3.6cqw}
 #arenas small {font-size:.92cqw;margin-bottom:.22cqw}
+main[data-arena="6"] {background-image:url(theatre.png)}
+main[data-arena="7"] {background-image:url(mist.png)}

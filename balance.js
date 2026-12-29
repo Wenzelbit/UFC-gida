@@ -1,6 +1,8 @@
 // Physical quantities are in arena units and simulation ticks. Changing hz requires retiming poses.
 const Balance = (() => {
   const hz = 72;
+  const arenas = ["Крыша", "Снежный храм", "Ночной офис", "Дикий Запад",
+    "НПО на Луне", "Витражная терраса", "Театральная площадь", "Сквер в тумане"];
   const names = "ДЖЕКСОН БЕЛОНОЖКО БОГАТОВ ЧЕЧЁТКИН КОЗЛОВ КВОН МАКАРОВ МАКСИМОВ МОРОЗОВ МОСИН ПОДОСЁНОВ ПОЛЕХИНА СЁМИН ШЕСТИТКА ВАЛЬЯНИКОВ ИВАНЫЧ СОКОЛОВ МОИСЕЕВ КУЗИН".split(" ");
   const skills = "drone stretch drain shock random puddle shock fire whip ice laugh fold shock fire egg teleport satellite tea perfume".split(" ");
   const titles = {
@@ -112,6 +114,6 @@ const Balance = (() => {
     horseHP:20, biteRange:145, biteDamage:3, biteCooldown:2*hz,
     foldStun:hz, maxShots:90, miniSlow:0.55,
   };
-  return {car,scents,hz,names,skills,titles,ult,toasts,moves,costs,chaos,duration,meter,guard,stats};
+  return {arenas,car,scents,hz,names,skills,titles,ult,toasts,moves,costs,chaos,duration,meter,guard,stats};
 })();
 if (typeof module !== "undefined") module.exports = Balance;

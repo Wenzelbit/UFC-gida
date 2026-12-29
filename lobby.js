@@ -20,7 +20,7 @@ window.Lobby = (() => {
   const el = key => ui.querySelector("#net-" + key);
   let options, connection, poll, pending, clock, activeTab;
   let servers = [], latency, available = false;
-  const stages = ["Крыша", "Снежный храм", "Ночной офис", "Дикий Запад", "НПО на Луне", "Витражная терраса"];
+  const stages = Balance.arenas;
   const status = { waiting: "Ждём бойца", playing: "Идёт бой", finished: "Матч окончен" };
 
   function init() {

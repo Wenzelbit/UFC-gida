@@ -13,7 +13,7 @@ const types = {
 const files = new Set([
   "index.html", "style.css", "lobby.css", "balance.js", "fight.js", "client.js",
   "cast.js", "effects.js", "sound.js", "music.js", "lobby.js", "team.js", "portraits.js",
-  "special.js","priest.js","kuzin.js","terrace.png","ride.js", "roof.png", "moon.png", "arenas.png", "russo.ttf",
+  "special.js","priest.js","kuzin.js","terrace.png","theatre.png","mist.png","ride.js", "roof.png", "moon.png", "arenas.png", "russo.ttf",
 ]);
 for (const name of fs.readdirSync(__dirname))
   if (/^(art-[a-z0-9_-]+\.js|[a-z0-9_-]+\.(wav|ogg|mp3|m4a))$/i.test(name))
@@ -154,7 +154,7 @@ function createServer({ fight = Fight, waitMs = 300000, rematchMs = 120000,
     const now = performance.now();
     const c = {
       res, id, peer, token: crypto.randomUUID(), seq: 0, joined: now, seen: now, ping: now,
-      arena: /^[0-5]$/.test(params.get("arena")) ? Number(params.get("arena")) : 4,
+      arena: /^\d+$/.test(params.get("arena")) && Number(params.get("arena"))<Fight.balance.arenas.length ? Number(params.get("arena")) : 4,
     };
     tokens.set(c.token, c);
     if (peer) peers.set(peer, c);

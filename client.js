@@ -29,13 +29,7 @@ const popup = $("#popup"),
   guide = $("#guide"),
   menu = $("#menu");
 const {introTicks,fightTicks,busTicks}=Balance.stats;
-const arenaNames = [
-  "КРЫША",
-  "СНЕЖНЫЙ ХРАМ",
-  "НОЧНОЙ ОФИС",
-  "ДИКИЙ ЗАПАД",
-  "НПО НА ЛУНЕ","ВИТРАЖНАЯ ТЕРРАСА",
-];
+const arenaNames = Balance.arenas.map(name=>name.toUpperCase());
 let arena = 4,
   voice = Math.floor(Math.random() * 5);
 function selectArena(delta = 0) {
