@@ -7,6 +7,13 @@ const NightArt=(()=>{
   const cards={casta:[1,2,10,11],castb:[14,0,3,4],castc:[7,9,13,15],castd:[16,17,18]};
   const models=["model5","model8","moon3",...Object.keys(cards)];
   const atlas=NightAtlas;
+  const strips=[[5,8,6,12],[0,1,2,3],[4,7,9,10],[11,13,14,15],[16,17,18]];
+  function focus(id){
+    const n=strips.findIndex(row=>row.includes(id)),img=images.get("focus"+n);
+    if(!img)return;
+    const h=img.height/strips[n].length;
+    return [img,Math.round(h*strips[n].indexOf(id))+4,Math.floor(h)-8];
+  }
   function load(key){
     if(images.has(key))return Promise.resolve();
     if(pending.has(key))return pending.get(key);
@@ -41,6 +48,7 @@ const NightArt=(()=>{
   function prepare(ids,arena){
     const files=Object.keys(atlas).filter(k=>ids.some(i=>k.match(/\d+$/)?.[0]===String(i)));
     files.push("place"+arena);
+    strips.forEach((row,n)=>{if(row.some(id=>ids.includes(id)))files.push("focus"+n);});
     if(arena===4&&ids.includes(8))files.push("scene8");
     for(const [name,owners] of Object.entries({extraa:[4,10,13],extrab:[2,7,10,11,13,16],extrac:[3,9,16]}))
       if(ids.some(id=>owners.includes(id)))files.push(name);
@@ -547,5 +555,5 @@ const NightArt=(()=>{
     const sample=extended(g,p,i)||(has(p.id)?pose(g,p,i):null);
     return sample?sample.slice(0,2).join(" / "):"cel "+Anime.choose(g,p,i);
   }
-  return {ready,prepare,has,portrait,body,pose:(g,p,i)=>extended(g,p,i)||pose(g,p,i),images,helper,keys,frameName,point};
+  return {ready,prepare,has,portrait,body,pose:(g,p,i)=>extended(g,p,i)||pose(g,p,i),images,helper,keys,frameName,point,focus};
 })();

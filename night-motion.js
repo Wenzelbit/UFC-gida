@@ -4,7 +4,7 @@
 const NightMotion=(()=>{
   const B=typeof module!=="undefined"?require("./balance"):Balance;
   const {moves,duration:D,stats:S}=B;
-  const ink=k=>k==="pulse15"?148:/^(pulse|clinch|wild|plume|titan|visitor|reel|pocket|mount|cannon)\d+$/.test(k)?53:0;
+  const ink=k=>k==="pulse15"?148:/^(pulse|clinch|drive|wild|plume|titan|visitor|reel|pocket|mount|cannon)\d+$/.test(k)?53:0;
   // Rest choreography: drawing order, durations in ticks, height per drawing,
   // stride in world units, running heights and the two airborne beats.
   const actors=[
@@ -229,6 +229,39 @@ const NightMotion=(()=>{
       return loop(16,190,[323,319,303,321,304,298,269,282]);
     }
   }
+  function drive(g,p){
+    const id=p.id,t=p.age,a=p.attack,s=scale(id);
+    const key=(n,h,anchor=.5,up=0,dx=0)=>["drive"+id,n,h*s,anchor,up,dx];
+    if(p.slide||p.stun&&!p.y&&p.knocked){
+      if(p.slide||p.stun>9)return key(12,104);
+      return p.stun>4?key(14,150):key(15,194);
+    }
+    if(p.stun&&!p.guard)return;
+    if(p.roll)return p.roll>=8?key(12,112):p.roll>=5?key(13,163):p.roll>=2?key(14,158):key(15,194);
+    if(p.clash&&!a)return key(2,220);
+    if(p.guard&&p.y)return key(7,171,.47,8);
+    if(!a&&p.y&&p.rushed){
+      if(p.lock)return key(7,170,.5,6);
+      if(p.airStage===1&&g.clock-p.rushAt<6)return g.clock-p.rushAt<3?key(6,153,.5,7):key(7,167,.5,5);
+    }
+    if(a==="rush")return t<3?key(4,159):t<6?key(5,160):key(6,153,.5,7);
+    if(a==="parry")return t<2?key(0,201):t<6?key(1,212,.43):t<11?key(2,219):t<19?key(3,221):key(15,207);
+    if(a==="focus")return t<6?key(8,181):key(0,204);
+    if(a==="grapple")return t<5?key(8,172):t<11?key(4,158):t<15?key(5,169):
+      strike({...p,attack:"throw",age:t-12});
+    if(a==="vanish"){
+      if(t<10)return key(t<2?4:5,165);
+      return strike({...p,attack:"kick",age:Math.min(28,t-5)});
+    }
+    if(a==="overhead"||a==="meteor"||a==="relay"){
+      const start=moves[a][1],d=t-start;
+      if(d< -9)return key(8,183);
+      if(d<0)return key(9,256,.48,Math.min(19,(9+d)*3));
+      if(d<6)return key(10,211,.34,0,10);
+      if(d<13)return key(11,170,.43);
+      return d<19?key(14,165):key(15,203);
+    }
+  }
   function pose(g,p,i,images){
     const {id,effects:e,attack:a}=p;
     if(!images.has("pulse"+id)||!images.has("clinch"+id))return;
@@ -237,6 +270,10 @@ const NightMotion=(()=>{
     const key=p.small?"pocket12":e.demon?"reel5":p.horse?"mount8":e.cow?"cannon13":
       e.chicken?"plume4":e.quad?"wild3":p.big?"titan14":null;
     if(key)return images.has(key)?form(g,p,key):undefined;
+    if(images.has("drive"+id)){
+      const frame=drive(g,p);
+      if(frame)return frame;
+    }
     if(p.guard)return;
     if(p.stun)return p.reaction?reaction(g,p):undefined;
     if(p.y||p.chase||p.fly||p.dashLeft||p.duck||e.toast)return;

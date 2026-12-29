@@ -1,8 +1,24 @@
 // Client preferences and local practice do not enter Fight snapshots.
 const NightLab=(()=>{
   let dummy=0,held=false,one=false,capture=false,repeat=[],position=0,inputLog=[],debug=false,turn=false;
-  const modes=["СТОИТ","БЛОК","БЛОК ПОСЛЕ УДАРА","ПРЫЖКИ","ПОВТОР","НИЗКИЙ БЛОК","ОТВЕТ РУКОЙ","РАЗРЫВ","ЧЕРЕДУЕТ","ПРЫЖОК ПОСЛЕ"];
+  const modes=["СТОИТ","БЛОК","БЛОК ПОСЛЕ УДАРА","ПРЫЖКИ","ПОВТОР","НИЗКИЙ БЛОК","ОТВЕТ РУКОЙ","РАЗРЫВ","ЧЕРЕДУЕТ","ПРЫЖОК ПОСЛЕ",
+    "ПОДЛЁТ","ПЕРЕХВАТ","ОТРАЖЕНИЕ","СРЫВ БРОСКА","ПОДЪЁМ НАЗАД","СЛУЧАЙНЫЙ БЛОК"];
   const config={seed:7058,hp0:100,hp1:100,energy:100,meter:100,d:96,spot:0,side:0,chaos:0,buff:0};
+  // Lesson tapes go through the same command path as human input. Times
+  // include hitstop, so pausing and single-stepping work on the exact take.
+  let lesson=0;
+  const lessons=[
+    ["Шесть ударов",96,{0:16,10:32,24:40,40:4,42:16,52:32,63:64}],
+    ["Подлёт и добивание",442,{0:2560,25:16,37:32,48:64}],
+    ["Встречный подлёт",442,{0:2560},{0:2560}],
+    ["Перехват апперкотом",442,{0:2560},{11:40}],
+    ["Точное отражение",144,{0:576},{24:272}],
+    ["Срыв захвата",190,{0:48},{15:1024}],
+    ["За спину",385,{0:1536}],
+    ["Удар по низкому блоку",129,{0:544},264],
+    ["Метеор",219,{0:576}],
+    ["Подъём назад",442,{0:2560,25:16,37:32,48:64},257]
+  ];
   const slots=[[],[],[]],tracks=[[],[]],ids=["Влево","Вправо","Прыжок","Присед","Быстрый","Сильный","Нога","Лоу","Блок","Бег","Захват","Особый","Ульта","Перекур","Первый","Второй"];
   let slot=0,loop=0,drill=-1,original,attempt=[],fault=-1,insight="",playing=null;
   function bind(maps){
@@ -21,7 +37,7 @@ const NightLab=(()=>{
         b.onclick=()=>{b.textContent="Нажми клавишу";b.onkeydown=e=>{
           e.preventDefault();e.stopPropagation();
           if(e.code==="Escape")return paint();
-          if(maps.flat().includes(e.code)||/^(Key[TPYBHVUMGN]|Digit[123]|Period|BracketLeft|BracketRight|Enter|Tab)$/.test(e.code)){
+          if(maps.flat().includes(e.code)||/^(Key[TPYBHVUMGN]|Digit[1234]|Period|BracketLeft|BracketRight|Enter|Tab)$/.test(e.code)){
             hint.textContent="Клавиша занята игроком или тренировкой";return;
           }
           hint.textContent="";map[n]=e.code;save();paint();
@@ -61,6 +77,7 @@ const NightLab=(()=>{
     }catch{}
   }
   function setup(game){
+    game.power=[300,300];
     const [p,q]=game.players,{spot,d,side,buff,seed,chaos}=config;
     game.seed=seed;game.forceChaos=chaos-1;
     const left=Balance.stats.left,right=Balance.stats.right;
@@ -91,7 +108,7 @@ const NightLab=(()=>{
     for(const e of game.events.filter(e=>e.tick===game.tick && e.kind==="hit" && e.owner===0)){
       insight=e.blocked?"Соперник поставил блок":p.series?"Без разрыва   ×"+p.series.count+"    T "+game.clock:"Контакт   T "+game.clock;
     }
-    if(!game.end && q.freeAt===game.tick)insight=q.y?"Цель в воздухе · щит недоступен":"Соперник может действовать";
+    if(!game.end && q.freeAt===game.tick)insight=q.y?"Цель в воздухе · возможен щит":"Соперник может действовать";
     if(q.windowSize && q.windowTick===game.tick)insight="До контакта свободно тактов   "+q.windowSize;
   }
 
@@ -124,7 +141,18 @@ const NightLab=(()=>{
   function handle(code){
     if(online||!g?.training)return false;
     switch(code){
-      case "KeyY":start(true);drill=0;break;
+      case "Digit4":
+      case "KeyY":{
+        if(code==="Digit4")lesson=(lesson+1)%lessons.length;
+        start(true);
+        // Keep the user's custom distance for the original six-hit test.
+        if(lesson){
+          const d=lessons[lesson][1];
+          for(const p of g.players)p.x=480-p.dir*d/2;
+          original=structuredClone(g);
+        }
+        drill=0;break;
+      }
       case "KeyU":if(fault>=0){
         const index=Math.max(0,fault-24);g=structuredClone(original);
         for(let i=0;i<index;i++){Fight.step(g,attempt[i]);g.time=Balance.stats.round;}
@@ -161,8 +189,11 @@ const NightLab=(()=>{
     const p=g.players[1],t=g.tick;
     if(playing?.length)pair=playing.shift();
     if(drill>=0){
-      pair[0]=({0:16,10:32,24:40,40:4,42:16,52:32,63:64})[drill++]||0;
-      if(drill>85)drill=-1;
+      const [,,left,right]=lessons[lesson];
+      pair[0]=left[drill]||0;
+      if(lesson)pair[1]=typeof right==="number"?(lesson===9?(drill<57?0:p.dir>0?257:258):right):right?.[drill]||0;
+      drill++;
+      if(drill>(lesson?112:85))drill=-1;
     }
     if(attempt.length<7200)attempt.push(pair);
     if(pair[0]&&pair[0]!==g.players[0].physical){
@@ -170,6 +201,7 @@ const NightLab=(()=>{
       inputLog.push(names.filter((_,j)=>pair[0]&(1<<j)).join("+"));
       if(inputLog.length>5)inputLog.shift();
     }
+    if(lesson&&drill>=0)return pair;
     if(capture){
       repeat.push(pair[0]);
       if(repeat.length===720){capture=false;dummy=4;position=0;}
@@ -192,12 +224,22 @@ const NightLab=(()=>{
     else if(dummy===7&&p.control>=4&&!p.broken)pair[1]=320;
     else if(dummy===8)pair[1]=[256,264,0,4][Math.floor(t/48)%4];
     else if(dummy===9&&turn&&!p.stun&&!p.y)pair[1]=4;
+    else if(dummy===10)pair[1]=t%100===16?2560:0;
+    else if(dummy===11&&g.players[0].attack==="rush"&&Math.abs(g.players[0].x-p.x)<267&&!p.attack)pair[1]=40;
+    else if(dummy===12){
+      const a=g.players[0],m=Fight.moves[a.attack];
+      pair[1]=m&&a.age===m[1]-2?272:0;
+    }
+    else if(dummy===13&&["throw","grapple"].includes(g.players[0].attack))pair[1]=g.players[0].age>=Fight.moves[g.players[0].attack][1]-3?1024:0;
+    else if(dummy===14&&p.knocked)pair[1]=256|(p.dir>0?1:2);
+    else if(dummy===15)pair[1]=((Math.imul(g.players[0].attackId+g.seed,1103515245)>>>16)&4)?256:0;
     return pair;
   }
   function status(){
-    const state=(capture?"ЗАПИСЬ "+repeat.length:modes[dummy])+"    №"+(slot+1)+" "+["↻","1×","?"][loop];
-    label("B   "+state+"    •    "+(held?"ПАУЗА    "+g.tick:"T   СБРОС"),480,505,13,"#fff1c8");
-    label(inputLog.join("   ").slice(-30)||"Y   СЕРИЯ    •    H   РАЗБОР",480,524,13,"#a4efff");
+    const state=drill>=0?"УРОК  "+(lesson+1)+" / "+lessons.length:(capture?"ЗАПИСЬ "+repeat.length:modes[dummy])+"    №"+(slot+1)+" "+["↻","1×","?"][loop];
+    label((drill>=0?"":"B   ")+state+"    •    "+(held?"ПАУЗА    "+g.tick:"T   СБРОС"),480,505,13,"#fff1c8");
+    const tip="4   УРОК     Y   "+lessons[lesson][0].toUpperCase();
+    label(inputLog.length&&drill<0?inputLog.join("   ").slice(-30):tip,480,524,12,"#a4efff");
   }
   function guides(c,g){
     if(!debug||!g.training||online)return;
@@ -227,7 +269,19 @@ const NightLab=(()=>{
     }
   }
   function overlay(){
-    if(!debug||!g.training||online)return;
+    if(!g.training||online)return;
+    if(!debug){
+      if(drill>=0){
+        const [,,left,right]=lessons[lesson];
+        const pretty=keys=>[9,8,0,1,2,3,4,5,6,7,10,11,12,13].filter(j=>keys&(1<<j)).map(j=>maps[0][j]).map(k=>({Space:"Блок",ShiftLeft:"Shift",ArrowLeft:"←",ArrowUp:"↑",ArrowDown:"↓",ArrowRight:"→"}[k]||k.replace("Key",""))).join("+");
+        const line=o=>Object.values(o).map(pretty).join("   ·   ");
+        let tape=line(left);
+        if(right)tape+="     /     P2   "+(typeof right==="number"?(lesson===9?"Блок + назад":"Низкий блок"):line(right));
+        rect(266,135,428,32,"#0e1333de");
+        label(tape,480,151,14,"#fff1c8");
+      }
+      return;
+    }
     const p=g.players[0],q=g.players[1],t=p.trace;
     for(const [i,a] of g.players.entries()){
       const x=mirrored!==!!i?802:158;

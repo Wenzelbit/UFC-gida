@@ -165,7 +165,9 @@ const NightStage=(()=>{
     const pulse=last(g,"ultimate",16);
     const power=pulse&&safe&&!s?Math.sin((t-pulse.tick+1)*Math.PI/17):0;
     const drama=s?clamp(s.age/16)*clamp((s.duration-s.age)/26):0;
-    const aim=secret||quiet?1:1+.15*clamp((790-Math.abs(a.x-b.x))/615)+.27*drama+.045*power;
+    const smash=last(g,"smash",21),clash=last(g,"clash",13);
+    const close=smash ? .29*clamp(1-(t-smash.tick)/21) : clash ? .12*clamp(1-(t-clash.tick)/13) : 0;
+    const aim=secret||quiet?1:1+.15*clamp((790-Math.abs(a.x-b.x))/615)+.27*drama+.045*power+close;
     const cap=g.players.some(p=>p.effects.toast)?125:93;
     const z=Math.min(aim,(472-cap)/high,960/(right-left));
     const mid=secret?480:(left+right)/2;
@@ -259,6 +261,8 @@ const NightStage=(()=>{
     const actor=g.players[e.owner],d=e.direction??actor.dir;
     const impact=NightArt.point(g,e);
     if(impact&&!g.players[1-e.owner].small)return impact;
+    if(["meteor","overhead","relay"].includes(e.attack))return [e.x-d*18,470-e.y+12];
+    if(e.attack==="rush")return [e.x-d*30,470-e.y-36];
     let x=e.contactX??e.x-d*36,y=470-e.y;
     if(!e.blocked&&[5,8].includes(actor.id)&&!actor.horse&&!actor.effects.demon){
       if(e.attack==="jab"){x+=d*27;y-=6;}
@@ -310,7 +314,7 @@ const NightStage=(()=>{
   }
   function cinema(c,g){
     const s=g.scene;
-    if(minimal())return;
+    if(minimal()||NightLab.settings.bare||NightForce.cinema(c,g))return;
     const u=last(g,"ultimate",19);
     if(!s&&u&&!g.end&&!g.shots.length&&!g.cars.length&&!g.players[u.owner].effects.hide){
       const dt=g.tick-u.tick,d=u.owner?1:-1;

@@ -1,7 +1,7 @@
 // Input replay. A seek never renders, plays sounds or asks the AI for moves.
 const NightReplay=(()=>{
   const F=typeof module!=="undefined"?require("./fight"):Fight;
-  const version="2.2-72",copy=a=>JSON.parse(JSON.stringify(a));
+  const version="3.0-72",copy=a=>JSON.parse(JSON.stringify(a));
   function record(game){
     return {version,ids:game.ids.slice(),seed:game.seed,arena:game.arena,round:game.number,
       frames:[],points:[[0,copy(game)]]};

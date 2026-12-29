@@ -19,6 +19,7 @@ const NightShift=(()=>{
   function setup(g,order,create,meters={}){
     if(!order.every(valid)||order.length!==2||order.some((row,i)=>row[0]!==g.ids[i]))throw Error("Некорректная тройка");
     g.time=T.time;g.order=order.map(row=>row.slice());g.replacing=0;
+    g.bonus={marks:0,winner:-1};
     g.teams=order.map((row,i)=>{
       const bench=row.slice(1).map(id=>create(id,id,g.arena,0,0).players[i]);
       for(const p of [g.players[i],...bench]){
@@ -65,6 +66,8 @@ const NightShift=(()=>{
       a.sprint=false;a.rest=a.runTravel=0;
       a.edges=[];a.inputs=[];a.pressed=a.forward=a.motion=a.tapTicks=a.control=0;
       a.intent=null;a.precise=a.guardAt=a.kickAt=-100;
+      a.rushed=a.vanished=a.hard=a.knocked=a.captive=a.chased=a.bounced=false;
+      a.clash=a.slide=a.roll=a.airStage=a.follow=a.finishWindow=0;
     }
     g.ids[i]=n.id;g.players[i]=n;t.bench[slot]=p;
     t.tag=t.held=null;t.entry=forced?0:T.attack-T.commit;
@@ -74,6 +77,35 @@ const NightShift=(()=>{
   function command(g,i,k,api){
     const {free,emit,spend,funded,rnd}=api;
     const t=g.teams[i],p=g.players[i],q=g.players[1-i];
+    const key=p.pressed&49152;
+    if(key&&!t.tag&&!t.held&&!t.entry){
+      const slot=key&16384?0:1,n=t.bench[slot],other=g.teams[1-i];
+      const landed=p.contact?.outcome==="clean"&&p.attackId===p.contact.id&&p.age-p.contact.age<=8;
+      if(landed&&p.attack==="throw"&&q.stun&&q.hp&&!other.call&&!other.tag&&other.bench[slot].hp){
+        // A throw can pull a chosen opponent off the bench. Clear the
+        // outgoing hit reaction and deny immediate recovery of their wound.
+        const x=q.x;
+        q.blue=q.stun=q.y=q.dx=q.dy=q.hurtTicks=q.control=0;
+        q.captive=q.knocked=q.spiked=q.wallFlight=q.blocked=false;delete q.effects.stun;
+        swap(g,1-i,slot,true,emit);
+        const entrant=g.players[1-i];entrant.x=x;entrant.dir=-p.dir;entrant.lock=13;
+        other.lock=T.lock;other.shared=T.shared;p.contact=null;p.series=null;
+        emit(g,"extract",i,{x,y:91});return 0;
+      }
+      const pass=p.attack==="meteor"&&landed&&q.stun;
+      const rescue=p.blocked&&p.stun&&k&256&&!p.effects.guardBreak;
+      if((pass||rescue)&&!t.call&&!t.lock&&!n.helperLock&&n.hp&&p.hp&&g.power[i]>=100){
+        g.power[i]-=100;
+        p.attack="";p.contact=null;p.y=p.dx=p.dy=p.stun=p.control=p.hurtTicks=0;
+        p.blocked=p.captive=p.knocked=false;delete p.effects.stun;
+        swap(g,i,slot,false,emit);t.entry=0;
+        const next=g.players[i];
+        next.attack=pass?"relay":"rush";next.age=0;next.attackId++;
+        next.hit=false;next.contact=null;next.assisted=true;next.command=g.tick;
+        next.dir=q.x>=next.x?1:-1;next.rushed=!pass;
+        emit(g,pass?"relay":"rush",i,{direction:next.dir,price:100});return 0;
+      }
+    }
     if(t.tag){
       const a=t.tag,b=t.bench[a.slot];
       if(!eligible(p,free)||!b.hp||!funded(p,T.price)){t.tag=null;return k;}
@@ -131,7 +163,8 @@ const NightShift=(()=>{
       if(m&&m.damage&&m.reach&&a!=="throw"&&q.age>=m.start&&q.age<=m.last&&
          (c.x-q.x)*q.dir>=0&&Math.abs(q.x-c.x)<=m.reach+(id===1&&age>=active?range:0)&&q.y+m.height<=222){
         const loss=Math.min(n.hp,m.damage);
-        n.hp-=loss;c.hurt=true;c.done=true;c.age=active+span;
+        n.hp-=loss;n.wounded=g.clock;n.blue=Math.min(S.baseHP-n.hp,(n.blue||0)+loss);
+        c.hurt=true;c.done=true;c.age=active+span;
         emit(g,"assistHit",1-i,{x:c.x,y:h,damage:loss,target:n.id});
       }
     }
@@ -172,6 +205,8 @@ const NightShift=(()=>{
       p.attack="";p.series=p.contact=null;p.guard=p.duck=false;
       p.stun=p.follow=p.airStage=p.dashLeft=p.chase=p.fly=p.spin=p.lock=p.chain=p.combo=0;
       p.y=p.dx=p.dy=0;
+      p.rushed=p.vanished=p.hard=p.knocked=p.captive=p.chased=p.bounced=false;
+      p.clash=p.slide=p.roll=p.finishWindow=0;
       for(const key of ["stun","ice","foldPush","pull"])delete p.effects[key];
     }
     emit(g,"replace",g.players[0].hp?1:0);return true;

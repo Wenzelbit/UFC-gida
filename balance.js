@@ -51,6 +51,10 @@ const Balance = (() => {
     jab:[1,4,16,167,2,171], body:[1,8,24,164,5,126], kick:[2,10,29,203,4,172],
     low:[4,7,24,172,3,52], sweep:[4,11,34,196,4,32], upper:[3,8,34,130,5,120],
     throw:[1,5,32,110,5,100], air:[9,4,24,189,4,66], fire:[1,12,38,0,4,116],
+    rush:[9,8,41,134,3,68],vanish:[2,15,34,168,5,134],
+    overhead:[1,19,40,161,5,124],grapple:[1,17,42,114,4,108],
+    meteor:[2,14,46,191,12,97],parry:[0,0,24,0,0,0],focus:[0,0,1800,0,0,0],
+    relay:[1,9,38,185,7,98],
     airLight:[1,4,17,154,3,108], airMedium:[3,5,21,172,4,91], spike:[9,6,24,189,6,66],
     stretch:[0,0,9,0,0,0], teleport:[0,0,12,0,0,0], whip:[1,9,28,450,5,112],
     shout:[0,0,0,960,10,130], car:[0,0,0,0,18,65], dash:[9,6,31,145,5,121],
@@ -134,7 +138,7 @@ const Balance = (() => {
     const m=moves[id];
     if(!m) throw Error("Unknown motion "+id);
     const [pose,start,end,reach,damage,height]=m;
-    return {id,pose,start,end,reach,damage,height,last:start+({airLight:2,airMedium:3,spike:links.finish.active-1}[id]??4)};
+    return {id,pose,start,end,reach,damage,height,last:start+({airLight:2,airMedium:3,spike:links.finish.active-1,rush:30}[id]??4)};
   }
   return {links,motion,scents,hz,names,skills,titles,ult,toasts,moves,costs,chaos,duration,meter,guard,stats};
 })();

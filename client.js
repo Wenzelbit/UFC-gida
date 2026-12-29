@@ -945,6 +945,7 @@ function trioHud(){
     for(const [j,p] of team.bench.entries()){
       const x=i?839-j*120:13+j*120;
       rect(x,103,109,33,"#101827ee");
+      if(p.hp&&p.blue)rect(x,132,Math.min(100,p.hp+p.blue)*1.04,3,"#498aff");
       rect(x,132,p.hp*1.04,3,p.hp?"#57ddda":"#9d4552");
       c.drawImage(heads[p.id],x,103,28,28);
       if(team.held?.slot===j){
@@ -1215,6 +1216,7 @@ function splatter(s) {
 }
 let yelling = false;
 function fighter(p,i) {
+  if(p.attack==="vanish"&&p.age>=5&&p.age<10&&!NightStage.minimal())return;
   if (p.id === 18 && g.intro > 174) return;
   if (p.buff === "ghost" && !g.end) {
     if ((online && seat !== i) || (!online && mode === 0 && i === 1)) return;
@@ -1497,6 +1499,7 @@ function hud() {
       rect(-1,-1,length+2,h+2,"#fff4b6");
       rect(0,0,length,h,"#492036");
       if(y===50){
+        if(p.hp&&p.blue)rect(0,0,Math.min(length,w+p.blue*length/100),h,"#447dff");
         const hit=g.events.findLast(e=>e.kind==="hit"&&e.owner!==i&&e.damage>0);
         if(hit)rect(0,0,Math.min(length,w+hit.damage*length/100*Math.max(0,1-(g.tick-hit.tick)/27)),h,"#ffe7ca");
       }
@@ -1580,8 +1583,9 @@ function hud() {
   else if(p.chase || p.airStage===1)cue=(second?"NUM 1":"←")+"   УДАР В ВОЗДУХЕ";
   else if(p.airStage===2)cue=p.attack==="airLight"?(second?"N2    /    N4":"↑    /    →")+"   ДАЛЬШЕ":(second?"NUM 4":"→")+"   ВНИЗ   /   ВПЕРЁД";
   if(cue && !g.end && NightLab.settings.hints && !(online&&seat===2)){
-    rect(337,498,286,42,"#110820e8");
-    label(cue,480,526,20,"#ffdf67");
+    const floor=g.training?498:461;
+    rect(337,floor,286,32,"#110820e8");
+    label(cue,480,floor+21,16,"#ffdf67");
   } else if (g.training) {
     rect(315,487,330,48,"#060411da");
     NightLab.status();
@@ -1610,6 +1614,7 @@ function render() {
   }
   Effects.behind();
   NightStage.behind(c,g);
+  NightForce.behind(c,g);
   if(g.intro<=90)busPhase=0;
   if(g.intro>90)g.players.forEach((p,i)=>{if(p.id===18)busArrival(p,i)});
   if(g.teams)g.teams.forEach((team,i)=>showAssist(g,team,i,false));
@@ -1672,6 +1677,7 @@ function render() {
       ball(s.x - s.v * j, 354, 20 - j * 3, colors[g.ids[s.owner]]);
   }
   Effects.front();
+  NightForce.front(c,g);
   lastFx=g.fx;
   NightStage.impact(c,g);
   if(!NightLab.settings.bare)Anime.impacts(c,g);
@@ -1680,6 +1686,7 @@ function render() {
   c.restore();
   NightStage.cinema(c,g);
   hud();
+  NightForce.hud(c,g);
   if(g.teams)trioHud();
   Anime.combos(c,g);
   NightLab.overlay();
