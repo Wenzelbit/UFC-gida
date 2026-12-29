@@ -428,12 +428,12 @@ test("all 289 pairs of simultaneous R commands stay deterministic after snapshot
 
 test("Sokolov, Moiseev and Kuzin occupy separate slots, only Kuzin triggers the opening bus",()=>{
   assert.deepEqual(F.names.slice(16),["СОКОЛОВ","МОИСЕЕВ","КУЗИН"]);
-  assert.equal(F.create(16,17).intro,90);
+  assert.equal(F.create(16,17).intro,155);
   const g=F.create(17,18,5);
-  assert.equal(g.intro,270);
-  tick(g,270);assert.equal(g.time,S.round);
+  assert.equal(g.intro,335);
+  tick(g,335);assert.equal(g.time,S.round);
   g.time=1;tick(g,117);
-  assert.equal(g.intro,90);
+  assert.equal(g.intro,155);
 });
 
 test("Tea restores up to twelve, capped at full HP, with no stacking",()=>{

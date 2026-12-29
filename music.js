@@ -42,11 +42,11 @@ const Music = (() => {
       round=g.number;phase=0;stopCall();
     }
     // Crossing a threshold also works when a LAN snapshot skips a tick.
-    if(g.intro<=90 && phase===0){
+    if(g.intro<=Balance.stats.introTicks && phase===0){
       phase=1;
-      if(g.intro>35&&!quiet)announce(calls[Math.min(round,3)-1]);
+      if(g.intro>Balance.stats.fightTicks&&!quiet)announce(calls[Math.min(round,3)-1]);
     }
-    if(g.intro<=35 && phase===1){
+    if(g.intro<=Balance.stats.fightTicks && phase===1){
       phase=2;
       if(g.intro>0&&!quiet)announce(calls[3]);
     }

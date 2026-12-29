@@ -35,7 +35,8 @@
         <button id="choose"><kbd>Tab</kbd> СМЕНИТЬ СТОРОНУ</button>
         <div id="arenas">
           <button id="prior" aria-label="Предыдущая арена">❮</button>
-          <div><small>АРЕНА · A / D</small><span id="arenaName"></span></div>
+          <div id="arenaPreview" aria-hidden="true"></div>
+          <div aria-live="polite"><small>АРЕНА <span id="arenaCount"></span> · A / D</small><span id="arenaName"></span></div>
           <button id="after" aria-label="Следующая арена">❯</button>
         </div>
         <button id="help"><kbd>?</kbd> УПРАВЛЕНИЕ</button>
@@ -120,6 +121,7 @@
   <script src="portraits.js"></script>
   <script src="art-roster.js"></script>
   <script src="art-makarov.js"></script>
+  <script src="art-cow.js"></script>
   <script src="balance.js"></script>
   <script src="fight.js"></script>
   <script src="cast.js"></script>

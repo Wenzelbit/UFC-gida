@@ -28,6 +28,7 @@ let taps = [0, 0],
 const popup = $("#popup"),
   guide = $("#guide"),
   menu = $("#menu");
+const {introTicks,fightTicks,busTicks}=Balance.stats;
 const arenaNames = [
   "КРЫША",
   "СНЕЖНЫЙ ХРАМ",
@@ -41,8 +42,12 @@ function selectArena(delta = 0) {
 
   arena = (arena + delta + arenaNames.length) % arenaNames.length;
   $("#stage").dataset.arena = arena;
-  $("#arenaName").textContent =
-    arenaNames[arena];
+  $("#arenaName").textContent = arenaNames[arena];
+  const preview=$("#arenaPreview"), stage=getComputedStyle($("#stage"));
+  preview.style.backgroundImage=stage.backgroundImage;
+  preview.style.backgroundSize=stage.backgroundSize;
+  preview.style.backgroundPosition=stage.backgroundPosition;
+  $("#arenaCount").textContent=(arena+1)+" / "+arenaNames.length;
   if (delta) sound();
 }
 $("#prior").onclick = () => selectArena(-1);
@@ -356,7 +361,7 @@ const route = routeSign();
 let paz;
 let busPhase = 0;
 function busArrival(p, i) {
-  const t = 270 - g.intro;
+  const t = introTicks + busTicks - g.intro;
   const phase = t < 58 ? 1 : t < 118 ? 2 : 3;
   if (phase !== busPhase) {
     busPhase = phase;
@@ -585,8 +590,10 @@ function cycle(d) {
       ids[(ids.indexOf(side ? opponent : pick) + ids.length + d) % ids.length],
     );
 }
-Promise.all([...portraits, ...team, ride, artRoster, specialSheet,priestSheet,kuzinSheet,pazSheet,duoHeads,valyanikovSheet,makarovSheet,...actionSheets].map(prepare)).then((images) => {
+Promise.all([...portraits, ...team, ride, artRoster, specialSheet,priestSheet,kuzinSheet,pazSheet,duoHeads,valyanikovSheet,makarovSheet,cowSheet,...actionSheets].map(prepare)).then((images) => {
   actions.push(...images.splice(-actionSheets.length).map((sheet,i)=>splitSheet(sheet,layouts[i])));
+  const cow=images.pop();
+  actions[0][8]=cut(cow,0,0,cow.width,cow.height);
   actions.push(splitSheet(images.pop(),[[0,313,627,940,1254],[0,307,620,945,1254]]));
   const athlete=splitSheet(images.pop(), [[0,512,1024,1536],[0,512,1024]]);
   actions[5][14]=athlete[4];
@@ -935,7 +942,7 @@ function splatter(s) {
   c.restore();
 }
 function fighter(p,i) {
-  if (p.id === 18 && g.intro > 174) return;
+  if (p.id === 18 && g.intro > introTicks+84) return;
   if (p.buff === "ghost" && !g.end) {
     if ((online && seat !== i) || (!online && mode === 0 && i === 1)) return;
   }
@@ -1086,8 +1093,8 @@ function spriteBody(p, i) {
   c.save();
   if (p.buff === "ghost" && p.buffTime < 5 * Fight.hz - 20)
     c.globalAlpha = mode === 1 ? 0.06 : 0.23;
-  if (p.id === 18 && g.intro > 146) {
-    const f = (g.intro - 146) / 28;
+  if (p.id === 18 && g.intro > introTicks+56) {
+    const f = (g.intro - introTicks - 56) / 28;
     c.translate(-p.dir * 57 * f, -Math.sin(f * Math.PI) * 29);
     c.globalAlpha = 1 - f;
   }
@@ -1379,8 +1386,8 @@ function render() {
   const shake=Effects.shake();
   if (shake>0) c.translate(shake*Math.sin(g.tick*4),shake*Math.cos(g.tick*2));
   Effects.behind();
-  if(g.intro<=90)busPhase=0;
-  if(g.intro>90)g.players.forEach((p,i)=>{if(p.id===18)busArrival(p,i)});
+  if(g.intro<=introTicks)busPhase=0;
+  if(g.intro>introTicks)g.players.forEach((p,i)=>{if(p.id===18)busArrival(p,i)});
   g.players.forEach(fighter);
   g.players.forEach(mist);
   g.players.forEach(blessing);
@@ -1525,9 +1532,9 @@ function render() {
     rect(-270, -47, 540, 94, "#9b1212");
     label(g.ids[g.winner] === 15 ? "УВОЛЕН" : "ДОСТУП ЗАКРЫТ", 0, 20, 56);
     c.restore();
-  } else if ((g.intro && g.intro<=90) || g.end) {
+  } else if ((g.intro && g.intro<=introTicks) || g.end) {
     const msg = g.intro
-      ? g.intro > 35
+      ? g.intro > fightTicks
         ? "РАУНД " + g.number
         : "БОЙ!"
       : g.winner < 0

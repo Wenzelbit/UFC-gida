@@ -35,7 +35,7 @@ const Fight = (() => {
       effects:{}, trails:[], smoking:false, smokeLeft:S.smokeCap, demonUsed:false,
       manaLock:false, hurtTicks:0, repeats:0, lastChaos:saved?.[i].lastChaos ?? -1,
     }));
-    Object.assign(g,{cars:[], time:S.round, intro:g.number===1 && g.ids.includes(18)?270:90, freeze:0, end:0,
+    Object.assign(g,{cars:[], time:S.round, intro:S.introTicks+(g.number===1 && g.ids.includes(18)?S.busTicks:0), freeze:0, end:0,
       shots:[], splats:[], fx:null, events:[], notices:[null,null], scene:null,
       finish:false, winner:-1, used:[false,false]});
   }
@@ -134,8 +134,9 @@ const Fight = (() => {
     if (e.cow && (D.cow-e.cow)%S.milkEvery===5) {
       for (let lane=0;lane<6;lane++){
         const d=lane-2.5;
-        shot(g,i,"milk",{x:p.x+p.dir*(25+d*7),y:63-d*3,v:p.dir*(12+lane*.45),
-          vy:1+d*.64,radius:9,damage:S.milkDamage,stun:0,push:.7,ultimate:true,lane});
+        const [u,v]=S.udder[lane], scale=S.cowHeight/305;
+        shot(g,i,"milk",{x:p.x+p.dir*u*scale,y:p.y+v*scale,v:p.dir*(12+lane*.45),
+          vy:1-d*.64,radius:9,damage:S.milkDamage,stun:0,push:.7,ultimate:true,lane});
       }
     }
     if (e.burst && (D.burst-e.burst)%S.chipEvery===3)

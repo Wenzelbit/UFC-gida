@@ -231,7 +231,7 @@ const FXAudio = (() => {
         buzz(104,158,0.24,0.15,0,0.086);
         buzz(152,64,0.84,0.16,0.18,0.055);
         pluck(291,135,0.8,0.13,0.18,0.06);break;
-      case "milk": hiss(4100,620,0.12,0.24);pluck(320,73,0.123,0.25);bubbles(0,2);break;
+      case "milk": hiss(2700,850,0.19,0.14);bubbles(0,3);break;
       case "dance": hiss(300,2500,0.29,0.12);break;
       case "ice": chime(1550);hiss(2100,550,0.23,0.24);break;
       case "blink": case "teleport": seq([392,784,1568],0.033,0.16);hiss(2300,6000,0.27,0.28);break;

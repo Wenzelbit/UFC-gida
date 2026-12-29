@@ -139,7 +139,7 @@ const Cast = (() => {
       h=scene.age<95?220:scene.age<128?259:160;
     }else if(e.chicken){img=animals[phase%2?6:7];h=phase%2?190:216}
     else if(e.quad){img=second[p.walk?phase%3:0];h=125;dy=-Math.abs(beat)*6}
-    else if(e.cow){img=animals[8];h=190;dy=3*beat}
+    else if(e.cow){img=animals[8];h=Balance.stats.cowHeight}
     else if(e.summon){img=first[7];h=166;dy=2*beat}
     else if(e.burst){img=first[8];anchor=.34;dy=sin(g.tick)*3}
     else if(p.smoking){img=first[2];dy=2*beat}

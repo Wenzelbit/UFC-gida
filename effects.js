@@ -200,9 +200,10 @@ const Effects = (() => {
     if(kind==="milk") {
       const lean=Math.atan2(-(s.vy||0),abs(s.v));
       c.rotate(lean);
-      line("#98d5fb90",9,-24,0,2,0);
-      line("#fffff9",5,-18,0,2,0);
-      oval(3,0,8,6,"#fff","#9ddbf2",1);
+      const tail=Math.min(t+1,8)*Math.hypot(s.v,s.vy);
+      line("#80bde6",6,-tail,0,2,0);
+      line("#fffff9",4,-tail,0,2,0);
+      oval(3,0,6,4,"#fff","#9ddbf2",1);
       return;
     }
     if(falls.includes(kind)) {

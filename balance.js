@@ -12,7 +12,7 @@ const Balance = (() => {
   };
   const ult = ["VOYAH", "Сверхурочные", "ЛИПТОН!", "Квадробер", "Двойной рандом",
     "За здоровье!", "Танцевальный баттл", "Пассивная агрессия", "Неловкое рукопожатие",
-    "Дезориентация", "Ромчик, разнеси их!", "Буду через 5 минут", "Мини", "Молочный пулемёт",
+    "Дезориентация", "Ромчик, разнеси их!", "Буду через 5 минут", "Мини", "Шесть струй",
     "Ипотека", "Крик", "Фишкомёт","Молитва","Парфюм"];
   const scents = [
     { name: "Шумух", buff: "Невидимость", key: "ghost" },
@@ -91,6 +91,10 @@ const Balance = (() => {
   // Side-view sprite is 648 × 258. Both legs use the right bumper as x.
   const car = Object.freeze({width:448,height:178,ground:470,tail:56,hood:108});
   const stats = {
+    introTicks:155, fightTicks:35, busTicks:180,
+    cowHeight:190,
+    // Teat tips on the trimmed 346 × 305 sprite, measured from bottom centre.
+    udder:[[116,177],[120,162],[117,145],[111,128],[103,116],[94,112]],
     speed:4, sprint:7, gravity:0.78, jump:19.1, heavyJump:11.2, heavySpeed:0.68,
     heavyPower:1.45, horseJump:9.6, spacing:91, crossHeight:156, reach:480,
     quadSpeed:1.62, quadJumpBonus:1, blinkSpeed:2.05, chickenSpeed:1.25, sokolovSpeed:1.06,

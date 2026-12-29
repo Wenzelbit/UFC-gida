@@ -608,3 +608,12 @@ main[data-arena="5"] { background-image:url(terrace.png) }
 #menu #arenas{background:none;border:0}
 #menu kbd{border-color:#b57937;color:#ffd782;background:#451605}
 #home {font-style:normal;color:#e3b46d}
+#menu #arenas {width:39cqw;gap:1cqw;height:5.2cqw}
+#arenaPreview {
+  width:8.6cqw;aspect-ratio:16/9;flex:none;
+  border:.17cqw ridge #f1bb63;background-repeat:no-repeat;
+  box-shadow:0 .2cqw .6cqw #000;
+}
+#arenas [aria-live] {flex:1}
+#menu #arenas button {width:3.6cqw}
+#arenas small {font-size:.92cqw;margin-bottom:.22cqw}
