@@ -331,6 +331,47 @@ function blessing(p) {
 }
 
 const kuzin = [];
+// Fixed 5×7 Cyrillic matrix. Keep the route readable when the bus faces left.
+function routeSign() {
+  const glyphs = {
+    К: [17, 18, 20, 24, 20, 18, 17],
+    А: [14, 17, 17, 31, 17, 17, 17],
+    Л: [7, 9, 9, 9, 9, 9, 17],
+    У: [17, 17, 17, 15, 1, 2, 12],
+    Г: [31, 16, 16, 16, 16, 16, 16],
+    В: [30, 17, 17, 30, 17, 17, 30],
+    О: [14, 17, 17, 17, 17, 17, 14],
+    Р: [30, 17, 17, 30, 16, 16, 16],
+    Т: [31, 4, 4, 4, 4, 4, 4],
+    Ы: [17, 17, 17, 29, 21, 21, 29],
+    Н: [17, 17, 17, 31, 17, 17, 17],
+    С: [14, 17, 16, 16, 16, 17, 14],
+    "-": [0, 0, 0, 31, 0, 0, 0],
+  };
+  const sign = canvas(110, 15),
+    pen = sign.getContext("2d");
+  pen.fillStyle = "#090922";
+  pen.fillRect(0, 0, 110, 15);
+  pen.fillStyle = "#a5a9df";
+  pen.fillRect(1, 1, 108, 13);
+  pen.fillStyle = "#18142b";
+  pen.fillRect(2, 2, 106, 11);
+  let x = 5;
+  for (const char of "КАЛУГА - ВОРОТЫНСК") {
+    if (char === " ") {
+      x += 3;
+      continue;
+    }
+    glyphs[char].forEach((bits, y) => {
+      pen.fillStyle = y < 4 ? "#fff1a8" : "#ffba42";
+      for (let j = 0; j < 5; j++)
+        if (bits & (16 >> j)) pen.fillRect(x + j, 4 + y, 1, 1);
+    });
+    x += 6;
+  }
+  return sign;
+}
+const route = routeSign();
 let paz;
 let busPhase = 0;
 function busArrival(p, i) {
@@ -347,7 +388,7 @@ function busArrival(p, i) {
   const scale = g.ids.every((id) => id === 17) ? 0.78 : 1;
   const w = 548 * scale,
     h = (w * paz.height) / paz.width;
-  const center = p.x + p.dir * 26;
+  const center = p.x + p.dir * (scale < 1 ? -5 : 26);
   const start = i ? 960 + w / 2 : -w / 2;
   const x =
     t < 58
@@ -356,15 +397,14 @@ function busArrival(p, i) {
         ? center
         : center + (start - center) * ((t - 118) / 62) ** 2;
   c.save();
-  c.translate(x, 472 - h);
+  c.translate(Math.round(x), Math.round(472 - h));
+  c.imageSmoothingEnabled = false;
   c.scale(scale, scale);
   c.save();
   c.scale(p.dir, 1);
   c.drawImage(paz, -274, 0, 548, h / scale);
   c.restore();
-  rect(-117, 18, 234, 32, "#201b16");
-  rect(-114, 21, 228, 26, "#ffecb6");
-  label("Калуга - Воротынск", 0, 41, 19, "#fff");
+  c.drawImage(route, -94 * p.dir - 110, 24, 220, 30);
   c.restore();
 }
 const spraySound = [false, false];
@@ -557,7 +597,8 @@ Promise.all(
   ].map(prepare),
 ).then((images) => {
   const faces = images.pop();
-  paz = cut(images.pop(), 0, 0, 1717, 916);
+  const bus = images.pop();
+  paz = cut(bus, 0, 0, bus.width, bus.height);
   const atlasK = images.pop();
   for (let n = 0; n < 9; n++)
     kuzin.push(cut(atlasK, (n % 3) * 418, Math.floor(n / 3) * 418, 418, 418));
