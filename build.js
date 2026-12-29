@@ -26,7 +26,7 @@ for (let i=0;i<10;i++) {
   checkAsset("clip"+i+".wav");
   checkAsset("toast"+i+".wav");
 }
-for (const id of [0,1,2,3,4,6,7,8,9,11,12,13,14,16,17]) checkAsset("voice"+id+".wav");
+for (const id of [0,1,2,3,4,6,7,8,9,10,11,12,13,14,16,17,18]) checkAsset("voice"+id+".wav");
 // Catch syntax errors and duplicate global bindings in classic browser scripts.
 new vm.Script(scripts.map(read).join("\n;\n"), { filename:"UFC-GIDA" });
 fs.mkdirSync(out, { recursive:true });

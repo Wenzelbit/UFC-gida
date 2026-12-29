@@ -77,7 +77,7 @@ async function check() {
       HTMLMediaElement.prototype.play=function(){played.push(this.src.split("/").pop());return Promise.resolve()};
       try {
         enabled=true;
-        for(const id of [0,1,2,3,4,6,7,8,9,11,12,13,14,16,17]){
+        for(const id of [0,1,2,3,4,6,7,8,9,10,11,12,13,14,16,17,18]){
           FXAudio.reset();
           g=Fight.create(id,1);g.intro=0;
           g.players[0].meter=100;g.players[1].x=g.players[0].x+105;

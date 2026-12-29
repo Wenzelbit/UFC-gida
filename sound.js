@@ -3,7 +3,7 @@
 const FXAudio = (() => {
   const sources = new Set(), samples = new Map(), recent = new Map();
   let bus, noise, lastTick = -1, lastRound = -1, lastEvent = -1, kwon = [];
-  const lines = new Map([0,1,2,3,4,6,7,8,9,11,12,13,14,16,17].map(id=>[id,"voice"+id+".wav"]));
+  const lines = new Map([0,1,2,3,4,6,7,8,9,10,11,12,13,14,16,17,18].map(id=>[id,"voice"+id+".wav"]));
   let pan = 0;
   function setKwon(urls) {
     // Supply only actual recordings. Missing entries leave the toast subtitled.
