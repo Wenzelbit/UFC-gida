@@ -21,7 +21,7 @@ async function check() {
       await page.goto(url);
       await page.waitForSelector("#start:enabled");
       await page.evaluate(() => document.fonts.ready.then(() => true));
-      assert.equal(await page.locator("#grid button").count(), 19);
+      assert.equal(await page.locator("#grid button").count(), 20);
       return page;
     }
     const a=await player();
@@ -82,11 +82,11 @@ async function check() {
           g=Fight.create(id,1);g.intro=0;
           g.players[0].meter=100;g.players[1].x=g.players[0].x+105;
           played.length=0;
-          for(let t=0;t<(id===7?420:35);t++){
+          for(let t=0;t<(id===7||id===19?420:35);t++){
             Fight.step(g,[t===0&&id!==7?4096:0,0]);
             FXAudio.update();FXAudio.update();
           }
-          const expected=id===5?"toast"+g.players[0].line+".wav":id===15?"clip0.wav":"voice"+id+".wav";
+          const expected=id===19?"minis.wav":id===5?"toast"+g.players[0].line+".wav":id===15?"clip0.wav":"voice"+id+".wav";
           if(played.filter(name=>name===expected).length!==1 || FXAudio.effectLevel()>=1)
             throw Error("Fighter "+id+" audio: "+played);
         }
@@ -116,7 +116,7 @@ async function check() {
         g.players[0].meter=100;
         for(const attack of ["low","sweep"]){
           const p=g.players[0], draw=ctx.drawImage;
-          const pose=id<16?actions[5][id]:actions[6][id-16];
+          const pose=id===19?sprites[19][4]:id<16?actions[5][id]:actions[6][id-16];
           let height;
           ctx.drawImage=function(img,...args){
             if(img===pose)height=args.at(-1);
@@ -154,7 +154,7 @@ async function check() {
     await a.locator("#home").click();
     await b.waitForFunction(()=>!g && document.querySelector("#popup").open);
     assert.deepEqual(errors,[]);
-    console.log("19 fighters, 3 viewports, arrows, F/Num8, both alt ultimates, quick match, synchronized hit and disconnect OK");
+    console.log("20 fighters, 3 viewports, arrows, F/Num8, both alt ultimates, quick match, synchronized hit and disconnect OK");
   } finally {
     await browser?.close();
     host.close();

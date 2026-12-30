@@ -21,7 +21,7 @@ for (const [, file] of read("index.html").matchAll(/(?:src|href)="([^"]+)"/g)) {
   if (file.endsWith(".css"))
     for (const [, url] of read(file).matchAll(/url\(["']?([^"')]+)["']?\)/g)) checkAsset(url);
 }
-for (const name of ["voyah.wav","voyah-back.wav","laugh.mp3","burp.mp3","lipton.mp3","shout.wav"]) checkAsset(name);
+for (const name of ["monster.wav","minis.wav","voyah.wav","voyah-back.wav","laugh.mp3","burp.mp3","lipton.mp3","shout.wav"]) checkAsset(name);
 for (let i=0;i<10;i++) {
   checkAsset("clip"+i+".wav");
   checkAsset("toast"+i+".wav");

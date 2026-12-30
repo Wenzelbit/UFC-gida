@@ -266,6 +266,9 @@ const FXAudio = (() => {
         hiss(960,4450,0.69,0.23,0.38,0.54);break;
       case "burst": pluck(311,988,0.32,0.18);break;
       case "chip": pluck(1040,151,0.093,0.18);hiss(1600,8400,0.043,0.16);break;
+      case "monster": speak("monster.wav");break;
+      case "split": hiss(2400,190,.19,.3);speak("minis.wav");break;
+      case "merge": pluck(150,460,.27,.11);break;
       case "anger": speak(lines.get(7));break;
       case "ultimate": {
         const id=g.ids[e.owner];

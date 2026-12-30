@@ -3,10 +3,10 @@ const Balance = (() => {
   const hz = 72;
   const arenas = ["Крыша", "Снежный храм", "Ночной офис", "Дикий Запад",
     "НПО на Луне", "Витражная терраса", "Театральная площадь", "Сквер в тумане"];
-  const names = "ДЖЕКСОН БЕЛОНОЖКО БОГАТОВ ЧЕЧЁТКИН КОЗЛОВ КВОН МАКАРОВ МАКСИМОВ МОРОЗОВ МОСИН ПОДОСЁНОВ ПОЛЕХИНА СЁМИН ШЕСТИТКА ВАЛЬЯНИКОВ ИВАНЫЧ СОКОЛОВ МОИСЕЕВ КУЗИН".split(" ");
-  const skills = "drone stretch drain shock random puddle shock fire whip ice laugh fold shock fire egg teleport satellite tea perfume".split(" ");
+  const names = "ДЖЕКСОН БЕЛОНОЖКО БОГАТОВ ЧЕЧЁТКИН КОЗЛОВ КВОН МАКАРОВ МАКСИМОВ МОРОЗОВ МОСИН ПОДОСЁНОВ ПОЛЕХИНА СЁМИН ШЕСТИТКА ВАЛЬЯНИКОВ ИВАНЫЧ СОКОЛОВ МОИСЕЕВ КУЗИН ЛАВРУХИН".split(" ");
+  const skills = "drone stretch drain shock random puddle shock fire whip ice laugh fold shock fire egg teleport satellite tea perfume energy".split(" ");
   const titles = {
-    tea:"Чай",perfume:"Духи",
+    energy:"Энергетик",tea:"Чай",perfume:"Духи",
     drone:"Дрон", stretch:"Руки до обеда", drain:"Вампиризм", shock:"Ударная волна",
     random:"Абсолютный рандом", puddle:"Разлил", fire:"Огненный шар", whip:"Хлыст",
     ice:"Ледяная водка", laugh:"Смех", fold:"Samsung Galaxy Fold", egg:"Яйцо",
@@ -15,7 +15,7 @@ const Balance = (() => {
   const ult = ["VOYAH", "Сверхурочные", "ЛИПТОН!", "Квадробер", "Двойной рандом",
     "За здоровье!", "Танцевальный баттл", "Пассивная агрессия", "Неловкое рукопожатие",
     "Дезориентация", "Ромчик, разнеси их!", "Буду через 5 минут", "Мини", "Шесть струй",
-    "Ипотека", "Крик", "Фишкомёт","Молитва","Парфюм"];
+    "Ипотека", "Крик", "Фишкомёт","Молитва","Парфюм","Вовчики"];
   const scents = [
     { name: "Шумух", buff: "Невидимость", key: "ghost" },
     {
@@ -49,7 +49,7 @@ const Balance = (() => {
 ];
   // pose, wind-up, duration, horizontal reach, damage, height
   const moves = {
-    tea:[0,26,48,0,0,0],perfume:[1,10,37,310,20,125],lightning:[0,0,0,960,12,150],
+    energy:[0,hz,3*hz,0,0,0],tea:[0,26,48,0,0,0],perfume:[1,10,37,310,20,125],lightning:[0,0,0,960,12,150],
     jab:[1,4,16,167,2,171], body:[1,8,24,164,5,126], kick:[2,10,29,203,4,172],
     low:[4,7,24,172,3,52], sweep:[4,11,34,196,4,32], upper:[3,8,34,130,5,120],
     throw:[1,5,32,110,5,100], air:[9,4,24,189,4,66], fire:[1,12,38,0,4,116],
@@ -60,7 +60,7 @@ const Balance = (() => {
     satellite:[1,22,47,0,13,0], hook:[1,7,39,0,6,142], toss:[1,11,32,0,1,110],
   };
   // E cost, recovery. Default projectile specials use the same release as fire.
-  const costs = {tea:[40,10*hz],perfume:[40,12*hz],default:[40,144],stretch:[36,360],ice:[42,216],fold:[56,288],
+  const costs = {energy:[0,10*hz],tea:[40,10*hz],perfume:[40,12*hz],default:[40,144],stretch:[36,360],ice:[42,216],fold:[56,288],
     satellite:[68,350],random:[38,163],puddle:[38,216],burp:[32,170],laugh:[45,185]};
   // object id, display name, behavior, damage, speed, height, radius, preview, stun
   const chaos = [
@@ -93,6 +93,7 @@ const Balance = (() => {
   // Side-view sprite is 648 × 258. Both legs use the right bumper as x.
   const car = Object.freeze({width:448,height:178,ground:470,tail:56,hood:108});
   const stats = {
+    rollTime:5*hz, swarmTime:10*hz, rollSpeed:10, rollDamage:12, miniDamage:0.65,
     introTicks:155, fightTicks:35, busTicks:180,
     cowHeight:190,
     // Teat tips on the trimmed 346 × 305 sprite, measured from bottom centre.

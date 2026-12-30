@@ -584,8 +584,9 @@ function roster(images, overrides, athlete) {
     o.drawImage(idle,(idle.width-size)/2,0,size,size,0,0,632,627);
 
     photos.push(shot);
+    if(id===19)heads[id]=cut(idle,Math.floor(idle.width*.23),0,Math.floor(idle.width*.54),Math.floor(idle.height*.34));
     const b=document.createElement("button");
-    b.dataset.id=id;b.title=id===17?"Сергей Моисеев":id===18?"Никита Кузин":name;
+    b.dataset.id=id;b.title=id===17?"Сергей Моисеев":id===18?"Никита Кузин":id===19?"Владимир Лаврухин":name;
     b.setAttribute("aria-label",name);
     const thumb=canvas(138,138), src=heads[id],w=Math.min(150,144*src.width/src.height);
     thumb.getContext("2d").drawImage(src,(138-w)/2,3,w,144);
@@ -642,8 +643,9 @@ function cycle(d) {
       ids[(ids.indexOf(side ? opponent : pick) + ids.length + d) % ids.length],
     );
 }
-Promise.all([...portraits, ...team, ride, artRoster, specialSheet,priestSheet,kuzinSheet,pazSheet,duoHeads,valyanikovSheet,makarovSheet,cowSheet,m5Sheet,...actionSheets].map(prepare)).then((images) => {
+Promise.all([...portraits, ...team, ride, artRoster, specialSheet,priestSheet,kuzinSheet,pazSheet,duoHeads,valyanikovSheet,makarovSheet,cowSheet,m5Sheet,lavSheet,...actionSheets].map(prepare)).then((images) => {
   actions.push(...images.splice(-actionSheets.length).map((sheet,i)=>splitSheet(sheet,layouts[i])));
+  Lav.load(images.pop());
   M5.load(images.pop());
   const cow=images.pop();
   actions[0][8]=cut(cow,0,0,cow.width,cow.height);
@@ -994,6 +996,7 @@ function splatter(s) {
   c.restore();
 }
 function fighter(p,i) {
+  if(p.id===19 && Lav.draw(p,i))return;
   if (p.id === 18 && g.intro > introTicks+84) return;
   if (p.buff === "ghost" && !g.end) {
     if ((online && seat !== i) || (!online && mode === 0 && i === 1)) return;
@@ -1053,6 +1056,7 @@ function spriteBody(p, i) {
   const unique = fallen
     ? null
     : p.id===14 && p.attack==="fire" && p.age<m[1] ? sprites[14][4]
+    : low && p.id===19 ? sprites[19][4]
     : low ? (p.id<16?actions[5][p.id]:actions[6][p.id-16])
     : p.id === 18
       ? g.end && g.winner === i
@@ -1338,6 +1342,9 @@ function hud() {
       rect(i?540:420-span,138,span,3,"#ffc043");
     }
     const buffs=[];
+    if(p.roll)buffs.push("ШАР  ◀ ▶  "+Math.ceil(p.roll/Fight.hz)+" С");
+    if(p.minis)buffs.push("ВОВЧИКИ • ТОЛЬКО НОГИ  "+Math.ceil(p.swarm/Fight.hz)+" С");
+    if(p.attack==="energy")buffs.push(p.age<Fight.hz?"ЩИТ":"ЭНЕРГЕТИК + СТАМИНА И УЛЬТА");
     if(p.tea)buffs.push("ЧАЙ + "+Math.ceil(p.tea/Fight.hz)+" С");
     if(p.censer)buffs.push("КАДИЛО +5");
     if(p.poison)buffs.push("ДУХИ −2 • "+Math.ceil(p.poison/Fight.hz)+" С");

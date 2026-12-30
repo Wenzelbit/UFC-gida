@@ -48,6 +48,8 @@ const Fight = (() => {
     const [enemy,p]=g.players;
     if (g.end && g.winner===1 && g.end===90) return 2048;
     if (g.intro || g.end || g.scene || p.effects.hide) return 0;
+    if(p.roll)return p.rollCooldown>20?(p.rollDir===1?2:1):(p.x<enemy.x?2:1);
+    if(p.minis)return 0;
     if (enemy.buff==="ghost") {
       if (brain.wait>0 && brain.wait--) return brain.keys & (1|2|256);
       brain.wait=12;
@@ -57,6 +59,7 @@ const Fight = (() => {
     if (ready(p) && free(p) && !(p.prev&4096) && !enemy.effects.hide
       && (p.id!==8 || d<=S.handshakeRange) && (p.id!==11 || p.hp<=60)
       && (![6,8].includes(p.id) || canPair(enemy))) return 4096;
+    if (p.id===19 && !p.cooldown && d>325 && free(p)) return 2048;
     if (p.id===11 && p.hp<48 && p.energy>30 && d>370 && !g.shots.length && p.smokeLeft>0) return 8192;
     if (brain.wait>0 && brain.wait--) return brain.keys & (1|2|8|256|512);
     brain.wait=[22,12,6][level]+Math.floor(Math.random()*[17,8,4][level]);
@@ -67,7 +70,7 @@ const Fight = (() => {
       && r<[.16,.52,.86][level] && !p.manaLock)
       keys=256|(enemy.duck || ["low","sweep"].includes(enemy.attack) ? 8 : 0);
     else if ((p.id===17&&p.hp<=88||p.id===18&&d<=310)&&!p.cooldown&&p.energy>=40) keys=2048;
-    else if (enemy.small && d<175) keys=128;
+    else if ((enemy.small || enemy.minis) && d<175) keys=128;
     else if (d>165 && !(p.stretch && d<=S.reach)) {
       keys=forward|(level?512:0);
       if (r<.12) keys=forward|4;
@@ -86,7 +89,7 @@ const Fight = (() => {
   }
   function ready(p) {return p.id!==7 && p.meter>=M.limit && !p.effects.ultLock && !p.small;}
   function gain(p,amount) {
-    if (p.id!==7 && !p.small && !p.effects.ultLock) p.meter=Math.min(M.limit,p.meter+amount);
+    if (p.id!==7 && !p.roll && !p.minis && !p.small && !p.effects.ultLock) p.meter=Math.min(M.limit,p.meter+amount);
   }
   function heal(p,n) {
     // Loan headroom is a real over-heal. Normal healing cannot erase it.
@@ -279,8 +282,8 @@ const Fight = (() => {
     return !car.back || car.x>=-30;
   }
   const height = p => p.small?101:p.duck||p.effects.quad?138:p.big?323:p.id===10?263:222;
-  function free(p) {return !p.prayer && !p.stun && !p.attack && !p.y && !p.effects.hide && !p.effects.summon && !p.effects.burst && !p.effects.cow;}
-  function canPair(q) {return !q.prayer && !q.y && !q.effects.breakFree && !q.effects.summon && !q.effects.cow && !q.effects.burst;}
+  function free(p) {return !p.roll && !p.minis && !p.prayer && !p.stun && !p.attack && !p.y && !p.effects.hide && !p.effects.summon && !p.effects.burst && !p.effects.cow;}
+  function canPair(q) {return !q.roll && !q.minis && !q.prayer && !q.y && !q.effects.breakFree && !q.effects.summon && !q.effects.cow && !q.effects.burst;}
   function superMove(g,i,k,hits) {
     const p=g.players[i],q=g.players[1-i];
     if (!ready(p) || !free(p)) return;
@@ -338,6 +341,9 @@ const Fight = (() => {
       case 15:
         p.roar=240;p.line=g.voice;g.voice=(g.voice+1)%5;
         emit(g,"shout",i,{line:p.line});hits.push([i,"shout",p.x,130,{ultimate:true}]);break;
+      case 19:
+        p.roll=S.rollTime;p.rollDir=p.dir;p.rollAngle=p.rollCooldown=p.walk=0;
+        break;
       case 17:
         p.prayer=hz; p.judgment=3*hz; p.walk=p.commands.length=p.jumpBuffer=0; p.duck=p.guard=false; break;
       case 18:
@@ -424,6 +430,16 @@ const Fight = (() => {
     const p=g.players[i],q=g.players[1-i],e=p.effects,press=k&~p.prev;
     p.prev=k;
     if (p.chain>0 && !--p.chain) p.combo=0;
+    if (p.minis)return;
+    if (p.roll){
+      const d=(k&2?1:0)-(k&1?1:0);
+      if(!p.stun && d){
+        const x=inside(p.x+d*S.rollSpeed);
+        p.rollAngle+=(x-p.x)/98;
+        p.x=x;p.rollDir=d;
+      }
+      return;
+    }
     if (p.prayer && !p.stun) return;
     if (e.hide || e.summon || e.cow || e.burst) {p.walk=0;p.smoking=false;return;}
     if (p.stun) {
@@ -472,6 +488,15 @@ const Fight = (() => {
       }
     }
     inputAttack(g,i,k,press);
+    if(p.attack==="energy"){
+      p.jumpBuffer=0;
+      if(p.age===hz)emit(g,"monster",i);
+      if(p.age>=hz){
+        p.energy=Math.min(S.maxEnergy,p.energy+30/hz);
+        gain(p,20/hz);
+      }
+      return;
+    }
     if ((p.attack==="dash" && p.age>=5 && p.age<18 && !p.hit) ||
        (p.id===3 && ["jab","body"].includes(p.attack) && p.age<moves[p.attack][1]))
       p.x+=p.dir*Math.min(14,Math.max(0,close(p,q)-S.spacing));
@@ -491,8 +516,19 @@ const Fight = (() => {
   function hit(g,i,a,x,y,o={}) {
     const p=g.players[i],q=g.players[1-i],e=q.effects;
     const kick=kicks.includes(a) || (p.id===6 && ["jab","body"].includes(a));
-    const pool=a==="puddle", rapid=a==="milk"||a==="chip"||a==="bite";
-    if (e.hide || e.breakFree || (q.small && !kick)) return;
+    const pool=a==="puddle", rapid=a==="miniPunch"||a==="milk"||a==="chip"||a==="bite";
+    if (e.hide || e.breakFree || ((q.small||q.minis) && !kick)) return;
+    if(q.attack==="energy" && q.age<hz && !o.ultimate){
+      emit(g,"hit",i,{attack:a,x:q.x,y,blocked:true,damage:0});return;
+    }
+    if(q.minis){
+      const v=q.minis[o.target];
+      if(!v)return;
+      v.down=hz;
+      loseHP(p,q,moves[a][4]);
+      emit(g,"hit",i,{attack:a,x:v.x,y:60,damage:moves[a][4],blocked:false});
+      return true;
+    }
     const base=o.damage ?? moves[a][4];
     // A damaging ultimate breaks an active guard on contact. Passive
     // mount bites and normal attacks under a buff retain ordinary defense.
@@ -554,7 +590,7 @@ const Fight = (() => {
       if (!pool && !rapid) q.knocked=a==="car" || a==="slam";
     }
     const sign=a==="car"?(o.back?-1:1):a==="fold"?p.dir:q.x>=x?1:-1;
-    if(shattered)stun=Math.max(stun,D.guardBreak);
+    if(shattered && a!=="crush")stun=Math.max(stun,D.guardBreak);
     if (rapid && !shattered && !(blocked && q.manaLock)) {
       q.x=inside(q.x+sign*push);
     } else if (!pool) {
@@ -589,7 +625,7 @@ const Fight = (() => {
   function detect(g,i,hits) {
     const p=g.players[i], q=g.players[1-i], a=p.attack,m=moves[a];
     // Independent saddle attack. Resolve after movement, alongside the rider's hit.
-    if (p.horse && !p.effects.biteCooldown && !p.stun && !p.y && !p.dy &&
+    if (p.horse && !q.minis && !p.effects.biteCooldown && !p.stun && !p.y && !p.dy &&
         !q.effects.hide && !q.effects.breakFree && !q.small && q.y<=108 &&
         (q.x-p.x)*p.dir>0 && close(p,q)<=S.biteRange) {
       apply(p,"biteCooldown",S.biteCooldown);
@@ -609,13 +645,51 @@ const Fight = (() => {
     const h=p.y+(a==="air" && p.dy<0?34:m[5]);
     const reach=p.stretch && a!=="throw"?S.reach:m[3]*(p.big?S.giantReach:1)
       +(a==="jab"||a==="body"?(S.handReachBonus[p.id]||0):0);
+    if(q.minis){
+      if(p.age>=m[1]+5 || !(kicks.includes(a)||p.id===6&&["jab","body"].includes(a)))return;
+      const target=q.minis.findIndex(v=>!v.down && (v.x-p.x)*p.dir>=-8 && (v.x-p.x)*p.dir<=reach);
+      if(target>=0){p.hit=true;hits.push([i,a,p.x,60,{target}]);}
+      return;
+    }
     if (p.age<(a==="air"?m[2]-2:m[1]+5) && d>=0 && d<=reach && h>=q.y &&
         ((q.small && (kicks.includes(a) || (p.id===6 && ["jab","body"].includes(a)))) || h<=q.y+height(q)) && !(a==="throw" && q.y) && !q.effects.hide) {
       p.hit=true;
       hits.push([i,a,p.x,h]);
     }
   }
-  function move(g,keys) {
+  function transform(g,i){
+    const p=g.players[i];
+    if(p.rollCooldown)p.rollCooldown--;
+    if(p.roll && !--p.roll){
+      p.swarm=S.swarmTime;
+      p.minis=Array.from({length:6},()=>({x:p.x,down:0,punch:0}));
+      p.y=p.dy=p.dx=p.stun=0;
+      delete p.effects.stun;
+      emit(g,"split",i);
+    }else if(p.minis && !--p.swarm){
+      delete p.minis;
+      emit(g,"merge",i);
+    }
+  }
+  function swarm(g,i,hits){
+    const p=g.players[i],q=g.players[1-i];
+    const elapsed=S.swarmTime-p.swarm;
+    const center=clamp(q.x,156,804);
+    if(p.swarm>36)p.x=inside(p.x+clamp(center-p.x,-5,5));
+    p.minis.forEach((v,j)=>{
+      if(v.punch)v.punch--;
+      if(v.down){v.down--;if(p.swarm>36)return;}
+      const side=j%2?1:-1;
+      const dest=p.swarm<=36?p.x:inside(q.x+side*(42+Math.floor(j/2)*34));
+      v.x+=clamp(dest-v.x,-7,7);
+      if(p.swarm>36 && elapsed>=36 && (elapsed-36)%108===j*18 &&
+        Math.abs(q.x-v.x)<=120 && q.y<85 && !q.effects.hide){
+        v.punch=10;
+        hits.push([i,"miniPunch",v.x,58,{damage:S.miniDamage,ultimate:true,push:0,stun:0}]);
+      }
+    });
+  }
+  function move(g,keys,hits) {
     const before=g.players.map(p=>p.x);
     const ps=g.players;
     ps.forEach((p,i)=>{
@@ -636,8 +710,18 @@ const Fight = (() => {
       }
       p.x=inside(p.x);
     });
+    for(let i=0;i<2;i++){
+      const p=ps[i],q=ps[1-i];
+      if(p.minis)swarm(g,i,hits);
+      if(p.roll && !q.minis && !q.small && !p.rollCooldown && p.x!==before[i] && q.y<140 && !q.effects.hide &&
+        (before[i]-before[1-i])*(p.x-q.x)<=0){
+        p.rollCooldown=hz;
+        hits.push([i,"crush",before[i],95,{damage:S.rollDamage,ultimate:true,stun:hz/2,push:2}]);
+        notice(g,i,"КРИТ!",true,32);
+      }
+    }
     let [l,r]=ps[0].x<=ps[1].x?ps:[ps[1],ps[0]];
-    if (r.x-l.x<S.spacing && Math.abs(r.y-l.y)<S.crossHeight && !l.effects.hide && !r.effects.hide) {
+    if (!ps.some(p=>p.roll||p.minis) && r.x-l.x<S.spacing && Math.abs(r.y-l.y)<S.crossHeight && !l.effects.hide && !r.effects.hide) {
       l.x=clamp((l.x+r.x-S.spacing)/2,66,894-S.spacing);r.x=l.x+S.spacing;
     }
     for (const [p,dir] of [[l,1],[r,-1]]) if (!p.turnDelay && (!p.attack || p.y)) p.dir=dir;
@@ -658,6 +742,7 @@ const Fight = (() => {
       p.prayer=p.judgment=p.poison=p.tea=p.bolt=p.buffTime=0;p.buff="";
       p.effects={};p.trails=[];p.smoking=p.guard=p.duck=false;
       p.stun=p.walk=p.roar=p.stretch=p.big=p.chain=p.combo=0;
+      delete p.minis;p.roll=p.swarm=0;
       p.attack="";p.m5=p.anger=0;p.flash=0;
       delete p.helper;delete p.loan;
     }
@@ -713,7 +798,7 @@ const Fight = (() => {
     }
     // Expire and transfer effects at the same instant for both seats.
     const expired=[];
-    for (let i=0;i<2;i++) ageEffects(g,i,expired);
+    for (let i=0;i<2;i++) {ageEffects(g,i,expired);transform(g,i);}
     for (const [target,key] of expired) apply(target,key);
     if (g.players.some(p=>!p.hp)) {endRound(g);return;}
     if (g.freeze) {
@@ -738,7 +823,7 @@ const Fight = (() => {
       superMove(g,i,keys[i],hits);
     }
     if (g.scene) {g.players.forEach((p,i)=>p.prev=keys[i]);return;}
-    move(g,keys);
+    move(g,keys,hits);
     for(let i=0;i<2;i++) detect(g,i,hits);
     g.shots=g.shots.filter(s=>advance(g,s,hits));
     g.cars=g.cars.filter(s=>advanceCar(g,s,hits));

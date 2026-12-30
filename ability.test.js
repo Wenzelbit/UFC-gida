@@ -37,8 +37,8 @@ function checkState(g) {
   }
 }
 
-test("all arrow attacks, E and R for 19 slots, with passive anger instead of R",()=>{
-  assert.equal(F.names.length,19);
+test("all arrow attacks, E and R for 20 slots, with passive anger instead of R",()=>{
+  assert.equal(F.names.length,20);
   for (let id=0;id<F.names.length;id++) {
     for (const [key,attack] of [[16,"jab"],[32,"body"],[64,"kick"],[128,"low"]]) {
       const g=match(id);
@@ -50,7 +50,7 @@ test("all arrow attacks, E and R for 19 slots, with passive anger instead of R",
     const special=match(id);
     const p=special.players[0];
     tick(special,1,E);
-    assert.ok(p.attack && p.cooldown>0 && p.energy<S.maxEnergy,F.names[id]);
+    assert.ok(p.attack && p.cooldown>0 && (id===19||p.energy<S.maxEnergy),F.names[id]);
     tick(special,100);
     checkState(special);
     const ult=match(id);
@@ -402,7 +402,7 @@ test("Соколов chip barrage terminates, cannot stun-lock or fund its own m
   assert.ok(!p.effects.burst && g.shots.length===0);
 });
 
-test("all 289 pairs of simultaneous R commands stay deterministic after snapshot transfer",()=>{
+test("all 400 pairs of simultaneous R commands stay deterministic after snapshot transfer",()=>{
   for(let i=0;i<F.names.length;i++) for(let j=0;j<F.names.length;j++) {
     const g=match(i,j,130,i*61+j);
     tick(g,1,R,R);
@@ -433,7 +433,7 @@ test("all 289 pairs of simultaneous R commands stay deterministic after snapshot
 });
 
 test("Sokolov, Moiseev and Kuzin occupy separate slots, only Kuzin triggers the opening bus",()=>{
-  assert.deepEqual(F.names.slice(16),["СОКОЛОВ","МОИСЕЕВ","КУЗИН"]);
+  assert.deepEqual(F.names.slice(16),["СОКОЛОВ","МОИСЕЕВ","КУЗИН","ЛАВРУХИН"]);
   assert.equal(F.create(16,17).intro,155);
   const g=F.create(17,18,5);
   assert.equal(g.intro,335);
@@ -499,4 +499,38 @@ test("All five perfumes use the match seed and expire after five seconds",()=>{
     tick(g,360-g.tick);assert.ok(p.buff);tick(g);assert.equal(p.buff,"");
   }
   assert.equal(seen.size,5);
+});
+
+test("Лаврухин stands still, shields the wind-up, then drinks until interrupted",()=>{
+  const g=match(19),[p]=g.players;
+  p.energy=10;p.meter=0;
+  tick(g,1,E,LIGHT);
+  tick(g,F.hz-1,RIGHT);
+  assert.equal(p.energy,10);
+  assert.equal(p.x,240);
+  assert.equal(p.hp,100);
+  tick(g,F.hz);
+  assert.ok(Math.abs(p.energy-40)<.01 && p.meter>=20 && p.meter<21);
+  tick(g,8,0,LIGHT);
+  assert.equal(p.attack,"");
+  assert.ok(p.hp<100);
+});
+test("Лаврухин rolls through guard then splits into six kickable attackers",()=>{
+  const g=match(19),[p,q]=g.players;
+  tick(g,1,R|RIGHT,BLOCK);
+  tick(g,12,RIGHT,BLOCK);
+  assert.ok(p.x>q.x && q.stun===F.hz/2 && !q.guard);
+  assert.equal(q.hp,100-S.rollDamage);
+  tick(g,5*F.hz-13);
+  assert.equal(p.roll,1);
+  tick(g);
+  assert.equal(p.minis.length,6);
+  tick(g,80);
+  assert.ok(q.hp<100-S.rollDamage && p.minis.some(v=>v.x>q.x) && p.minis.some(v=>v.x<q.x));
+  tick(g,20,0,LIGHT);
+  assert.equal(p.hp,100);
+  tick(g,12,0,64);
+  assert.ok(p.hp<100 && p.minis.some(v=>v.down));
+  tick(g,p.swarm);
+  assert.ok(!p.minis && !p.roll);
 });

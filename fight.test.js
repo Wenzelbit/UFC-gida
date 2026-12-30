@@ -119,8 +119,8 @@ function match(a, b = 0) {
   g.intro = 0;
   return g;
 }
-test("19 active fighters, no duplicate slots", () => {
-  assert.equal(new Set(F.names).size, 19);
+test("20 active fighters, no duplicate slots", () => {
+  assert.equal(new Set(F.names).size, 20);
   assert.equal(F.names[15], "ИВАНЫЧ");
   assert.equal(F.names[16], "СОКОЛОВ");
 });
