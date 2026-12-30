@@ -1038,43 +1038,6 @@ function iceFrame(source) {
   iceFrames.set(source,frame);
   return frame;
 }
-// A stance is split at the hips, knees and ankles. The planted foot moves
-// opposite to travel; the other foot lifts, passes and settles heel first.
-const walkCycles=new WeakMap();
-function walkFrame(p) {
-  const img=sprites[p.id][0];
-  const phase=Math.floor((p.stride%96)/6);
-  let frames=walkCycles.get(img);
-  if(!frames)walkCycles.set(img,frames=[]);
-  if(frames[phase])return frames[phase];
-  const w=Math.round(img.width*220/img.height),h=220;
-  const frame=canvas(w+72,h+6),o=frame.getContext("2d");
-  o.imageSmoothingEnabled=false;
-  const split=Math.round(w*({2:.46,8:.55,9:.46,11:.51,13:.54,16:.47}[p.id]||.5));
-  const hip=112, knee=156, ankle=195;
-  const sway=Math.round(3*Math.sin(phase*Math.PI/8));
-  const dip=Math.round(2-2*Math.cos(phase*Math.PI/4));
-  const feet=[];
-  for(const side of [0,1]){
-    const t=((phase+8*side)%16)/8;
-    const airborne=t>=1, lift=airborne?Math.sin((t-1)*Math.PI):0;
-    const dx=Math.round(airborne?-24*Math.cos((t-1)*Math.PI):24-48*t);
-    const dy=-Math.round(17*lift);
-    feet.push([dx,dy]);
-    const left=side?split:0,right=side?w:split;
-    const joints=[[hip,sway,dip],[knee,Math.round(dx*.54+lift*11),Math.round(dy*.42)],[ankle,dx,dy],[h,dx,dy]];
-    for(let i=1;i<joints.length;i++){
-      const [y0,x0,v0]=joints[i-1],[y1,x1,v1]=joints[i];
-      const shear=(x1-x0)/(y1-y0), scale=1+(v1-v0)/(y1-y0);
-      o.setTransform(1,0,shear,scale,36+x0-shear*y0,6+v0+(1-scale)*y0);
-      o.drawImage(img,left*img.width/w,y0*img.height/h,(right-left)*img.width/w,(y1-y0)*img.height/h,
-        left,y0,right-left,y1-y0+0.6);
-    }
-  }
-  o.setTransform(1,0,0,1,36+sway,6+dip);
-  o.drawImage(img,0,0,img.width,(hip+1)*img.height/h,0,0,w,hip+1);
-  return frames[phase]={frame,feet};
-}
 function spriteBody(p, i) {
   const walk=p.walk && !p.y && !p.attack && !p.stun && !p.duck && !p.guard && !p.horse &&
     !p.small && !p.effects.ice && !p.effects.quad && !p.effects.demon && !p.effects.chicken &&
@@ -1177,7 +1140,7 @@ function spriteBody(p, i) {
   c.scale(p.dir, 1);
   if(walk){
     if(g.ids[0]===g.ids[1] && i)c.filter="hue-rotate(135deg)";
-    const {frame,feet}=walkFrame(p);
+    const {frame,feet,x:stepX,y:stepY}=walkFrame(p);
     c.imageSmoothingEnabled=false;
     const scale=p.big?1.52:1;
     c.scale(scale,scale);
@@ -1185,6 +1148,7 @@ function spriteBody(p, i) {
     c.drawImage(frame,-frame.width/2,-frame.height);
     if(p.id===1)trainers(p,0,-w/2,-220,w,220,img,0,feet);
     if(p.censer && c===ctx){
+      c.translate(stepX,stepY);
       if(g.players.some(a=>a.judgment))gold.push([c.getTransform(),[p,img,-w/2,-220,w,220]]);
       else censer(p,img,-w/2,-220,w,220);
     }

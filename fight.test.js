@@ -40,7 +40,8 @@ test("two wins and finisher", () => {
     tick(g, 5, 16);
     assert.equal(g.wins[0], n + 1);
     if (!n) {
-      tick(g, 210);
+      tick(g, g.end);
+      tick(g, g.intro);
       g.players[0].x = 400;
       g.players[1].x = 500;
     }
@@ -276,4 +277,18 @@ test("horse bite respects guard, jumping and mini form",()=>{
     assert.equal(!!p.effects.biteCooldown,mode==="guard");
     if(mode==="guard")assert.ok(g.events.at(-1).blocked);
   }
+});
+
+test("shuffle reverses on retreat and stops at the wall", () => {
+  const g = setup(), [p,q] = g.players;
+  q.x = 700;
+  tick(g, 3, 2, 1);
+  assert.equal(p.footwork, p.x - 400);
+  assert.equal(q.footwork, 700 - q.x);
+  tick(g, 3, 1, 2);
+  assert.equal(p.footwork, 0);
+  assert.equal(q.footwork, 0);
+  p.x = 66;
+  tick(g, 3, 1);
+  assert.equal(p.footwork, 0);
 });

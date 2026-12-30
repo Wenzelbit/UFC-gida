@@ -29,7 +29,7 @@ const Fight = (() => {
       id, x:i ? 701 : 259, y:0, dx:0, dy:0, dir:i ? -1 : 1,
       tea:0,prayer:0,judgment:0,bolt:0,censer:false,poison:0,buff:"",buffTime:0,scent:-1,
       hp:S.baseHP, horse:0, small:false, big:0, stretch:0, flash:0, roar:0,
-      energy:S.maxEnergy, cooldown:0, stride:0, stun:0, attack:"", age:0, hit:false,
+      energy:S.maxEnergy, cooldown:0, stride:0, footwork:0, stun:0, attack:"", age:0, hit:false,
       guard:false, duck:false, walk:0, prev:0, combo:0, chain:0, commands:[], jumpBuffer:0,
       meter:id===7 ? 0 : saved?.[i].meter ?? M.start, idle:0, anger:0,
       effects:{}, trails:[], smoking:false, smokeLeft:S.smokeCap, demonUsed:false,
@@ -624,6 +624,7 @@ const Fight = (() => {
     }
   }
   function move(g,keys) {
+    const before=g.players.map(p=>p.x);
     const ps=g.players;
     ps.forEach((p,i)=>{
       if (p.effects.stun) p.hurtTicks++;else p.hurtTicks=0;
@@ -648,6 +649,11 @@ const Fight = (() => {
       l.x=clamp((l.x+r.x-S.spacing)/2,66,894-S.spacing);r.x=l.x+S.spacing;
     }
     for (const [p,dir] of [[l,1],[r,-1]]) if (!p.turnDelay && (!p.attack || p.y)) p.dir=dir;
+    ps.forEach((p,i)=>{
+      const distance=(p.x-before[i])*Math.sign(p.walk);
+      const scale=(p.id===10?1.24:1)*(p.big?1.52:1);
+      p.footwork=p.walk && !p.y ? (p.footwork+48+Math.sign(p.walk)*p.dir*clamp(distance,0,Math.abs(p.walk))/scale)%48 : 0;
+    });
   }
   function endRound(g) {
     const [a,b]=g.players.map(p=>p.hp+p.horse);
