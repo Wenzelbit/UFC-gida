@@ -3,6 +3,7 @@
 const NightGrip=(()=>{
   const server=typeof module!=="undefined";
   const B=server?require("./balance"):Balance;
+  const Forms=server?require("./night-forms"):NightForms;
   const pins=server?require("./night-guides"):NightGuides;
   // Body height, pull-in time, release time, horizontal pivot and arc height.
   const cast=[
@@ -28,7 +29,6 @@ const NightGrip=(()=>{
   ];
   const clamp=(n,lo,hi)=>Math.min(hi,Math.max(lo,n));
   const ease=t=>{t=clamp(t,0,1);return t*t*(3-2*t);};
-  const form=p=>p.horse||p.small||p.big||p.effects.demon||p.effects.chicken||p.effects.cow||p.effects.quad;
   const grabs=a=>a==="throw"||a==="grapple";
   const power=a=>["airDrive","airKnee","airCrash","groundSmash"].includes(a);
   function pitch(p,q){
@@ -39,8 +39,9 @@ const NightGrip=(()=>{
   function pair(g,i){
     const p=g.players[i],q=g.players[1-i];
     if(!p||!q||!p.hp||!q.hp||p.stun||!q.stun||!grabs(q.reaction?.attack)||
-       p.effects.hide||q.effects.hide||form(p)||form(q)||g.scene||g.end)return;
-    const [,pull,release,x,h]=cast[p.id];
+       p.effects.hide||q.effects.hide||g.scene||g.end)return;
+    const profile=Forms.profile(p);
+    const [,pull,release,x,h]=profile?[0,profile.pull,profile.release,profile.x,profile.h]:cast[p.id];
     let t=g.clock-q.reaction.at;
     if(t<0||t>26)return;
     // A buffered chase clears captive on the first moving tick. Finish
@@ -140,18 +141,9 @@ const NightGrip=(()=>{
   }
   function pose(g,p,i,images,atlas){
     if(g.scene||g.end||p.assistAge!==undefined||!p.hp||p.effects.hide)return;
-    if(form(p)){
-      // Carry the current costume and scale through a confirmed pursuit.
-      // No flash back to the normal body between two aerial strikes.
-      if(!power(p.attack)||p.stun||p.guard)return;
-      const body=p.horse?["mount8",271,8,9,11,10]:p.big?["titan14",302,6,9,10,11]:
-        p.small?["pocket12",99,4,8,9,11]:p.effects.demon?["reel5",218,2,9,10,11]:
-        p.effects.quad?["wild3",152,4,8,10,14]:p.effects.chicken?["plume4",173,12,9,10,11]:null;
-      if(!body||!images.has(body[0]))return;
-      const d=p.age-B.moves[p.attack][1],wind=d<0||d>8;
-      const n=wind?body[2]:body[p.attack==="airDrive"?3:p.attack==="airKnee"?4:5];
-      return [body[0],n,body[1]*(wind?.9:1),wind?.5:.43,0,wind?-4:7,!wind];
-    }
+    const body=Forms.profile(p),lock=pair(g,i);
+    const carried=grabs(p.reaction?.attack)&&pair(g,1-i);
+    if(body&&!carried)return Forms.pose(g,p,i,images,atlas,0,lock);
     const key="grip"+p.id,base=cast[p.id][0];
     if(!images.has(key))return;
     const cel=(n,size,dx=0,lift=0,live=false)=>{
@@ -160,9 +152,8 @@ const NightGrip=(()=>{
       const h=base*Math.min(.54*size+.46*scale,1.35*box[3]/box[2]);
       return [key,n,h,clamp(centre/100,.25,.75),lift,dx,live];
     };
-    const carried=grabs(p.reaction?.attack)&&pair(g,1-i);
     if(p.captive||carried){
-      if(grabs(p.reaction?.attack)&&!p.y&&g.clock-p.reaction.at>13&&images.has("recoil"+p.id)){
+      if(!body&&grabs(p.reaction?.attack)&&!p.y&&g.clock-p.reaction.at>13&&images.has("recoil"+p.id)){
         const n=p.stun>6?12:13;
         return ["recoil"+p.id,n,base*(n===12?.47:.71),pins["recoil"+p.id][n][0]/100,0,0];
       }
@@ -173,15 +164,17 @@ const NightGrip=(()=>{
       const n=t<pull?8:t<release-1?9:t<release+2?10:11;
       // The torso is pulled towards the hands, lifted around the shoulder
       // or swept at knee level, then joins the true simulated fall.
-      const offset=104-32*u+(x-72)*v;
+      const hand=Forms.profile(owner)?.reach??104;
+      const offset=hand-32*u+(x-hand+32)*v;
       const dx=(owner.x+owner.dir*offset-p.x)*p.dir*(1-w);
-      const y=clamp(94+u*12+v*(h-106),66,268);
-      const f=cel(n,[.82,.68,.78,.62][n-8],dx);
+      const y=clamp(94+u*12+v*(h-106),66,300);
+      const f=body?Forms.pose(g,p,i,images,atlas,n):cel(n,[.82,.68,.78,.62][n-8],dx);
+      if(!f)return;
+      f[5]=dx;
       f[4]=Math.max(-p.y,(y-p.y-f[2]*.5)*(1-w));
-      if(!p.y&&t>release+3)return;
+      if(!p.y&&t>release+3)return body?Forms.pose(g,p,i,images,atlas):undefined;
       return f;
     }
-    const lock=pair(g,i);
     if(!lock||lock.chase&&lock.t>lock.release){
       const blend=follow(g,p,i,images,atlas,cel);
       if(blend)return blend;
@@ -224,6 +217,7 @@ const NightGrip=(()=>{
   // Pixel coordinates of the transparent seams between overlapping bounds.
   // Clip before caching the rim light so stray neighbouring ink never glows.
   const gaps={
+    flare14:{"10":[[902,648],[902,745],[906,750],[908,758],[907,774],[902,786],[902,885],[898,896],[898,919],[902,925]]},
     surge1:{"14":[[898,1124],[898,1139],[894,1143],[888,1156],[890,1157],[890,1162],[886,1170],[886,1173],[888,1174],[886,1192]]},
     surge2:{"14":[[924,1123],[924,1165],[920,1169],[924,1172],[922,1176],[923,1182],[920,1188],[924,1190],[924,1204],[920,1208],[917,1218],[919,1221],[924,1223],[924,1230]]},
     surge5:{"14":[[904,1124],[904,1176],[902,1179],[904,1181],[904,1238]]},

@@ -96,7 +96,7 @@ function createDuel(B,{emit,notice,apply,heal,spend,funded,inside,explain,cancel
     const p=g.players[i],q=g.players[1-i],edge=p.pressed,a=p.attack,c=p.contact;
     const clean=c?.id===p.attackId&&c.outcome==="clean"&&p.age-c.age<=9;
     const projectile=g.clock-(p.shotConfirm??-100)<=9&&q.stun;
-    if(p.prayer||p.spin||p.effects.hide||p.effects.summon||p.effects.burst||p.effects.cow||p.effects.ice||p.dashLeft)return false;
+    if(p.prayer||p.spin||p.effects.hide||p.effects.summon||p.effects.burst||p.effects.cow&&!p.milkMelee||p.effects.ice||p.dashLeft)return false;
     const rising=!!a&&B.launcher(a,{skill:p.skill,
       string:p.stringId===p.attackId?p.route:""});
     const seek=(k&512)&&(edge&3072)?(edge&2048?"rush":"vanish"):"";

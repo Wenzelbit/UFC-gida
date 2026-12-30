@@ -34,23 +34,26 @@ const NightDrills=(()=>{
       case 6:return [t===10?1024:0,0];
       case 7:return [t===10?48:0,0];
       case 8:case 9:case 10:case 11:{
-        const idx=n-first-8;
-        if(t===10)return [[40,136,1024,48][idx],0];
-        const e=g.events.findLast(e=>e.owner===0&&["launcher","hit","touchFinish"].includes(e.kind));
-        if(!e)return [0,0];
-        const dt=t-e.tick;
-        if(e.kind==="launcher"&&dt===(idx<2?6:14))return [idx%2?1536:2560,0];
-        if(e.kind==="touchFinish"&&dt===3)return [32,0];
-        if(e.kind==="hit"&&dt===8&&["rush","vanish","airLight","airMedium","airDrive","airKnee"].includes(e.attack)){
-          const sequence=["HHH","LLL","LHH","HLL"][idx];
-          const beat=["rush","vanish"].includes(e.attack)?0:["airDrive","airLight"].includes(e.attack)?1:2;
-          return [sequence[beat]==="H"?32:16,0];
-        }
-        return [0,0];
+        return link(g,n-first-8,10);
       }
     }
     return [0,0];
   }
-  return {first,runs,place,commands,groundCount:8,air:[first+8,first+9,first+10,first+11]};
+  function link(g,idx,start){
+    const t=g.tick;
+    if(t===start)return [[40,136,1024,48][idx],0];
+    const e=g.events.findLast(e=>e.owner===0&&["launcher","hit","touchFinish"].includes(e.kind));
+    if(!e)return [0,0];
+    const dt=t-e.tick;
+    if(e.kind==="launcher"&&dt===(idx<2?6:14))return [idx%2?1536:2560,0];
+    if(e.kind==="touchFinish"&&dt===3)return [32,0];
+    if(e.kind==="hit"&&dt===8&&["rush","vanish","airLight","airMedium","airDrive","airKnee"].includes(e.attack)){
+      const sequence=["HHH","LLL","LHH","HLL"][idx];
+      const beat=["rush","vanish"].includes(e.attack)?0:["airDrive","airLight"].includes(e.attack)?1:2;
+      return [sequence[beat]==="H"?32:16,0];
+    }
+    return [0,0];
+  }
+  return {first,runs,place,commands,link,groundCount:8,air:[first+8,first+9,first+10,first+11]};
 })();
 if(typeof module!=="undefined")module.exports=NightDrills;

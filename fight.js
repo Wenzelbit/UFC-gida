@@ -59,7 +59,7 @@ const Fight = (() => {
     if(g.teams)Shift.setup(g,g.order,create,meters);
   }
   function create(a=0,b=1,arena=4,voice=0,seed=Math.floor(Math.random()*4294967296)) {
-    const g={mixAir:true,clock:-1,arena,voice,ids:[a,b],wins:[0,0],number:1,tick:0,done:false,seed,serial:0};
+    const g={formCombat:true,mixAir:true,clock:-1,arena,voice,ids:[a,b],wins:[0,0],number:1,tick:0,done:false,seed,serial:0};
     round(g);
     return g;
   }
@@ -209,7 +209,7 @@ const Fight = (() => {
       if ((D.summon-e.summon)%S.windEvery===30)
         shot(g,i,"wind",{x:h.x,y:137,v:h.dir*11,radius:55,damage:S.windDamage,stun:15,push:16,ultimate:true});
     }
-    if (e.cow && (D.cow-e.cow)%S.milkEvery===5) {
+    if (e.cow && !p.milkMelee && (D.cow-e.cow)%S.milkEvery===5) {
       for (let lane=0;lane<6;lane++){
         const d=lane-2.5;
         shot(g,i,"milk",{x:p.x+p.dir*(25+d*7),y:63-d*3,v:p.dir*(12+lane*.45),
@@ -230,6 +230,7 @@ const Fight = (() => {
       }
       if (key==="toast") expired.push([q,"drunk"]);
       if (key==="summon") delete p.helper;
+      if (key==="cow") delete p.milkMelee;
     }
     if (p.id===5 && !p.demonUsed && p.hp<=S.demonHP && p.hp>0 && p.energy>=S.maxEnergy) {
       p.demonUsed=true;
@@ -351,7 +352,7 @@ const Fight = (() => {
   }
   const height = p => p.small?101:p.duck||p.effects.quad?138:p.big?323:p.id===10?263:222;
   function free(p) {return !p.lock && !p.roll && !p.dashLeft && !p.spin && !p.prayer && !p.stun && !p.attack && !p.y && !p.effects.hide && !p.effects.summon && !p.effects.burst && !p.effects.cow;}
-  function canPair(q) {return !q.effects.hide && !q.prayer && !q.y && !q.effects.breakFree && !q.effects.summon && !q.effects.cow && !q.effects.burst;}
+  function canPair(q) {return !q.effects.hide && !q.prayer && !q.y && !q.effects.breakFree && !q.effects.summon && (!q.effects.cow || q.milkMelee) && !q.effects.burst;}
   function superMove(g,i,k,hits) {
     const p=g.players[i],q=g.players[1-i];
     if (!ready(p) || !free(p)) return;
@@ -772,7 +773,18 @@ const Fight = (() => {
       p.combo=0;p.gap=false;if(!p.series)p.chased=p.bounced=false;p.finishWindow=p.airStage=p.follow=0;
     }
     if (p.prayer && !p.stun) return;
-    if (e.hide || e.summon || e.cow || e.burst) {p.walk=0;p.smoking=false;return;}
+    // A deliberate grab or pursuit trades the remaining milk volleys for
+    // control. Don't let a held direction, a hit or a failed paid input do it.
+    if(g.formCombat&&e.cow&&!p.milkMelee&&!p.stun&&!p.lock&&!e.ice&&!(k&256)){
+      const grab=!(k&512)&&((press&1024)||((k&48)===48&&press&48));
+      const seek=(k&512)&&!q.effects.hide&&((press&2048)&&funded(p,18)||(press&1024)&&g.power[i]>=100);
+      if(grab||seek){
+        p.milkMelee=true;
+        g.shots=g.shots.filter(s=>s.owner!==i||s.kind!=="milk");
+        notice(g,i,"Ближний бой",false,32);
+      }
+    }
+    if (e.hide || e.summon || e.cow&&!p.milkMelee || e.burst) {p.walk=0;p.smoking=false;return;}
     if(Duel.recover(g,i,k))return;
     if(Duel.command(g,i,k))return;
     if (p.stun) {

@@ -61,7 +61,7 @@ const NightFlow=(()=>{
     if(n>=0&&(!a||id===4&&a==="toss")&&!p.y&&!p.walk){
       return cel(n,.5,0,id===12&&n>=3&&n<7?[4,13,9,0][n-3]:0);
     }
-    if(id===13&&n===-1){
+    if(id===13&&!p.milkMelee&&n===-1){
       const t=age%S.milkEvery;
       if(t>=5&&t<13)return cel(8+Math.floor((t-5)/2),.49,-Math.max(0,12-t));
     }

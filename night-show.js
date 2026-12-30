@@ -238,8 +238,66 @@ const NightShow=(()=>{
     }
     c.restore();
   }
+  // Secondary motion belongs to the active form, including on the last
+  // stopped frame of a pursuit. Leave the contact point clear for the spark.
+  function formStrokes(c,g,i,p,form,grip){
+    const a=p.attack,id=p.id,ink=form.ink;
+    const jet=a==="rush"||a==="vanish"||p.chase;
+    const dt=p.age-(Balance.moves[a]?.[1]||0);
+    const landing=a==="groundSmash";
+    const strike=landing||["airLight","airMedium","airDrive","airKnee","airCrash","spike","meteor"].includes(a);
+    const arrival=!a&&p.airStage&&p.chased&&g.clock-p.rushAt<4;
+    const reveal=!a&&!p.y&&!p.walk&&!p.stun&&!p.guard&&NightFlow.phase(g,p,i);
+    let u;
+    if(grip)u=(grip.t-grip.pull+2)/(grip.release-grip.pull+6);
+    else if(jet)u=cap((p.chase?7-p.chase:p.age-1)/(a==="vanish"?14:10));
+    else if(strike)u=(dt+5)/13;
+    else if(arrival)u=.52+(g.clock-p.rushAt)*.1;
+    else if(reveal&&reveal.n>=0&&!reveal.out)u=reveal.progress;
+    if(!(u>0&&u<1))return;
+    c.save();c.translate(p.x,470-p.y);c.scale(p.dir,1);
+    const r=form.size*.55,wave=Math.sin(Math.PI*u);
+    const x=jet||arrival?-r*.66:landing?form.reach:grip?grip.x*.54:0;
+    const y=landing?-8:grip?-grip.h*.68:-r;
+    c.globalAlpha=wave*.80;
+    if(id===3){
+      // Three offset talon cuts.
+      for(let j=0;j<3;j++)blade(c,x+76+u*54,y-36+j*15,-144,jet?32:-85,6,j===1?"#fff":ink);
+    }else if(id===4){
+      // Loose primaries rotate as the wing folds.
+      for(let j=0;j<8;j++){
+        const angle=j*2.4+u*1.35;
+        c.save();c.translate(x+Math.cos(angle)*(r+53*u),y+Math.sin(angle)*(55+52*u));
+        c.rotate(angle+1.17);
+        c.beginPath();c.moveTo(-20,0);c.quadraticCurveTo(-3,-8,14,1);
+        c.quadraticCurveTo(-7,6,-20,0);c.fillStyle=j%3?"#fffae5":ink;c.fill();c.restore();
+      }
+    }else if(id===5){
+      for(let j=0;j<2;j++)slash(c,x,y,137-j*13,u*4.3+j*Math.PI,1.96,j?ink:"#fff0b5",5,landing?.34:.76);
+    }else if(id===8){
+      // A curling lariat and flecks thrown from the hooves.
+      slash(c,x,y,176,.34+u*4.5,4.2,ink,4,.52);
+      for(let j=0;j<8;j++)blade(c,x-j*15,landing?0:-38,-33,-(12+j*23%37)*wave,3,j%2?ink:"#fff4ca");
+    }else if(id===12){
+      for(let j=0;j<3;j++)rim(c,x-53*j*u,y+9*j,12+u*20,42+u*43, j===1?"#fff0be":ink,4,.35);
+    }else if(id===13){
+      for(let j=0;j<12;j++){
+        const angle=2.4*j,dx=Math.cos(angle),dy=Math.sin(angle);
+        const dist=r+57*u+j%3*12;
+        blade(c,x+dx*dist,y+dy*dist*.72,-dx*32,-dy*18,6,j%4?"#faffff":ink);
+      }
+    }else if(id===14){
+      for(let j=0;j<2;j++)rim(c,x,y,r*(.75+u*.44)+j*21,(landing?21:79)+j*12,j?"#fff0be":ink,7-j*4);
+    }
+    c.restore();
+  }
   function grappleTrail(c,g,i,p,ink){
     const grip=NightGrip.pair(g,i),a=p.attack;
+    const form=NightForms.profile(p);
+    if(form&&!g.scene){
+      ink=form.ink;
+      formStrokes(c,g,i,p,form,grip);
+    }
     if(!grip&&!NightGrip.power(a)&&a!=="burp")return;
     c.save();c.translate(p.x,470-p.y);c.scale(p.dir,1);
     if(grip){

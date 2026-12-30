@@ -6,7 +6,7 @@ const NightMotion=(()=>{
   const {moves,duration:D,stats:S}=B;
   const cels=typeof module!=="undefined"?require("./night-cels"):NightCels;
   const signature=typeof module!=="undefined"?require("./night-signature"):NightSignature;
-  const ink=k=>k==="pulse15"?148:/^(surge|grip|vault|recoil|turn|brave|star|shift|chain|burst|pulse|clinch|drive|hero|wild|plume|titan|visitor|reel|pocket|mount|cannon|morph)\d+$/.test(k)?53:0;
+  const ink=k=>k==="pulse15"?148:/^(latch|soar|flare|surge|grip|vault|recoil|turn|brave|star|shift|chain|burst|pulse|clinch|drive|hero|wild|plume|titan|visitor|reel|pocket|mount|cannon|morph)\d+$/.test(k)?53:0;
   // Rest choreography: drawing order, durations in ticks, height per drawing,
   // stride in world units, running heights and the two airborne beats.
   const actors=[
@@ -167,6 +167,7 @@ const NightMotion=(()=>{
       return cel(n,heights[n],.5,n===5?5:0);
     };
     if(key==="cannon13"){
+      if(p.milkMelee)return cel(p.guard||p.duck?2:0,p.guard||p.duck?173:191);
       const pulse=(D.cow-e.cow)%S.milkEvery;
       const n=e.cow<=12?16-Math.ceil(e.cow/3):pulse<5?Math.floor(pulse*.8):
         pulse<10?4+Math.floor((pulse-5)*.8):8+Math.floor((pulse-10)/2);

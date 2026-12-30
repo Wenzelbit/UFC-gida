@@ -149,7 +149,8 @@ const NightStage=(()=>{
     const secret=g.players.some(p=>p.effects.hide||p.buff==="ghost");
     const actors=secret?g.players.filter(p=>!p.effects.hide&&p.buff!=="ghost"):g.players;
     const bounds=actors.map(p=>{
-      const head=Math.max(height(p),p.attack==="upper"?268:0);
+      const reserveHead=p.big?32:p.horse?13:p.small?61:0;
+      const head=Math.max(height(p)+reserveHead,p.attack==="upper"?268:0);
       const apex=Math.max(0,Math.min(7,p.dy/Balance.stats.gravity));
       // Do not jump the lens back in when an aerial dash clamps velocity.
       const dash=g.events.findLast(e=>e.kind==="airDash"&&e.actor===p.id&&e.owner===g.players.indexOf(p)&&g.tick-e.tick<7);
@@ -171,6 +172,15 @@ const NightStage=(()=>{
     // Release the vertical headroom progressively through the dive.
     // Derive the previous apex from the strike, never from a cached frame.
     if(!quiet&&!secret&&!s&&!NightLab.settings.classic&&!NightLab.settings.bare){
+      // Include the lifted torso at the apex of a paired throw, even when
+      // the simulated feet have hardly left the ground yet.
+      for(let i=0;i<2;i++){
+        const grip=NightGrip.pair(g,i);
+        if(!grip||!NightForms.profile(grip.p)&&!NightForms.profile(grip.q))continue;
+        const {t,pull,release,h,q}=grip;
+        const arc=NightFlow.ease(t/pull)*NightFlow.ease((release+6-t)/6);
+        high=Math.max(high,250+arc*(h+.56*height(q)-250));
+      }
       const dive=g.events.findLast(e=>e.kind==="hit"&&e.attack==="airCrash"&&!e.blocked&&g.clock-e.time<10);
       if(dive){
         const top=dive.y-Balance.moves.airCrash[5]+Math.max(height(a),height(b));

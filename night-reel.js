@@ -15,18 +15,25 @@ const NightReel=(()=>{
   ];
   const forms=[5,8,3,4,12,13,14],first=21;
   const labels=["ПЬЯНЫЙ МАСТЕР","КОНЬ","КВАДРОБЕР","КУРИЦА-ГИГАНТ","МИНИ","МОЛОЧНЫЙ ПУЛЕМЁТ","ГИГАНТ"];
-  const hero=slot=>slot>=first?forms[slot-first]:slot===19?8:slot===20?14:slot;
-  const nextForm=slot=>slot>=first?first+(slot-first+1)%forms.length:
+  // Two follow-ups per transformation. Begin from an actual super, skill
+  // or low-health trigger so the same timer also covers the landing.
+  const duels=Drills.first+Drills.runs.length;
+  const isForm=n=>n>=first&&n<combos||n>=duels&&n<duels+2*forms.length;
+  const formIndex=n=>n>=duels?(n-duels)%forms.length:n-first;
+  const behind=n=>n>=duels+forms.length;
+  const exchange=n=>duels+formIndex(n)+(n>=duels&&!behind(n)?forms.length:0);
+  const hero=slot=>isForm(slot)?forms[formIndex(slot)]:slot===19?8:slot===20?14:slot;
+  const nextForm=slot=>isForm(slot)?(slot>=duels?duels+(behind(slot)?forms.length:0):first)+(formIndex(slot)+1)%forms.length:
     first+Math.max(0,forms.indexOf(hero(slot)));
   const slots=[0,1,2,3,4,5,6,7,8,19,9,10,11,12,13,14,20,15,16,17,18];
   const next=slot=>slots[(slots.indexOf(slot)+1)%slots.length];
-  const duration=slot=>slot>=Drills.first?Drills.runs[slot-Drills.first][1]:slot>=sky?188:slot>=common?91:slot>=combos?(slot===31?125:103):slot>=first?[216,354,216,216,216,204,216][slot-first]:slot===6?432:slot===8?360:slot===7?372:288;
+  const duration=slot=>slot>=duels?197:slot>=Drills.first?Drills.runs[slot-Drills.first][1]:slot>=sky?188:slot>=common?91:slot>=combos?(slot===31?125:103):slot>=first?[216,354,216,216,216,204,216][slot-first]:slot===6?432:slot===8?360:slot===7?372:288;
   function create(slot,opponent,arena,pick=5){
-    const id=slot>=combos?pick:hero(slot);
+    const id=slot>=combos&&!isForm(slot)?pick:hero(slot);
     const game=F.create(id,opponent,arena,0,7058);
     const [p,q]=game.players;
     game.intro=0;p.x=300;q.x=414;
-    if(slot>=combos){
+    if(slot>=combos&&!isForm(slot)){
       if(slot>=Drills.first)Drills.place(game,slot);
       else {
         const gap=slot>=sky?183:slot>=common?demos[slot-common][2]:148;
@@ -39,6 +46,10 @@ const NightReel=(()=>{
     if(id!==7)p.meter=F.balance.meter.limit;
     if(slot>=first){
       q.x=594;
+      if(slot>=duels){
+        const gap=behind(slot)?209:98;
+        p.x=480-gap/2;q.x=480+gap/2;game.power[0]=300;
+      }
       if(id===5)p.hp=F.balance.stats.demonHP;
       if(id===4){
         game.lab=true;
@@ -54,6 +65,10 @@ const NightReel=(()=>{
       // Start empty, actually take two blows and approach before cashing out.
       if(t<156)return [t>112&&Math.abs(q.x-p.x)>110?(p.dir>0?2:1):0,t===12||t===25?32:0];
       t-=156;
+    }
+    if(slot>=duels){
+      if(t===8&&id!==5)return commands(game,first+formIndex(slot));
+      return Drills.link(game,behind(slot)?3:2,id===4?56:47);
     }
     if(slot>=Drills.first)return Drills.commands(game,slot);
     if(slot>=sky){
@@ -101,6 +116,7 @@ const NightReel=(()=>{
     return [k,0];
   }
   function caption(slot,t,pick=5){
+    if(slot>=duels)return labels[formIndex(slot)]+"     "+Drills.runs[behind(slot)?11:10][0];
     if(slot>=Drills.first)return slot===Drills.first+2&&pick===10?"ДВА ПРЫЖКА С ОПОРЫ     W     D + W":Drills.runs[slot-Drills.first][0];
     if(slot>=sky)return "↑ ↑ ↑ ↑    "+(slot===sky?"SHIFT + E":"SHIFT + Q")+"    ← ← ←";
     if(slot>=common)return demos[slot-common][0];
@@ -159,6 +175,6 @@ const NightReel=(()=>{
     if(next==="groundSmash"&&p.dropFinish&&game.clock>p.dropFinish.until)return finish("ПОЗДНОЕ ДОБИВАНИЕ");
     if(!q.stun||!p.series||game.end)return finish("СЕРИЯ ПРЕРВАНА");
   }
-  return {air,trainable,lesson,judge,combos,common,sky,demos,hero,slots,next,forms,first,nextForm,duration,create,commands,caption};
+  return {duels,exchange,isForm,air,trainable,lesson,judge,combos,common,sky,demos,hero,slots,next,forms,first,nextForm,duration,create,commands,caption};
 })();
 if(typeof module!=="undefined")module.exports=NightReel;

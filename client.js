@@ -1666,7 +1666,10 @@ function render() {
   if(g.intro>90)g.players.forEach((p,i)=>{if(p.id===18)busArrival(p,i)});
   if(g.teams)g.teams.forEach((team,i)=>showAssist(g,team,i,false));
   const front=g.events.findLast(e=>e.kind==="hit" && g.tick-e.tick<7 && !e.rapid);
-  if(front?.owner===0 && g.players[0].attack){fighter(g.players[1],1);fighter(g.players[0],0);}
+  // A pursuit releases its attack before the contact stop. Keep Mini in
+  // front of the victim during that stop and the gaps between air hits.
+  const mini=g.players.findIndex(p=>p.small&&!p.stun&&(p.attack||p.airStage||p.chase));
+  if(mini===0||mini<0&&front?.owner===0&&g.players[0].attack){fighter(g.players[1],1);fighter(g.players[0],0);}
   else g.players.forEach(fighter);
   if(g.teams)g.teams.forEach((team,i)=>showAssist(g,team,i,true));
   g.players.forEach(mist);

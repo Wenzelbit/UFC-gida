@@ -89,13 +89,21 @@ async function check() {
     for(const id of [5,8,3,4,12,13,14]){
       await a.keyboard.press("Digit7");
       await a.waitForFunction(hero=>NightLab.presenting()&&g.ids[0]===hero&&
-        NightArt.images.has("morph"+hero)&&g.tick>1,id);
+        ["morph","flare","soar","latch"].every(k=>NightArt.images.has(k+hero))&&g.tick>1,id);
       await a.keyboard.press("p");
       await a.evaluate(()=>{
         const state=JSON.stringify(g);
         render();
         if(state!==JSON.stringify(g))throw Error("Drawing altered a transformation");
       });
+      if(id===5){
+        await a.keyboard.press("Enter");
+        await a.waitForFunction(()=>g.events.some(e=>e.kind==="hit"&&e.attack==="groundSmash"));
+        await a.keyboard.press("Enter");
+        await a.keyboard.press("Tab");
+        await a.waitForFunction(()=>g.events.some(e=>e.kind==="hit"&&e.attack==="spike"));
+        await a.keyboard.press("Tab");
+      }
     }
     await a.keyboard.press("t");
     await a.waitForFunction(()=>g?.training&&!NightLab.presenting()&&g.ids[0]===5);

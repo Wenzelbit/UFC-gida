@@ -156,6 +156,12 @@ const NightLab=(()=>{
   }
   function handle(code){
     if(online||!g?.training)return false;
+    if(reel&&NightReel.isForm(reel.slot)){
+      if(code==="Enter"){show(NightReel.exchange(reel.slot),false,reel.half);return true;}
+      if(code==="Tab"){reel.half=!reel.half;reel.skip=false;return true;}
+      if(code==="Digit5"){show(reel.slot,false,reel.half);return true;}
+      if(code==="Digit7"&&!maps.some(row=>row.includes(code))){show(NightReel.nextForm(reel.slot),false,reel.half);return true;}
+    }
     if(reel&&NightReel.trainable(reel.slot)){
       if(code==="Enter"){show(reel.slot,true,reel.half);return true;}
       if(code==="Tab"){reel.half=!reel.half;reel.skip=false;return true;}
@@ -316,11 +322,13 @@ const NightLab=(()=>{
       const {slot,loading}=reel,done=g.tick>=NightReel.duration(slot);
       const caption=NightReel.caption(slot,g.tick,g.players[0].id);
       label(loading?"ЗАГРУЗКА":caption,480,505,caption.length>30?11:13,"#fff1c8");
-      const help=NightReel.trainable(slot)?
+      const help=NightReel.isForm(slot)?
+        "ENTER   СМЕНИТЬ СЕРИЮ    7   ФОРМА    TAB   "+(reel.half?"0,5×":"1×")+"    5   ПОВТОР    T   ВЫХОД":
+        NightReel.trainable(slot)?
         "ENTER   ПОВТОРИ САМ    TAB   "+(reel.half?"0,5×":"1×")+"    "+(NightReel.air.includes(slot)?"0":"8")+"   ДАЛЬШЕ":
         slot>=NightDrills.first?"O   ДАЛЬШЕ    5   ЕЩЁ РАЗ    P   ПАУЗА    T   ВЫХОД":
         slot>=NightReel.combos?"8 СЕРИИ   9 ПРИЁМЫ   0 ВОЗДУХ   O ДВИЖЕНИЕ   T ВЫХОД":
-        slot>=NightReel.first?"5   ЕЩЁ РАЗ    7   ФОРМЫ    T   ВЫХОД":"5   ЕЩЁ РАЗ    6   ДАЛЬШЕ    T   ВЫХОД";
+        "5   ЕЩЁ РАЗ    6   ДАЛЬШЕ    T   ВЫХОД";
       label(held&&!done?"ПАУЗА    "+g.tick+"    •    P   ПРОДОЛЖИТЬ":help,480,524,12,"#a4efff");
       return;
     }

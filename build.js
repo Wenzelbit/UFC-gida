@@ -18,7 +18,15 @@ for(const [key,cells] of Object.entries(sheets)){
     throw Error("Atlas bounds "+key);
 }
 for(const id of require("./night-reel").forms){
-  if(sheets["morph"+id]?.length!==16)throw Error("Incomplete transformation "+id);
+  for(const type of ["morph","flare","latch","soar"]){
+    const key=type+id,frames=sheets[key];
+    if(frames?.length!==16)throw Error("Incomplete transformation "+key);
+    if(type==="morph")continue;
+    const guide=require("./night-guides")[key];
+    if(guide?.length!==16||frames.some((row,j)=>row.length!==6||
+       !guide[j].every(Number.isFinite)||!row.slice(4).every(n=>Number.isInteger(n)&&n>=0&&n<=100)))
+      throw Error("Missing anchors "+key);
+  }
 }
 for(const id of B.names.keys())for(const kind of ["chain","burst","star","brave","turn","vault","recoil","grip","surge",...([3,4,5,8,10,12,13,14].includes(id)?["shift"]:[])]){
   const frames=sheets[kind+id];
