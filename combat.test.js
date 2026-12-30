@@ -69,7 +69,8 @@ test("energy follows damage, holding guard cannot restore it, then break and re-
 test("full-second idle meter is small; whiffs do not grant hit credit",()=>{
   const a=setup(0,1,500),b=setup(0,1,500);
   tick(a,720);
-  for(let i=0;i<24;i++) {tick(b,1,16);tick(b,29);}
+  // Advancing jabs would eventually reach a stationary opponent.
+  for(let i=0;i<24;i++) {b.players[0].x=a.players[0].x;tick(b,1,16);tick(b,29);}
   assert.equal(a.players[0].meter,b.players[0].meter);
   assert.ok(a.players[0].meter-M.start<3);
   assert.equal(a.players[0].meter<100,true);

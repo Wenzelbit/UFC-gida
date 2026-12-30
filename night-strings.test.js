@@ -61,9 +61,11 @@ test("local three-light option remains compatible with every ending",()=>{
 });
 test("whiff, defense, hold, release and down input never manufacture an easy finish",()=>{
   for(const path of S.paths){
-    const guard=play(setup(5,135),t=>[tap(path,t,10),256]);
+    const defended=setup(5,135);
+    defended.players[1].buff="energy"; // Sustain guard through all six beats, including the low.
+    const guard=play(defended,t=>[tap(path,t,10),264]);
     assert.ok(guard.length&&guard.every(e=>e.blocked&&!e.finish));
-    assert.deepEqual(play(setup(5,391),t=>[tap(path,t,9),0]),[]);
+    assert.deepEqual(play(setup(5,530),t=>[tap(path,t,9),0]),[]);
     const held=play(setup(5,135),()=>[tap(path,0,1),0]);
     assert.equal(held.length,1);
     const g=setup(5,115);

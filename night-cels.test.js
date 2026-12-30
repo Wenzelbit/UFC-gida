@@ -40,7 +40,8 @@ test("four strings and three signature moves stay on new art on both sides, incl
         if(!frame)continue;
         const [sheet,index,h,pivot,lift,dx]=frame;
         const recovery=n===34&&p.age>=26;
-        assert.equal(sheet,(n<32||recovery?"chain":"burst")+id);
+        if(n<32)assert.ok(sheet==="chain"+id||sheet==="brave"+id);
+        else assert.equal(sheet,(recovery?"chain":"burst")+id);
         assert.ok(atlas[sheet]?.[index]&&h>65&&h<330&&pivot>0&&pivot<1&&Number.isFinite(dx+lift));
         if(held?.clock===g.clock)assert.deepEqual(frame,held.frame);
         held={clock:g.clock,frame};
@@ -58,7 +59,7 @@ test("four strings and three signature moves stay on new art on both sides, incl
     assert.ok(seen.size>=25,id+" unique drawings "+seen.size);
   }
 });
-test("miss and guard end the input route while the artist's recovery still plays",()=>{
+test("miss and guard preserve the input route through recovery without scoring a hit",()=>{
   for(const block of [false,true]){
     const g=Reel.create(28,8,4,5),[p,q]=g.players;
     q.x=p.x+(block?123:312);
@@ -67,7 +68,7 @@ test("miss and guard end the input route while the artist's recovery still plays
       const frame=C.pose(g,p,0,images,atlas);
       assert.equal(frame[0],"chain5");
     }
-    assert.equal(p.string,"");assert.equal(q.hp,100);
+    assert.equal(p.string,"");assert.equal(p.route,"L");assert.equal(q.hp,100);
     F.step(g,[0,0]);F.step(g,[0,0]);
     assert.equal(C.pose(g,p,0,images,atlas),undefined);
   }

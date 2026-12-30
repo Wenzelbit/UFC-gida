@@ -20,7 +20,7 @@ for(const [key,cells] of Object.entries(sheets)){
 for(const id of require("./night-reel").forms){
   if(sheets["morph"+id]?.length!==16)throw Error("Incomplete transformation "+id);
 }
-for(const id of B.names.keys())for(const kind of ["chain","burst"]){
+for(const id of B.names.keys())for(const kind of ["chain","burst","star","brave",...([3,4,5,8,10,12,13,14].includes(id)?["shift"]:[])]){
   const frames=sheets[kind+id];
   if(frames?.length!==16||frames.some(row=>row.length!==6||!row.slice(4).every(n=>Number.isInteger(n)&&n>=0&&n<=100)))
     throw Error("Incomplete combat drawings "+kind+id);
@@ -86,6 +86,6 @@ for (let i=0;i<10;i++) checkAsset("clip"+i+".wav");
 // Catch syntax errors and duplicate global bindings in classic browser scripts.
 new vm.Script(scripts.map(read).join("\n;\n"), { filename:"UFC-GIDA" });
 fs.mkdirSync(out, { recursive:true });
-for (const file of [...assets, "server.js", "start.bat", "OFL.txt", "MULTIPLAYER.md"])
+for (const file of [...assets, "server.js", "tournament.js", "start.bat", "OFL.txt", "MULTIPLAYER.md"])
   fs.copyFileSync(path.join(__dirname, file), path.join(out, file));
 console.log("UFC GIDA · " + assets.size + " assets · node dist/server.js");

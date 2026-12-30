@@ -32,6 +32,11 @@ async function check() {
       await a.waitForFunction(path=>NightLab.presenting()&&g.events.some(e=>
         e.kind==="hit"&&e.string===path&&e.finish===NightStrings.title(5,path)),path);
     }
+    for(const via of ["rush","vanish"]){
+      await a.keyboard.press("Digit0");
+      await a.waitForFunction(via=>NightLab.presenting()&&g.players[0].series?.route===via,via);
+      await a.waitForFunction(()=>g.events.some(e=>e.kind==="hit"&&e.attack==="spike")&&g.players[0].displayCount===8);
+    }
     for(const kind of ["meteor","rush","vanish"]){
       await a.keyboard.press("Digit9");
       await a.waitForFunction(kind=>g.events.some(e=>e.kind==="hit"&&e.attack===kind),kind);
@@ -70,7 +75,7 @@ async function check() {
           Fight.step(preview,NightReel.commands(preview,slot));
           const p=preview.players[0];
           if(!p.attack)continue;
-          if(!/^(chain|burst)5 /.test(NightArt.frameName(preview,p,0)))throw Error("Fallback drawing "+slot+" / "+t);
+          if(!/^(brave|chain|burst)5 /.test(NightArt.frameName(preview,p,0)))throw Error("Fallback drawing "+slot+" / "+t);
         }
       }
       for(let t=0;t<152;t++){
@@ -231,7 +236,7 @@ async function check() {
     await a.locator("#home").click();
     await b.waitForFunction(()=>!g && document.querySelector("#popup").open);
     assert.deepEqual(errors,[]);
-    console.log("19 fighters, 4 combo tapes, 3 shared moves, 7 transformations, 4 viewports, Moon handshake, arrows, F/Num8, both alt ultimates, quick match, synchronized hit and disconnect OK");
+    console.log("19 fighters, 4 combo tapes, both eight-hit chases, 3 shared moves, 7 transformations, 4 viewports, Moon handshake, arrows, F/Num8, both alt ultimates, quick match, synchronized hit and disconnect OK");
   } finally {
     await browser?.close();
     host.close();

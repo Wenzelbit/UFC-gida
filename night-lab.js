@@ -37,7 +37,7 @@ const NightLab=(()=>{
         b.onclick=()=>{b.textContent="Нажми клавишу";b.onkeydown=e=>{
           e.preventDefault();e.stopPropagation();
           if(e.code==="Escape")return paint();
-          if(maps.flat().includes(e.code)||/^(Key[TPYBHVUMGN]|Digit[123456789]|Period|BracketLeft|BracketRight|Enter|Tab)$/.test(e.code)){
+          if(maps.flat().includes(e.code)||/^(Key[TPYBHVUMGN]|Digit[0123456789]|Period|BracketLeft|BracketRight|Enter|Tab)$/.test(e.code)){
             hint.textContent="Клавиша занята игроком или тренировкой";return;
           }
           hint.textContent="";map[n]=e.code;save();paint();
@@ -154,13 +154,13 @@ const NightLab=(()=>{
   }
   function handle(code){
     if(online||!g?.training)return false;
-    if(/^Digit[56789]$/.test(code)){
+    if(/^Digit[056789]$/.test(code)){
       if(maps.some(row=>row.includes(code)))return false;
       const slot=reel?.slot??pick;
       const {combos,common,demos}=NightReel;
       const who=slot>=combos?pick:slot;
       const cycle=(first,size)=>slot>=first&&slot<first+size?first+(slot-first+1)%size:first;
-      show(code==="Digit9"?cycle(common,demos.length):
+      show(code==="Digit0"?cycle(NightReel.sky,2):code==="Digit9"?cycle(common,demos.length):
         code==="Digit8"?cycle(combos,NightStrings.paths.length):
         code==="Digit7"?NightReel.nextForm(who):
         code==="Digit6"?NightReel.next(who>=NightReel.first?NightReel.hero(who):who):slot);
@@ -269,7 +269,7 @@ const NightLab=(()=>{
       const {slot,loading}=reel,done=g.tick>=NightReel.duration(slot);
       const caption=NightReel.caption(slot,g.tick,g.players[0].id);
       label(loading?"ЗАГРУЗКА":caption,480,505,caption.length>30?11:13,"#fff1c8");
-      const help=slot>=NightReel.combos?"5 ПОВТОР   8 СЕРИИ   9 ПРИЁМЫ   T ВЫХОД":
+      const help=slot>=NightReel.combos?"8 СЕРИИ   9 ПРИЁМЫ   0 ВОЗДУХ   T ВЫХОД":
         slot>=NightReel.first?"5   ЕЩЁ РАЗ    7   ФОРМЫ    T   ВЫХОД":"5   ЕЩЁ РАЗ    6   ДАЛЬШЕ    T   ВЫХОД";
       label(held&&!done?"ПАУЗА    "+g.tick+"    •    P   ПРОДОЛЖИТЬ":help,480,524,12,"#a4efff");
       return;

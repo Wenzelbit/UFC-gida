@@ -90,6 +90,35 @@ function createDuel(B,{emit,notice,apply,heal,spend,funded,inside,explain,cancel
     const projectile=g.clock-(p.shotConfirm??-100)<=9&&q.stun;
     if(p.prayer||p.spin||p.effects.hide||p.effects.summon||p.effects.burst||p.effects.cow||p.effects.ice||p.dashLeft)return false;
     if(p.series?.stringEnd&&a)return false;
+    const rising=p.route==="HHHH"&&p.stringId===p.attackId&&a;
+    const seek=(k&512)&&(edge&3072)?(edge&2048?"rush":"vanish"):"";
+    // A fast player may already have tapped the fourth heavy during the
+    // second wind-up. Do not turn that queued launch into a neutral special.
+    const queuedLaunch=a&&p.stringId===p.attackId&&/^H{1,3}$/.test(p.route)&&
+      p.route.length+p.inputs.length===4&&p.inputs.every(e=>(e.cmd&~3)===32);
+    if(seek&&(queuedLaunch||rising&&!p.contact&&p.age<=B.motion(a).last)){
+      p.transfer=seek;p.pressed&=~3072;return false;
+    }
+    if(p.transfer&&(edge&16)){
+      p.airQueue=Math.min(3,(p.airQueue||0)+1);p.pressed&=~16;
+    }
+    if(rising&&p.contact?.outcome==="clean"&&p.age-c.age<=15&&q.stun&&q.hp&&!q.effects.breakFree&&
+      p.series&&!p.series.route&&!p.horse&&!p.big&&!p.stun&&(seek||p.transfer)){
+      const style=seek||p.transfer,airQueue=p.airQueue||0;p.transfer=null;p.airQueue=0;
+      if(style==="rush"&&!funded(p,18)){notice(g,i,"Подлёт · 18 энергии",false,32);return true;}
+      const queued=p.edges;
+      if(change(g,i,style,style==="vanish"?100:0)){
+        if(style==="rush")spend(p,18);
+        p.edges=queued;p.airQueue=airQueue;p.series.route=style;p.series.takeoff=p.series.count;
+        p.rushed=style==="rush";p.vanished=!p.rushed;
+        p.dx=p.dy=0;
+        return true;
+      }
+    }
+    if(p.series?.route&&a===p.series.route){
+      if(edge&16)p.airQueue=Math.min(3,(p.airQueue||0)+1);
+      return false;
+    }
     if((k&256)&&(edge&4096)&&!p.y&&!p.lock&&!a){
       pulse(g,i);return true;
     }
@@ -161,10 +190,10 @@ function createDuel(B,{emit,notice,apply,heal,spend,funded,inside,explain,cancel
     }
     if(a==="rush"){
       if(t>=5){
-        const dx=(q.x-p.x)*p.dir,dy=q.y+54-p.y;
+        const dx=(q.x-p.x)*p.dir,dy=q.y+(p.series?.route?18:54)-p.y;
         const vx=Math.min(25,11+(t-5)*2);
         p.dx=clamp(dx-92,0,vx)*p.dir;
-        p.dy=clamp(dy*.28,-18,18);
+        p.dy=p.series?.route?clamp(dy*.48,-23,27):clamp(dy*.28,-18,18);
         if(t===5)emit(g,"jet",i,{direction:p.dir,y:p.y});
         if(t>=8&&(dx<0||t>=39)){stop(p,11);p.dx*=.25;return true;}
       }
@@ -175,8 +204,9 @@ function createDuel(B,{emit,notice,apply,heal,spend,funded,inside,explain,cancel
         q.x=clamp(q.x,S.left+(d<0?100:0),S.right-(d>0?100:0));
         p.x=q.x+d*100;p.y=q.y;p.dx=p.dy=0;p.dir=-d;
         emit(g,"returnStrike",i,{y:p.y,direction:p.dir});
-        if(g.spark[i]&&k&1024){stop(p);return true;}
+        if(g.spark[i]&&k&1024&&!p.series?.route){stop(p);return true;}
       }
+      if(t>=10&&p.series?.route)p.dy=q.dy;
     }else if(a==="overhead"||a==="grapple"||a==="meteor"||a==="relay"){
       const start=a==="grapple"?6:a==="meteor"?3:a==="relay"?1:11;
       if(t>=start&&t<B.moves[a][1]){
@@ -245,6 +275,13 @@ function createDuel(B,{emit,notice,apply,heal,spend,funded,inside,explain,cancel
     if(blocked&&q.y){q.flyUsed=q.vanished=q.rushed=false;}
     if(clean&&o.source!==undefined&&!o.assist&&!o.ultimate&&!o.mode?.match(/pool|pulse|trap|bomb|drop/))p.shotConfirm=g.clock;
     if(!clean&&!blocked)return;
+    if(clean&&a===p.series?.route&&!q.effects.breakFree){
+      stop(p);p.y=Math.max(22,q.y);p.dy=q.dy=7.6;p.dx=p.dir*2.4;q.dx=p.dir*2;
+      p.chased=p.flyUsed=true;p.airStage=1;p.rushAt=g.clock;
+      apply(q,"stun",24);q.stun=q.effects.stun;
+      emit(g,"pursuit",i,{y:p.y,direction:p.dir});
+      return;
+    }
     if(a==="rush"&&p.attack===a){
       if(blocked){
         rebound(p,-p.dir);if(g.spark[i]){p.lock=1;p.dx*=.25;}

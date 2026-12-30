@@ -3,6 +3,7 @@ const fs = require("node:fs");
 const crypto = require("node:crypto");
 const Fight = require("./fight");
 const Shift = require("./night-shift");
+const {tournament} = require("./tournament");
 
 const types = {
   html: "text/html; charset=utf-8",
@@ -48,7 +49,7 @@ function send(c, data) {
 
 // Each process owns its rooms. For testing, use a short deadline or a shorter bout.
 function createServer({ fight = Fight, waitMs = 300000, rematchMs = 120000,
-  idleMs = 45000, pingMs = 10000, inactiveMs = 300000 } = {}) {
+  cupInterval = 6000, idleMs = 45000, pingMs = 10000, inactiveMs = 300000 } = {}) {
   const rooms = new Map(), queue = new Set(), peers = new Map(), tokens = new Map();
 
   function directory() {
@@ -59,6 +60,7 @@ function createServer({ fight = Fight, waitMs = 300000, rematchMs = 120000,
         players: Math.min(seats, r.clients.length), maxPlayers: seats,
         spectators: Math.max(0, r.clients.length - seats), maxSpectators,
         status: !r.game ? "waiting" : r.game.done ? "finished" : "playing",
+        ...r.cup?.descriptor(),
       })),
     };
   }
@@ -74,6 +76,12 @@ function createServer({ fight = Fight, waitMs = 300000, rematchMs = 120000,
   }
   function disconnect(c, error = "Игрок вышел. Комната закрыта.") {
     if (!tokens.has(c.token)) return;
+    if(c.room?.cup){
+      const r=c.room;
+      r.cup.leave(c);
+      if(!r.clients.length)rooms.delete(r.code);
+      return forget(c,error);
+    }
     if (c.room && c.seat < seats) return closeRoom(c.room, error);
     if (c.room) c.room.clients = c.room.clients.filter(p => p !== c);
     forget(c, error);
@@ -138,7 +146,7 @@ function createServer({ fight = Fight, waitMs = 300000, rematchMs = 120000,
     const fail = error => res.end(frame({ error }));
     const mode = params.get("mode") || (params.get("code") ? "join" : "create");
     const peer = params.get("peer"), code = params.get("code");
-    if (!["queue", "join", "create", "play", "watch"].includes(mode))
+    if (!["queue", "join", "create", "play", "watch", "cup"].includes(mode))
       return fail("Неизвестный режим сети.");
     // Old /stream?id=...&arena=...&code=... clients still work without peer.
     if ((params.has("mode") || peer !== null) && !/^[\w-]{12,80}$/.test(peer || ""))
@@ -149,21 +157,34 @@ function createServer({ fight = Fight, waitMs = 300000, rematchMs = 120000,
       return fail("Боец не найден. Обновите страницу.");
     const team=params.has("team")?params.get("team").split(",").map(Number):null;
     if(team&&(!Shift.valid(team)||team[0]!==id))return fail("Проверь состав команды");
+    if(mode==="cup"&&team)return fail("Турнир проходит в формате один на один.");
     let room;
-    if (mode === "queue" || mode === "create") {
+    if (mode === "queue" || mode === "create" || mode==="cup") {
       if (rooms.size >= maxRooms || (mode === "queue" && queue.size >= maxRooms * seats))
         return fail("Все комнаты заняты. Попробуйте позже.");
     } else {
       room = rooms.get(code);
       if (!room) return fail("Комната не найдена. Проверьте код или обновите список.");
+      if(room.cup){
+        const {players,spectators,status}=room.cup.descriptor();
+        if(team)return fail("Для участия выбери одного бойца.");
+        if(status==="finished")return fail("Турнир уже окончен.");
+        if(room.cup.waiting()){
+          if(mode==="watch")return fail("Жеребьёвка ещё не прошла.");
+          if(players>=8)return fail("Все восемь мест заняты.");
+        }else if(mode==="play"||spectators>=maxSpectators)
+          return fail("Набор закрыт или нет мест для зрителей.");
+      }else{
       if (!room.game && room.trio!==!!team)return fail(room.trio?"Здесь играют 3×3. Выбери команду в разделе Смена":"Здесь играют дуэль");
       if (room.game?.done) return fail("Матч уже завершён.");
       if (mode === "play" && room.game) return fail("Место уже занято. Можно смотреть бой.");
       if (mode === "watch" && !room.game) return fail("Матч ещё не начался.");
       if (room.clients.length >= seats + maxSpectators) return fail("Комната заполнена.");
+      }
     }
     const now = performance.now();
     const c = {
+      nick:(params.get("nick")||"").replace(/[\p{C}\s]+/gu," ").trim().slice(0,16)||fight.names[id],
       res, team, id, peer, token: crypto.randomUUID(), seq: 0, joined: now, seen: now, ping: now,
       arena: /^[0-6]$/.test(params.get("arena")) ? Number(params.get("arena")) : 4,
     };
@@ -178,11 +199,14 @@ function createServer({ fight = Fight, waitMs = 300000, rematchMs = 120000,
         const name = (params.get("name") || "").replace(/[\p{C}\s]+/gu, " ").trim().slice(0, 32);
         room = roomFor(c, name, params.get("visibility") === "public");
       }
-      enter(room, c);
+      if(mode==="cup")room.cup=tournament(room,{send,start,interval:cupInterval});
+      if(room.cup)room.cup.enter(c);
+      else enter(room,c);
     }
   }
   function input(req, res, params) {
-    const c = tokens.get(req.headers["x-player"]), r = c?.room;
+    const c = tokens.get(req.headers["x-player"]), r = c?.room?.cup ? c.bout : c?.room;
+    if (r?.match && params.get("bout")!==String(r.serial))return res.writeHead(409).end();
     if (!r || r.code !== params.get("code") || c.seat >= seats)
       return res.writeHead(404).end();
     const n = Number(params.get("n")), k = Number(params.get("k"));
@@ -229,6 +253,11 @@ function createServer({ fight = Fight, waitMs = 300000, rematchMs = 120000,
     if (req.method === "POST") {
       if (pathname === "/input") return input(req, res, searchParams);
       const c = tokens.get(req.headers["x-player"]);
+      if(pathname==="/cup"){
+        if(!c?.room?.cup)return res.writeHead(404).end();
+        c.seen=performance.now();
+        return res.writeHead(c.room.cup.command(c,searchParams.get("action"))?204:409).end();
+      }
       if (pathname === "/leave") {
         // The EventSource may have closed before this request arrived.
         if (c) disconnect(c);
@@ -257,6 +286,11 @@ function createServer({ fight = Fight, waitMs = 300000, rematchMs = 120000,
     for (const c of queue)
       if (now - c.joined >= waitMs) forget(c, "Время поиска истекло. Попробуйте ещё раз.");
     for (const r of rooms.values()) {
+      if(r.cup){
+        if(r.cup.finished&&now-r.last>=rematchMs)closeRoom(r,"Турнир окончен.");
+        else if(r.cup.waiting()&&now-r.last>=waitMs)closeRoom(r,"Время сбора игроков истекло.");
+        continue;
+      }
       if (!r.game && now - r.last >= waitMs) closeRoom(r, "Время ожидания соперника истекло.");
       else if (r.game?.done && now - r.last >= rematchMs)
         closeRoom(r, "Время ожидания реванша истекло.");
@@ -282,8 +316,8 @@ function createServer({ fight = Fight, waitMs = 300000, rematchMs = 120000,
     last = now;
     const steps = Math.floor(bank / dt);
     bank -= steps * dt;
-    if (steps) for (const r of rooms.values()) {
-      if (!r.game || r.game.done) continue;
+    function updateFight(r){
+      if (!r.game || r.game.done) return;
       for (let i = 0; i < steps && !r.game.done; i++) {
         for(const [i,q] of r.queue.entries()){
           while(q.length>1 && performance.now()-q[0][2]>220)q.shift();
@@ -297,6 +331,10 @@ function createServer({ fight = Fight, waitMs = 300000, rematchMs = 120000,
       }
       if (r.game.done) r.last = now;
       broadcast(r);
+    }
+    if(steps)for(const r of rooms.values()){
+      if(r.cup)r.cup.tick(now,updateFight);
+      else updateFight(r);
     }
     if (now >= nextCheck) {
       nextCheck = now + 100;

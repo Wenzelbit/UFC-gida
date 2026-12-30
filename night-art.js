@@ -135,7 +135,7 @@ const NightArt=(()=>{
   }
   function extended(g,p,i) {
     const morph=images.has("morph"+p.id)&&NightFlow.phase(g,p,i);
-    const drawing=NightFlow.change(g,p,i,images)||(!morph&&NightCels.pose(g,p,i,images,atlas))||
+    const drawing=NightSpotlight.pose(g,p,i,images)||NightFlow.change(g,p,i,images)||(!morph&&NightCels.pose(g,p,i,images,atlas))||
       (!morph&&NightStyle.pose(g,p,images))||
       NightFlow.bridge(g,p,i,images)||
       (!morph&&NightSignature.pose(g,p,i,images))||NightMotion.pose(g,p,i,images);
@@ -498,6 +498,7 @@ const NightArt=(()=>{
     const tip=NightMotion.contact(g,p,i,drawing,atlas[k][n]);
     let left=dx-pivot*dw+(tip?.offset||0);
     const top=1-h-lift;
+    if(!NightLab.settings.bare&&!NightStage.minimal())NightSpotlight.sweep(c,p,drawing,left,top,dw,h);
     if(!p.hp||p.knocked||p.stun||p.horse){
       const room=p.dir===1?p.x:960-p.x;
       left=clip(left,3-room,957-room-dw);
@@ -575,7 +576,8 @@ const NightArt=(()=>{
   function helper(c,g,p,t){
     if(!images.has("extraa")||NightLab.settings.classic)return false;
     if(images.has("visitor10")){
-      const [k,n,dh,pivot,lift]=NightMotion.visitor(p,t);
+      const [,n,dh,pivot,lift]=NightMotion.visitor(p,t);
+      const k=images.has("shift10")?"shift10":"visitor10";
       const [,,w,h]=atlas[k][n],dw=w*dh/h;
       c.imageSmoothingEnabled=true;
       c.drawImage(costume(k,n,g.arena,false,p.helper.dir),-dw*pivot,-dh-lift,dw,dh);

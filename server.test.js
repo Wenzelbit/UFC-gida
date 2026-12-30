@@ -233,3 +233,65 @@ test("abandoned fight closes even if both tabs remain open; a spectator cannot k
     assert.match((await c.until(m => m.error)).error, /бездействия/);
   assert.deepEqual(await directory(), { rooms: [], queue: 0 });
 });
+
+
+test("draw distributes byes, without empty pairs or duplicate entrants, from 2 through 8",()=>{
+  const {draw}=require("./tournament");
+  for(let n=2;n<=8;n++){
+    const ids=Array.from({length:n},(_,i)=>i+1),rounds=draw(ids,()=>0);
+    const pairs=rounds[0].map(m=>m.players);
+    assert.deepEqual(pairs.flat().filter(Boolean).sort(),ids);
+    assert.ok(pairs.every(([a])=>!!a));
+    assert.equal(pairs.flat().filter(x=>!x).length,2**Math.ceil(Math.log2(n))-n);
+    assert.equal(rounds.at(-1)[0].goal,3);
+  }
+  assert.throws(()=>draw([1]));assert.throws(()=>draw(Array(9).fill(1)));
+});
+const fastCup={...Fight,create(a,b){
+  const g=Fight.create(a,b,4,0,1234);g.intro=0;return g;
+},step(g){if(++g.tick===5){g.winner=0;g.wins=[2,0];g.done=true;}}};
+test("eight separate clients play four concurrent quarterfinals, semis and first to three final",timeout,async t=>{
+  const {stream,directory,post}=await fixture(t,{fight:fastCup,cupInterval:45});
+  const host=await stream(0,"cup",{visibility:"public"}),code=host.code;
+  const users=[host];
+  for(let i=1;i<8;i++)users.push(await stream(i,"join",{code,nick:"Test "+i}));
+  assert.match((await stream(8,"join",{code})).error,/заняты/);
+  const ad=(await directory()).rooms[0];
+  assert.ok(ad.cup);assert.equal(ad.players,8);assert.equal(ad.maxPlayers,8);
+  assert.equal((await post("/cup?action=draw",users[1].token)).status,409);
+  assert.equal((await post("/cup?action=draw",host.token)).status,204);
+  assert.equal((await post("/cup?action=draw",host.token)).status,409);
+  const spec=await stream(9,"watch",{code});
+  const live=(await spec.until(m=>m.cup?.games.filter(v=>v.state==="playing").length===4)).cup;
+  assert.equal(live.you,0);assert.equal(live.seat,2);
+  assert.ok(!JSON.stringify(live).includes(host.token));
+  const result=await Promise.all([...users,spec].map(async u=>(await u.until(m=>m.cup?.status==="finished")).cup));
+  for(const board of result){
+    assert.equal(board.games.length,7);
+    for(const [i,pair] of board.games.entries()){
+      assert.deepEqual(pair.wins,[i===6?3:2,0]);assert.equal(pair.winner,pair.players[0]);
+    }
+    assert.equal(board.champion,board.games[0].players[0]);
+  }
+});
+test("private cup transfers organizer and forfeits only the disconnected player's series",timeout,async t=>{
+  const {stream,directory,post}=await fixture(t,{cupInterval:40});
+  const host=await stream(1,"cup"),code=host.code;
+  assert.equal((await post("/cup?action=draw",host.token)).status,409);
+  const a=await stream(2,"join",{code}),b=await stream(3,"play",{code});
+  assert.equal((await directory()).rooms.length,0);
+  await post("/leave",host.token);
+  const status=(await a.until(m=>m.cup?.host)).cup;
+  assert.equal(status.roster.length,2);
+  await post("/cup?action=draw",a.token);
+  const live=(await a.until(m=>m.cup?.serial)).cup;
+  assert.equal((await a.input(1,16)).status,409);
+  assert.equal((await post("/input?code="+code+"&k=16&n=1&bout="+live.serial,a.token)).status,204);
+  const v=await stream(4,"watch",{code});
+  assert.equal((await post("/cup?action=0-0",v.token)).status,204);
+  await v.nextGame();
+  assert.equal((await post("/input?code="+code+"&k=16&n=1&bout="+live.serial,v.token)).status,404);
+  await post("/leave",b.token);
+  const board=(await a.until(m=>m.cup?.status==="finished")).cup;
+  assert.equal(board.champion,live.you);assert.equal(board.games[0].state,"walkover");
+});

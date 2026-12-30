@@ -812,8 +812,9 @@ function reset() {
   selectArena();
   ctx.clearRect(0, 0, 960, 540);
 }
-$("#home").onclick = $("#leave").onclick = reset;
+$("#home").onclick = $("#leave").onclick = ()=>online?.bout&&seat===2?online.grid():reset();
 function pause() {
+  if(online?.bout&&seat===2)return online.grid();
   if (!g || g.done || popup.open) return;
   taps = [0, 0];
   keys = [0, 0];
@@ -822,7 +823,7 @@ function pause() {
   dialog(
     online ? "ВЫЙТИ ИЗ БОЯ?" : "ПАУЗА",
     online
-      ? "Сетевой матч продолжается. Выход игрока закроет комнату."
+      ? online.bout?"Выход из турнирной серии отдаст победу сопернику.":"Сетевой матч продолжается. Выход игрока закроет комнату."
       : "Ночная смена",
     "ПРОДОЛЖИТЬ",
     () => (paused = false),
@@ -848,6 +849,7 @@ function send(again = false,clear=false) {
   fetch(
     "/input?code=" +
       code +
+      (online.bout?"&bout="+online.bout:"") +
       "&n=" +
       ++seq +
       "&k=" +
@@ -1005,13 +1007,17 @@ function network(order) {
   }
   token=null;
   window.Lobby.open({
-    pick,arena,team:order?.[0],
+    pick,arena,team:order?.[0],portrait:id=>heads[id],
     onMatch({online: stream,seat: s,code: c,token: t,game}) {
       sent.length=0;online=stream;seat=s;code=c;token=t;seq=0;
       taps=[0,0];keys=[0,0];
       snapshot(game);
     },
     onGame:snapshot,
+    onGrid(){
+      online=null;
+      reset();
+    },
     onError(reason) {reset();dialog("СЕТЕВАЯ ИГРА",reason);}
   });
 }
@@ -1537,7 +1543,8 @@ function hud() {
     c.drawImage(heads[p.id],12,28,80,80);
     c.restore();
     const who=online?(seat===i?"ВЫ":"P"+(i+1)):g.training&&i&&mode!==1?"МАНЕКЕН":!mode&&i?"ИИ":"P"+(i+1);
-    text(Fight.names[p.id]+"  /  "+who,45,17,"#fff",76);
+    const name=online?.names?online.names[i].slice(0,12):Fight.names[p.id];
+    text(name+"  /  "+who,45,name.length>10?14:17,"#fff",76);
     for(let j=0;j<2;j++)label("◆",(i?540:420)+(i?1:-1)*20*j,44,16,j<g.wins[i]?"#ffcd42":"#a69fb0");
     text(Math.ceil(p.hp)+" HP"+(p.horse?"   КОНЬ +"+Math.ceil(p.horse):""),64,13,"white",75);
     if(passive){
@@ -1598,12 +1605,15 @@ function hud() {
     }
   });
   label(g.training?"∞":String(Math.ceil(g.time/Fight.hz)).padStart(2,"0"),480,76,45,"#ffda68");
-  label(review?(review.hold?"ПАУЗА":review.rate+"×")+"    "+review.at+" / "+tape.frames.length:playback?"ДЕМО    •    ENTER   ИГРАТЬ":online?"КОМНАТА "+code+(seat===2?"   •   ЗРИТЕЛЬ":""):g.training?"ТРЕНИРОВКА":"РАУНД "+g.number,480,22,14);
+  label(review?(review.hold?"ПАУЗА":review.rate+"×")+"    "+review.at+" / "+tape.frames.length:playback?"ДЕМО    •    ENTER   ИГРАТЬ":online?(online.title||"КОМНАТА "+code)+(seat===2?"   •   ЗРИТЕЛЬ":""):g.training?"ТРЕНИРОВКА":"РАУНД "+g.number,480,22,14);
   const local=g.players[online&&seat===1?1:0];
-  const p=mode===1 && !online?g.players.find(p=>p.follow || p.chase || p.airStage)||local:local;
+  const p=mode===1 && !online?g.players.find(p=>p.follow || p.chase || p.airStage || p.route==="HHHH"&&p.contact?.outcome==="clean")||local:local;
   const second=mode===1 && !online && p===g.players[1];
   let cue="";
-  if(p.follow && p.energy<Balance.stats.chaseCost && p.buff!=="energy")cue="МАЛО ЭНЕРГИИ";
+  if(p.route==="HHHH"&&p.attackId===p.stringId&&p.contact?.outcome==="clean"&&p.age-p.contact.age<=15)
+    cue=second?"NUM ENTER + 3 / 6":"SHIFT + E / Q   ПОГОНЯ";
+  else if(p.series?.route&&p.airStage)cue=second?"N1   N1   N1":"← ← ←   ВОЗДУХ";
+  else if(p.follow && p.energy<Balance.stats.chaseCost && p.buff!=="energy")cue="МАЛО ЭНЕРГИИ";
   else if(Fight.canFollow(p))cue=(second?"I":"W")+"   ПОГОНЯ";
   else if(p.chase || p.airStage===1)cue=(second?"NUM 1":"←")+"   УДАР В ВОЗДУХЕ";
   else if(p.airStage===2)cue=p.attack==="airLight"?(second?"N2    /    N4":"↑    /    →")+"   ДАЛЬШЕ":(second?"NUM 4":"→")+"   ВНИЗ   /   ВПЕРЁД";
@@ -1833,7 +1843,7 @@ function loop(now) {
   }
   if (g) {
     render();
-    if (g.done && !started && !review) {
+    if (g.done && !started && !review && !online?.bout) {
       saveTape();
       started = true;
       paused = false;

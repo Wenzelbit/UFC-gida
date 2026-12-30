@@ -39,6 +39,20 @@ const NightLens=(()=>{
         dy+=rise[id]*slide;
         zoom+=.11*gate(t,20,29,31,39);
       }
+      // Pull up with the launcher, then travel across the line of action
+      // when the chase changes sides. The stage still clamps the framing.
+      const up=recent(g,e=>e.kind==="launcher",32);
+      if(up){
+        const t=g.tick-up.tick,w=gate(t,0,9,16,32);
+        dy+=w*11;zoom+=.095*gate(t,-1,3,5,12)-.06*w;
+        lead+=w*up.direction*22;
+      }
+      const cross=recent(g,e=>e.kind==="returnStrike",16);
+      if(cross){
+        const t=g.tick-cross.tick;
+        lead+=cross.direction*gate(t,-1,3,6,16)*39;
+        zoom+=.084*gate(t,0,5,8,16);
+      }
       const dash=g.players.find(p=>p.fly||p.chase||p.dashLeft||p.attack==="rush"&&!p.hit);
       if(dash){
         const dir=dash.dashLeft?dash.dashDir:dash.fly?dash.flyDir:dash.dir;
@@ -148,6 +162,20 @@ const NightLens=(()=>{
   function shutter(c,g){
     if(off())return;
     const s=g.scene,hit=recent(g,finisher,20);
+    const cast=recent(g,e=>e.kind==="ultimate",40);
+    if(!s&&!hit&&cast){
+      const u=g.tick-cast.tick,alpha=gate(u,-1,4,22,40);
+      c.save();
+      screen(c);
+      c.globalAlpha=alpha;
+      const light=c.createRadialGradient(480,307,115,480,307,540);
+      light.addColorStop(0,"#0a032400");light.addColorStop(1,"#09021e9b");
+      c.fillStyle=light;c.fillRect(0,0,960,540);
+      c.fillStyle="#090618";c.fillRect(0,0,960,31*alpha);c.fillRect(0,540-59*alpha,960,59*alpha);
+      const ink=heroColor(cast.actor);
+      blade(c,0,539-59*alpha,560,-1,2.4,ink);blade(c,960,31*alpha,-580,2,2,ink);
+      c.restore();
+    }
     const t=s?s.age:hit?g.tick-hit.tick:-1;
     if(t<0)return;
     const amount=s?gate(t,s.duration-39,s.duration-14,s.duration,s.duration+1):

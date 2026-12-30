@@ -236,6 +236,7 @@ const NightShow=(()=>{
       live.push({...cut,i,image,d:cut.direction,t,duration});
     }
     if(!live.length)return false;
+    if(live.length===1&&NightSpotlight.cut(c,g,live[0]))return true;
     for(const {i,image,id,d,t,row,name,duration} of live){
       const pair=live.length>1,full=!!g.scene,ink=palette[id];
       const u=t/duration;

@@ -346,6 +346,7 @@ const Fight = (() => {
     p.inputs=[];p.intent=null;p.attackId++;p.contact=null;p.meter=0;g.used[i]=true;apply(p,"ultLock",M.lock);
     p.dir=q.x>=p.x?1:-1; p.smoking=false; p.guard=p.duck=false;p.buffer=0;
     notice(g,i,name,true,p.id===11?D.hide:86); emit(g,"ultimate",i,{name,direction:p.dir});
+    p.superAt=g.tick;
     if (alt) {
       if (p.id===8) p.horse=S.horseHP;
       else p.big=D.giant;
@@ -425,7 +426,7 @@ const Fight = (() => {
   // Match edges are sampled even while actors are frozen. Store modifiers with
   // each edge so a released down key cannot turn an uppercut into a punch.
   function forget(p) {
-    p.string="";
+    p.string=p.route="";p.transfer=null;p.airQueue=0;
     p.edges=[];p.inputs=[];p.intent=null;
     p.motion=p.forward=p.tapTicks=p.buffer=p.cmd=0;
     p.precise=p.kickAt=p.guardAt=-100;
@@ -458,7 +459,11 @@ const Fight = (() => {
   const grounded=["jab","body","upper","kick","low","sweep"];
   function decode(p,cmd) {
     if(p.y||p.dy){
-      if(cmd&16)return "airLight";
+      if(cmd&16){
+        if(p.airStage===2&&p.attack==="airMedium")return "spike";
+        if(p.airStage===2&&p.attack==="airLight")return "airMedium";
+        return "airLight";
+      }
       if(cmd&32)return "airMedium";
       return (cmd&64)&&p.airStage===2?"spike":"air";
     }
@@ -487,15 +492,18 @@ const Fight = (() => {
     }
     while(p.inputs.length && g.clock-p.inputs[0].time>=L.buffer) {
       // A repeated tap during wind-up can wait for this specific hit.
-      if(Strings.pending(p,p.inputs[0].cmd) &&
-          (p.contact?p.contact.outcome==="clean"&&p.age-p.contact.age<=3:p.age<=B.motion(p.attack).last))break;
+      if(Strings.pending(p,p.inputs[0].cmd)&&p.age<=B.motion(p.attack).last+4)break;
+      if(p.airStage&&p.inputs[0].cmd&16&&["airLight","airMedium"].includes(p.attack)&&p.age<=10)break;
       const entry=p.inputs.shift();explain(g,p,decode(p,entry.cmd),"Окно закрыто");
     }
   }
   function inputAttack(g,i,k,press) {
     const p=g.players[i],q=g.players[1-i];
     if(p.attack && ++p.age>=moves[p.attack][2]){
-      p.attack="";p.string="";p.contact=null;p.advance=null;p.finishWindow=p.airStage=0;
+      p.attack="";p.route=p.string="";p.contact=null;p.transfer=null;p.airQueue=0;p.advance=null;p.finishWindow=p.airStage=0;
+    }
+    if(p.airStage&&p.airQueue){
+      while(p.airQueue>0){p.inputs.push({cmd:16,time:g.clock,tick:g.tick});p.airQueue--;}
     }
     buffer(g,p,k,press);
     if(!p.inputs.length || p.guard || p.lock || p.fly>L.fly.travel.length-L.fly.cancel)return;
@@ -505,10 +513,11 @@ const Fight = (() => {
     const dt=p.age-(p.contact?.age??p.age),simple=g.simple?.[i];
     const path=Strings.pending(p,cmd);
     if(path){
-      if(!p.contact || dt<3)return;
-      if(!confirmed || !q.stun || p.series?.count!==path.length-1 || dt>10){
-        p.inputs.shift();return;
-      }
+      // Misses and blocks may continue choreography, never the damage count.
+      // Let the entire live hitbox finish before cancelling a whiff.
+      const beat=p.age-(p.contact?.age??B.motion(from).last);
+      if(beat<(confirmed?3:p.contact?5:1))return;
+      if(beat>11){p.inputs.shift();return;}
       name=Strings.next(p.id,path,simple);
       auto=!!simple || (path!=="LL" && path!=="LLH");
     }else if(p.series?.stringEnd)return;
@@ -520,7 +529,8 @@ const Fight = (() => {
       if(close(p,q)>moves[name][3]+(name==="body"?16:0)){p.inputs.shift();return;}
       auto=true;
     }
-    const route=windows(p)[name];
+    let route=windows(p)[name];
+    if(p.series?.route&&route&&p.airStage)route=[3,12];
     if(from && !path) {
       const landingKick=name==="kick"&&p.wallReady&&!p.y;
       if(!landingKick && (!route || dt<route[0] || dt>route[1]))return;
@@ -564,7 +574,8 @@ const Fight = (() => {
     p.assisted=auto;p.command=entry.tick;p.intent=null;p.linked=!!from;
     p.attack=name;p.age=0;p.hit=false;p.walk=p.landing=p.tapTicks=p.fly=p.wallReady=0;p.duck=name==="sweep";
     p.attackId++;p.contact=null;p.follow=p.finishWindow=0;
-    p.string=path||(!from&&!p.series&&!p.y&&!p.dy?Strings.button(cmd):"");
+    p.route=path||(!from&&!p.series&&!p.y&&!p.dy?Strings.button(cmd):"");
+    p.string=p.route;
     p.stringId=p.attackId;
     // Keep this cel track through recovery even if a block, release or miss
     // invalidates the logical string. No hit permission is read from it.
@@ -716,7 +727,7 @@ const Fight = (() => {
     if(press&4 && p.attack==="upper" && !p.contact)explain(g,p,"Прыжок","Нажми снова при попадании");
     flight(g,i,k,press);
     if (p.chase)p.chase--;
-    if (p.airStage && (!q.stun || q.effects.breakFree))p.airStage=p.finishWindow=0;
+    if (p.airStage && (!q.stun || q.effects.breakFree))p.airQueue=p.airStage=p.finishWindow=0;
     if (quickStep(g,i,k,press))return;
     if(!p.attack && p.lock && p.softLand)p.guard=!!(k&256) && !p.manaLock && !e.guardBreak && p.energy>0;
     if(!p.attack && !p.lock){
@@ -752,7 +763,7 @@ const Fight = (() => {
         }
       }
     }
-    inputAttack(g,i,k,press);
+    inputAttack(g,i,k,p.pressed);
     if(p.fly)p.fly--;
     const stride=L.clean[p.advance]?.[p.attack]?.[2]?.[p.age]||0;
     if(stride && p.id!==3)p.x+=p.dir*Math.min(stride,Math.max(0,(q.x-p.x)*p.dir-S.spacing));
@@ -762,7 +773,8 @@ const Fight = (() => {
     if ((p.attack==="dash" && p.age>=5 && p.age<18 && !p.hit) ||
        (p.id===3 && ["jab","body"].includes(p.attack) && p.age<moves[p.attack][1]))
       p.x+=p.dir*Math.min(14,Math.max(0,close(p,q)-S.spacing));
-    if (p.id===6 && p.attack==="kick" && p.age<9) p.x+=p.dir*4;
+    if (p.id===6 && p.attack==="kick" && p.age<9)
+      p.x+=p.dir*Math.min(6,Math.max(0,(q.x-p.x)*p.dir-S.spacing));
     if (!p.guard && !p.fly && !(k&512 && (p.walk || p.flyUsed))) p.energy=Math.min(S.maxEnergy,p.energy+G.regen);
   }
   function loseHP(p,q,damage) {
@@ -792,6 +804,13 @@ const Fight = (() => {
     if(h.count===S.maxChain&&o.string==="LLLLH")h.stringEnd=true;
     h.done=h.count>=L.limit || (h.count>=S.maxChain && !h.extended && !h.stringEnd) ||
       (h.count>S.maxChain && (duplicate||!manual));
+    // Only the confirmed fourth heavy can purchase the three-hit air route.
+    // The pursuit itself is contact five. Any deviation restores normal limits.
+    if(h.route){
+      const expected=[h.route,"airLight","airMedium","spike"][h.count-h.takeoff-1];
+      if(a===expected&&manual)h.done=a==="spike";
+      else{delete h.route;h.done=true;}
+    }
     q.control=h.count;
     return h.count;
   }
@@ -812,7 +831,8 @@ const Fight = (() => {
     if(Duel.reject(g,i,a,o,pierce))return;
     const blocked=!pierce && !q.turnDelay && q.guard &&
       (q.y>0|| (a==="overhead"? !q.duck:y>60 || q.duck));
-    const launch=o.launch || ["upper","spike","throw","grapple","meteor","relay","vanish","sweep","car","banana","fridge","piano"].includes(a)
+    const launcher=o.string==="HHHH";
+    const launch=launcher||o.launch || ["upper","spike","throw","grapple","meteor","relay","vanish","sweep","car","banana","fridge","piano"].includes(a)
       || (a==="fire" && o.skill==="shock");
     const high=launch || base>=S.heavyHit;
     const precise=!!(blocked && !rapid && !pool && !o.ultimate && !o.mode?.match(/pool|pulse|trap|bomb|drop/) &&
@@ -845,7 +865,7 @@ const Fight = (() => {
         const n=register(g,i,a,o);
         p.repeats=p.lastMove===a?p.repeats+1:0;p.lastMove=a;
         if (!o.assist && p.repeats<M.repeatLimit) gain(p,p.repeats?M.repeated:M.hit+base*M.damage+(n>S.maxChain?0:M.combo*Math.min(M.comboBonusLimit,n-1)));
-        damage=n>S.maxChain?Math.max(1,Math.round(base*L.scaling[n-S.maxChain-1])):
+        damage=n>S.maxChain?Math.max(1,Math.round(base*(L.scaling[n-S.maxChain-1]??.32))):
           Math.max(2,Math.round(damage*Math.max(S.comboFloor,1-(n-1)*S.comboFalloff)));
         if (!o.assist && p.id===7) {angerBonus=B.aggression.spend(p);damage+=angerBonus;}
       }
@@ -891,7 +911,11 @@ const Fight = (() => {
       }
       loseHP(p,q,damage);
       if (launch || !q.hp) q.dy=a==="car"?11:7;
-      if (a==="upper") {
+      if(launcher){
+        q.dy=14;stun=40;push=5;
+        if(a==="upper"&&!p.big&&!p.horse&&p.id!==10)p.follow=L.follow.last;
+        emit(g,"launcher",i,{x:q.x,y:q.y+100,direction:p.dir});
+      }else if (a==="upper") {
         q.dy=12;
         if (p.attack===a && !p.chased && !p.series?.done && q.hp && !p.big && !p.horse && p.id!==10)
           p.follow=L.follow.last;
@@ -900,6 +924,10 @@ const Fight = (() => {
         if(p.airStage && p.chased && q.hp){
           p.finishWindow=L.finish.last;p.airStage=2;p.dx=spec.dx*p.dir;
           q.dy=spec.dy;push=4;
+          if(p.series?.route){
+            p.dy=q.dy;p.dx=p.dir*2.7;
+            p.finishWindow=13;stun=19;push=3;
+          }
         }
       } else if (a==="spike") {
         q.spiked=true;q.wallFlight=p.wallAim;
@@ -913,14 +941,15 @@ const Fight = (() => {
       q.x=inside(q.x+sign*push);
     } else if (!pool) {
       // Limit consecutive stun even for simultaneous and overlapping attacks.
-      stun=Math.max(0,Math.min(stun,S.maxStun-q.hurtTicks));
+      const cap=p.series?.route?S.maxStun+28:S.maxStun;
+      stun=Math.max(0,Math.min(stun,cap-q.hurtTicks));
       if (stun>0) {
         apply(q,"stun",stun);q.stun=e.stun;
         if (e.ice) e.ice=Math.min(e.ice,q.stun);
       }
       q.dx=push*sign;
       if (a==="fold" && !blocked) apply(q,"foldPush",S.foldTravel);
-      if (!blocked && (p.series?.done || q.hurtTicks>=S.maxStun-1)) {
+      if (!blocked && (p.series?.done || q.hurtTicks>=cap-1)) {
         apply(q,"breakFree",D.breakFree+Math.min(q.stun,16));
         p.airStage=p.finishWindow=p.follow=0;
         q.stun=e.stun=Math.min(q.stun,16);delete e.ice;
@@ -956,9 +985,9 @@ const Fight = (() => {
         const event=g.events.at(-1);
         blocked=event?.kind==="hit" && event.tick===g.tick && event.owner===h[0] && event.blocked;
         p.contact={id,age:p.age,outcome:clean?"clean":blocked?"block":"immune"};
-        if(!clean&&p.string){
-          p.inputs=p.inputs.filter(e=>!Strings.pending(p,e.cmd));
+        if(!clean){
           p.string="";
+          if(p.route==="HHHH"){p.transfer=null;p.airQueue=0;}
         }
       }
       Duel.after(g,h[0],h[1],clean,blocked,h[4]||{});
@@ -989,9 +1018,8 @@ const Fight = (() => {
     if (!m || !m[4] || p.hit || p.age<m[1]) return;
     if(p.age===B.motion(a).last+1 && m[3]){
       const short=Math.ceil(close(p,q)-reach(p));
-      if(p.string){
-        p.inputs=p.inputs.filter(e=>!Strings.pending(p,e.cmd));p.string="";
-      }
+      p.string="";
+      if(p.route==="HHHH"){p.transfer=null;p.airQueue=0;}
       emit(g,"miss",i,{attack:a,direction:p.dir,short});
       explain(g,p,a,q.small?"Достань ногой":short>0?"Не хватило "+short+" ед.":"Промах по высоте");
     }
@@ -1013,7 +1041,10 @@ const Fight = (() => {
     const before=ps.map(p=>p.x),speed=ps.map(p=>p.walk);
     ps.forEach((p,i)=>{
       if (p.effects.stun) p.hurtTicks++;else p.hurtTicks=0;
-      if (p.hurtTicks>=S.maxStun)escape(p,ps[1-i]);
+      // Resolving a spike closes the series immediately. Keep its landing
+      // impulse until impact even if the protection has already started.
+      const extended=ps[1-i].series?.route||p.spiked&&p.effects.breakFree;
+      if(p.hurtTicks>=S.maxStun+(extended?28:0))escape(p,ps[1-i]);
       if (p.effects.foldPush) p.x=inside(p.x+Math.sign(p.dx)*S.foldSpeed);
       act(g,i,keys[i]);
       if (p.y || p.dy) {

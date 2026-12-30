@@ -39,8 +39,9 @@ const NightStrings=(()=>{
   }
   function pending(p,cmd){
     const key=button(cmd);
-    if(!key||!p.attack||!p.string||p.stringId!==p.attackId||p.y||p.dy)return "";
-    const path=p.string+key;
+    const beats=p.route||p.string;
+    if(!key||!p.attack||!beats||p.stringId!==p.attackId||p.y||p.dy)return "";
+    const path=beats+key;
     return next(p.id,path)?path:"";
   }
   function title(id,path){const n=paths.indexOf(path);return n<0?"":roster[id][3+n];}
@@ -48,12 +49,13 @@ const NightStrings=(()=>{
   // Total ground travel follows a short acceleration and braking curve. Never
   // pull an opponent into a strike or add momentum to an existing lunge.
   function step(p,start){
-    if(p.age>=start||p.y||p.dy||p.advance||p.hit)return 0;
+    if(p.age>=start||p.y||p.dy||p.advance||p.hit||p.stretch)return 0;
     const a=p.attack;
     if((p.id===3&&(a==="jab"||a==="body"))||(p.id===6&&a==="kick"))return 0;
-    const linked=p.stringId===p.attackId&&p.string?.length>1;
-    const travel=linked?({jab:30,low:30,kick:34,body:32,upper:30,sweep:30})[a]:
-      ({body:14,low:8,kick:18,upper:12})[a];
+    const linked=p.stringId===p.attackId&&p.route?.length>1;
+    const stride=[1.04,1.1,.94,1.18,1.06,1.12,1.16,.94,1.09,1,.92,1.12,1.07,1.08,1.01,1,.98,.92,1.19][p.id];
+    const travel=Math.round(stride*(linked?({jab:44,low:43,kick:56,body:50,upper:43,sweep:46})[a]:
+      ({jab:15,body:32,low:21,kick:38,upper:21,sweep:29})[a]));
     if(!travel)return 0;
     const ease=t=>t*t*(3-2*t);
     // Quantise cumulative distances so the last tick reaches an exact edge.

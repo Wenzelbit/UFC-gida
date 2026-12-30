@@ -23,6 +23,23 @@ window.Lobby = (() => {
   const stages = ["Крыша", "Снежный храм", "Ночной офис", "Дикий Запад", "НПО на Луне", "Витражная терраса", "Высота НПО"];
   const status = { waiting: "Ждём бойца", playing: "Идёт бой", finished: "Матч окончен" };
 
+  function leaveGrid(closeAll=false){
+    const c=connection,d=c?.cup;
+    const competing=d?.you&&d.status==="playing"&&d.games.some(m=>
+      m.players.includes(d.you)&&["waiting","break","playing"].includes(m.state));
+    if(competing&&!(c.exitUntil>performance.now())){
+      c.exitUntil=performance.now()+4000;
+      const button=el("cup-exit");
+      button.textContent="Сдаться и выйти?";
+      button.focus();
+      setTimeout(()=>{
+        if(connection===c&&button.textContent==="Сдаться и выйти?")button.textContent="Покинуть турнир";
+      },4000);
+      return;
+    }
+    if(closeAll||!connection)close();
+    else cancel();
+  }
   function init() {
     // All values supplied by the server, including room names, use textContent.
     ui.innerHTML = `
@@ -36,7 +53,8 @@ window.Lobby = (() => {
           <button data-tab="quick">Быстрая игра</button>
           <button data-tab="list">Список серверов</button>
           <button data-tab="create">Создать сервер</button>
-          <button data-tab="join">Подключиться к серверу</button>
+          <button data-tab="join">По коду</button>
+          <button data-tab="cup">Турнир</button>
         </div>
         <div id="net-quick" data-view="quick">
           <div class="net-poster">
@@ -72,14 +90,32 @@ window.Lobby = (() => {
           <label class="net-choice"><input type="radio" name="visibility" value="private"> Закрытая · только по коду</label>
           <button class="net-go" type="submit">Создать сервер</button>
         </form>
+        <form id="net-cup" data-view="cup" hidden>
+          <div class="net-caption">КУБОК СМЕНЫ  •  2–8 ИГРОКОВ</div>
+          <h3 id="net-cup-hero"></h3>
+          <p>Один на один, сетка на выбывание. Серии до двух выигранных матчей, финал до трёх.</p>
+          <label for="net-cup-nick">Твой ник</label><input id="net-cup-nick" maxlength="16" autocomplete="nickname">
+          <label for="net-cup-name">Название турнира</label><input id="net-cup-name" maxlength="32" placeholder="Кубок смены">
+          <label class="net-choice"><input type="checkbox" id="net-cup-private" checked> Только по коду</label>
+          <div class="net-row"><button type="submit" class="net-go">Создать турнир</button><button type="button" id="net-cup-join">Войти по коду</button></div>
+        </form>
         <form id="net-join" data-view="join" hidden>
+          <label for="net-join-nick">Ник для турнира</label>
+          <input id="net-join-nick" maxlength="16" autocomplete="nickname" placeholder="Имя бойца">
           <label for="net-code">Код комнаты</label>
           <input id="net-code" type="text" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required
             placeholder="000000" autocomplete="off" title="Шесть цифр">
-          <p>Введи шесть цифр от создателя комнаты. Если оба игрока уже в бою, ты войдёшь как зритель.</p>
+          <p>Введи шесть цифр от создателя комнаты. После жеребьёвки или начала дуэли можно войти зрителем.</p>
           <button class="net-go" type="submit">Подключиться к серверу</button>
         </form>
         <div id="net-error" role="alert" hidden></div>
+      </div>
+      <div id="net-bracket" hidden>
+        <div class="net-row"><h3 id="net-cup-heading"></h3><button id="net-cup-copy" title="Скопировать код"></button></div>
+        <div id="net-cup-state" role="status"></div><div id="net-cup-grid"></div>
+        <p id="net-cup-note"></p>
+        <div class="net-row"><button id="net-cup-start" class="net-go">Провести жеребьёвку</button>
+          <button id="net-cup-exit">Покинуть турнир</button></div>
       </div>
       <div id="net-wait" hidden>
         <div class="net-caption" id="net-label"></div>
@@ -95,8 +131,12 @@ window.Lobby = (() => {
     document.querySelector("#stage").append(ui);
     for (const button of ui.querySelectorAll("[data-tab]"))
       button.onclick = () => tab(button.dataset.tab);
-    el("close").onclick = close;
-    ui.oncancel = e => { e.preventDefault(); connection ? cancel() : close(); };
+    const grid=el("cup-grid");
+    new ResizeObserver(()=>{
+      if(grid.clientWidth)sizeBracket(grid,grid.dataset.phase==="finished");
+    }).observe(grid);
+    el("close").onclick = ()=>leaveGrid(true);
+    ui.oncancel = e => { e.preventDefault(); leaveGrid(); };
     el("find").onclick = () => connect({ mode: "queue" });
     el("new").onclick = () => tab("create");
     el("search").oninput = el("free").onchange = render;
@@ -105,6 +145,24 @@ window.Lobby = (() => {
       e.preventDefault();
       connect({ mode: "create", name: el("name").value.trim(),
         visibility: new FormData(e.target).get("visibility") });
+    };
+    el("cup").onsubmit=e=>{
+      e.preventDefault();
+      connect({mode:"cup",name:el("cup-name").value.trim()||"Кубок смены",
+        nick:el("cup-nick").value,visibility:el("cup-private").checked?"private":"public"});
+    };
+    el("cup-join").onclick=()=>{el("join-nick").value=el("cup-nick").value;tab("join");};
+    el("cup-start").onclick=()=>cupCommand("draw");
+    el("cup-exit").onclick=()=>leaveGrid();
+    el("cup-copy").onclick=async()=>{
+      const c=connection;
+      try{
+        await navigator.clipboard.writeText(c.code);
+        if(connection!==c)return;
+        el("cup-copy").textContent="Скопировано";
+        setTimeout(()=>{if(connection===c)el("cup-copy").textContent=c.code;},1200);
+      }
+      catch{window.getSelection().selectAllChildren(el("cup-copy"));}
     };
     el("join").onsubmit = e => {
       e.preventDefault();
@@ -124,6 +182,97 @@ window.Lobby = (() => {
     el("cancel").onclick = cancel;
   }
 
+  function cupCommand(action){
+    if(!connection?.cup)return;
+    const c=connection;
+    post(c,"/cup?action="+encodeURIComponent(action)).then(res=>{
+      if(!res.ok&&connection===c)el("cup-state").textContent="Сетка изменилась. Выбери доступную пару.";
+    }).catch(()=>{if(connection===c)el("cup-state").textContent="Проверь подключение.";});
+  }
+  function showCup(c,data){
+    const wasPlaying=c.started;
+    c.exitUntil=0;c.cup=data;c.seat=data.seat;options.arena=data.arena;
+    const current=data.games.find(m=>m.key===data.watch);
+    if(current){
+      if(wasPlaying&&c.round!==data.serial){options.onGrid();c.started=false;}
+      c.round=data.serial;
+      const label=current.goal===3?"ФИНАЛ":data.games.length===7&&!current.round?"¼ ФИНАЛА":"½ ФИНАЛА";
+      c.names=current.players.map(n=>data.roster.find(p=>p.number===n).nick);
+      c.title=label+"   "+current.wins.join(" – ")+"   ДО "+current.goal;
+      return;
+    }
+    if(wasPlaying){options.onGrid();c.started=false;}
+    clearInterval(clock);
+    el("home").hidden=el("wait").hidden=true;
+    el("bracket").hidden=false;
+    if(!ui.open)ui.showModal();
+    el("link").textContent="КУБОК  •  "+stages[options.arena];
+    el("cup-copy").textContent=c.code;
+    el("cup-heading").textContent=c.name;
+    const player=n=>data.roster.find(p=>p.number===n);
+    const add=(parent,tag,text="",className="")=>{
+      const node=document.createElement(tag);node.textContent=text;
+      node.className=className;parent.append(node);return node;
+    };
+    const grid=el("cup-grid"),start=el("cup-start");
+    const waiting=data.status==="waiting",done=data.status==="finished";
+    start.hidden=!waiting||!data.host;
+    start.disabled=data.roster.length<2;
+    el("cup-exit").textContent=done?"Выйти":"Покинуть турнир";
+    const title=el("cup-state");
+    title.textContent=waiting?"Сбор игроков   "+data.roster.length+" / 8":
+      done?(data.champion?"Чемпион  •  "+player(data.champion).nick:"Турнир завершён"):
+      data.games.some(m=>m.state==="break"&&m.players.includes(data.you))?"Твой матч скоро начнётся":
+      "Нажми на идущий бой, чтобы смотреть";
+    el("cup-note").textContent=waiting?"Поделись кодом. Организатор запускает жеребьёвку, когда соберутся от 2 до 8 игроков.":
+      done?"Серия завершена. Итоговый счёт указан в сетке.":"До двух побед в матчах. В финале до трёх. Следующий бой начнётся автоматически.";
+    const scroll=grid.scrollLeft;
+    const showFinal=done&&grid.dataset.phase!=="finished";
+    grid.dataset.phase=data.status;
+    grid.replaceChildren();
+    grid.classList.toggle("seeding",waiting);
+    function entry(parent,n,score,win,placeholder){
+      const p=player(n),row=add(parent,"div","","cup-row"+(p&&n===data.you?" mine":"")+(win?" won":""));
+      const slot=add(row,"span");
+      if(!p){slot.textContent=placeholder;return;}
+      if(options.portrait){
+        const face=document.createElement("canvas");
+        face.width=face.height=84;
+        face.getContext("2d").drawImage(options.portrait(p.id),0,0,84,84);
+        row.prepend(face);
+      }
+      add(slot,"strong",p.nick+(n===data.you?" • ВЫ":""));
+      add(slot,"small","#"+p.number+"  "+Fight.names[p.id]+(p.left?"  ·  вышел":""));
+      if(score!==undefined)add(row,"b",score);
+    }
+    if(waiting){
+      grid.dataset.scroll="no";
+      for(let i=0;i<8;i++)entry(grid,data.roster[i]?.number,undefined,false,"Место "+(i+1));
+      return;
+    }
+    const last=data.games.at(-1).round;
+    for(let i=0;i<=last;i++){
+      const column=add(grid,"div","","cup-round");
+      add(column,"h4",["Финал","Полуфинал","Четвертьфинал"][last-i]);
+      const pairs=add(column,"div");
+      for(const m of data.games.filter(m=>m.round===i)){
+        const pair=add(pairs,"div","","cup-pair");
+        const block=add(pair,"div","","cup-card "+m.state);
+        m.players.forEach((n,j)=>entry(block,n,m.wins[j],n&&m.winner===n,m.state==="bye"?"Без соперника":"Ожидание"));
+        if(m.state==="playing"){
+          const button=add(block,"button","Смотреть бой");
+          button.onclick=()=>cupCommand(m.key);
+        }else add(block,"small",({break:"Скоро бой",waiting:"Ждём пару",won:"Серия завершена",bye:"Свободный проход",walkover:"Выход соперника"})[m.state]);
+      }
+    }
+    grid.scrollLeft=scroll;
+    sizeBracket(grid,showFinal);
+  }
+  function sizeBracket(grid,final){
+    const overflow=!grid.classList.contains("seeding")&&grid.scrollWidth>grid.clientWidth;
+    grid.dataset.scroll=overflow?"yes":"no";
+    if(overflow&&final)grid.scrollLeft=grid.scrollWidth;
+  }
   function tab(key) {
     activeTab = key;
     for (const button of ui.querySelectorAll("[data-tab]"))
@@ -149,7 +298,7 @@ window.Lobby = (() => {
     };
     const title = cell(room.name);
     const sub = document.createElement("small");
-    sub.textContent = (room.trio?"3×3 • ":"")+stages[room.arena] + (room.spectators ? " · Зрители " + room.spectators : "");
+    sub.textContent = (room.cup?"КУБОК • ":room.trio?"3×3 • ":"")+stages[room.arena] + (room.spectators ? " · Зрители " + room.spectators : "");
     title.append(sub);
     cell(room.players + " / " + room.maxPlayers);
     cell(status[room.status]).className = "net-" + room.status;
@@ -239,6 +388,7 @@ window.Lobby = (() => {
     if (c.token) post(c, "/leave").catch(() => {});
   }
   function cancel(reason) {
+    el("bracket").hidden=true;
     if (connection) disconnect(connection);
     el("home").hidden = false;
     el("wait").hidden = true;
@@ -269,6 +419,7 @@ window.Lobby = (() => {
       el("time").textContent = [Math.floor(t / 60), t % 60].map(n => String(n).padStart(2, "0")).join(":");
     }, 500);
     const args = new URLSearchParams({ ...params, id: options.pick, arena: options.arena, peer: playerId() });
+    if(!params.nick)args.set("nick",el("join-nick").value);
     if(options.team)args.set("team",options.team.join(","));
     const stream = new EventSource("/stream?" + args);
     const c = connection = { stream, started: false };
@@ -296,7 +447,9 @@ window.Lobby = (() => {
         el("waiting").textContent = "Ищем соперника";
         el("note").textContent = "Игроков в поиске · " + msg.queue;
       }
+      if(msg.cup)return showCup(c,msg.cup);
       if (msg.code) {
+        c.name=msg.name;
         c.code = msg.code;
         c.seat = msg.seat;
         if (!msg.seat && params.mode === "create") {
@@ -314,7 +467,7 @@ window.Lobby = (() => {
       c.started = true;
       clearInterval(clock);
       ui.close();
-      options.onMatch({ online: { close: () => disconnect(c) },
+      options.onMatch({ online: { close: () => disconnect(c),bout:c.round,title:c.title,names:c.names,grid:()=>cupCommand("grid") },
         seat: c.seat, token: c.token, code: c.code, game: msg.game });
     };
   }
@@ -325,6 +478,10 @@ window.Lobby = (() => {
     options = config;
     if (!ui.isConnected) init();
     ui.dataset.arena = config.arena;
+    el("bracket").hidden=true;
+    ui.querySelector('[data-tab="cup"]').hidden=!!config.team;
+    el("cup-hero").textContent=Fight.names[config.pick]+" · "+stages[config.arena];
+    el("cup-nick").placeholder=el("join-nick").placeholder=Fight.names[config.pick];
     el("fighter").textContent = Fight.names[config.pick];
     el("name").placeholder = "Арена " + Fight.names[config.pick];
     el("arena").textContent = Fight.names[config.pick] + " · " + stages[config.arena];

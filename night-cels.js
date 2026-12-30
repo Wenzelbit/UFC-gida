@@ -1,4 +1,4 @@
-// Hand-off between the 32 new attack drawings and the existing fighter.
+// Select the action drawings by attack age and the fighter’s own cadence.
 // Physical actions keep their normal startup, freeze, cancels and recovery.
 // Source coordinates, foot pivots and leading extremities are in NightAtlas.
 const NightCels=(()=>{
@@ -20,15 +20,49 @@ const NightCels=(()=>{
       !p.horse&&!p.big&&!p.small&&!p.stretch&&!p.prayer&&!p.smoking&&!p.roar&&
       !e.hide&&!e.demon&&!e.quad&&!e.chicken&&!e.cow&&!e.burst&&!e.summon&&!e.toast;
   };
+  // Per-fighter step timing, body dip, follow-through length, first punch
+  // and preferred fourth attack. Straight, power, lift, signature are rows.
+  const strokes=[
+    [2,13,5,0,3], [4,8,7,0,1], [4,12,5,0,3], [2,23,5,0,1],
+    [3,20,5,0,3], [3,18,4,0,3], [2,24,6,0,3], [4,6,7,0,1],
+    [3,14,6,0,3], [2,10,5,0,3], [5,23,8,0,1], [3,14,4,0,3],
+    [2,24,4,0,3], [4,18,7,0,3], [5,21,6,0,3], [3,9,7,0,3],
+    [2,12,4,0,3], [4,14,7,0,3], [2,21,4,0,3]
+  ];
+  function flourish(p,atlas,base,accent,apex){
+    const {id,age,attack:a,strikeBeat:step}=p;
+    const k="brave"+id,[coil,lean,hold,quick,accentRow]=strokes[id];
+    const start=B.moves[a][1],d=age-start;
+    const rising=a==="upper"||p.route==="HHHH";
+    const row=rising?2:a==="jab"?quick:a==="kick"||step===4||step===6?accentRow:1;
+    const power=a!=="jab",wind=power?coil:Math.min(coil,2);
+    const n=row*4+(age<wind?0:d<0?1:d<(power?5:3)?2:3);
+    const [, ,w,h,,foot]=atlas[k][n],ratio=w/h;
+    const point=n%4===2,twist=n%4===1;
+    const maxWidth=row===2?1.31:id===13||id===2?1.67:1.55;
+    const height=base*Math.min(maxWidth/ratio,
+      point?(rising?1.13:1):twist?.97:n%4===3?.92:.94);
+    const lift=rising&&point?Math.sin((d+1)*Math.PI/6)*apex*.54:
+      id===6&&row===3&&point?12:0;
+    const dx=d<0?-lean*.51+lean*age/start:point?accent+lean*.53:Math.max(0,8-(d-4)*1.8);
+    if(d>hold+(power?5:2))return ["chain"+id,0,base,.5,0,0];
+    const pivot=clamp(.5+(foot/100-.5)*.49,.32,.6);
+    return [k,n,height,pivot,lift,dx,point];
+  }
   function pose(g,p,i,images,atlas){
     if(!canDraw(g,p))return;
     const {id,age:t,attack:a}=p;
     const [base,wind,apex,accent,kick]=body[id];
     const endRush=!a&&p.rushed&&p.airStage===1&&g.clock-p.rushAt<5;
-    const air=a==="meteor"||a==="rush"||a==="vanish"||endRush;
+    const endVanish=!a&&p.vanished&&p.airStage===1&&g.clock-p.rushAt<5;
+    const air=a==="meteor"||a==="rush"||a==="vanish"||endRush||endVanish;
     if(!air&&(!a||p.y||!p.strikeBeat||p.stringId!==p.attackId))return;
     const sheet=(air?"burst":"chain")+id;
     if(!images.has(sheet))return;
+    const personal=(a==="jab"&&p.strikeBeat%2===0)||a==="body"||
+      p.route==="HHHH"||a==="kick"&&p.route?.length>=3||a==="upper"&&p.route?.length>=3;
+    if(!air&&personal&&images.has("brave"+id))return flourish(p,atlas,base,accent,apex);
+    if(endVanish)return at(g.clock===p.rushAt?14:15,5,4);
     // The source is trimmed tightly. Keep a single pivot throughout a held
     // drawing. Translation is subpixel, and never advances during hitstop.
     function at(n,x=0,lift=0,live=false){

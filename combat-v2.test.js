@@ -57,11 +57,11 @@ test("7.3 motion, complete steps, actual controls and real trajectory",()=>{
   }
 });
 test("hit and whiff boundaries in both directions in the middle and at both walls",()=>{
-  for(const seat of [0,1])for(const wall of [true,false])for(const d of [91,96,110,115,116,130,145,146,153,154,167,168,172,173]){
+  for(const seat of [0,1])for(const wall of [true,false])for(const d of [91,96,110,115,116,130,145,146,153,154,162,163,170,171,184,185,201,202]){
     const hits=contacts(play(match(d,wall,seat),six,undefined,55,seat));
     // Beyond the jab the later, stepping upper can still start a fresh pursuit.
-    assert.equal(hits.length,d>172?0:d>167?4:wall||d<=145?6:d<=153?2:1);
-    if(d===168||d===172)assert.equal(hits[0].attack,"upper");
+    assert.equal(hits.length,d>201?0:d>184?4:wall||d<=162?6:d<=170?2:1);
+    if(d===185||d===201)assert.equal(hits[0].attack,"upper");
   }
 });
 test("seventh at the wall and midfield, eighth suppressed and breakFree after 5 repeated contacts",()=>{

@@ -4,7 +4,7 @@
 const NightReel=(()=>{
   const F=typeof module!=="undefined"?require("./fight"):Fight;
   const Strings=typeof module!=="undefined"?require("./night-strings"):NightStrings;
-  const combos=28,common=32;
+  const combos=28,common=32,sky=40;
   // title, command, spacing. Defenses include a real opposing input.
   const demos=[
     ["МЕТЕОР   SHIFT + →",576,315],["ПОДЛЁТ   SHIFT + E",2560,465],
@@ -19,14 +19,14 @@ const NightReel=(()=>{
     first+Math.max(0,forms.indexOf(hero(slot)));
   const slots=[0,1,2,3,4,5,6,7,8,19,9,10,11,12,13,14,20,15,16,17,18];
   const next=slot=>slots[(slots.indexOf(slot)+1)%slots.length];
-  const duration=slot=>slot>=common?91:slot>=combos?(slot===31?125:103):slot>=first?[216,354,216,216,216,204,216][slot-first]:slot===6?432:slot===8?360:slot===7?372:288;
+  const duration=slot=>slot>=sky?188:slot>=common?91:slot>=combos?(slot===31?125:103):slot>=first?[216,354,216,216,216,204,216][slot-first]:slot===6?432:slot===8?360:slot===7?372:288;
   function create(slot,opponent,arena,pick=5){
     const id=slot>=combos?pick:hero(slot);
     const game=F.create(id,opponent,arena,0,7058);
     const [p,q]=game.players;
     game.intro=0;p.x=300;q.x=414;
     if(slot>=combos){
-      const gap=slot>=common?demos[slot-common][2]:148;
+      const gap=slot>=sky?183:slot>=common?demos[slot-common][2]:148;
       p.x=480-gap/2;q.x=p.x+gap;
       game.power[0]=slot===common+6?0:300;
       if(slot===common+7)p.hp=F.balance.stats.sparkHP;
@@ -50,6 +50,15 @@ const NightReel=(()=>{
       // Start empty, actually take two blows and approach before cashing out.
       if(t<156)return [t>112&&Math.abs(q.x-p.x)>110?(p.dir>0?2:1):0,t===12||t===25?32:0];
       t-=156;
+    }
+    if(slot>=sky){
+      if([10,23,36,49].includes(t))return [32,0];
+      const last=game.events.findLast(e=>e.owner===0&&e.kind==="hit");
+      if(!last)return [0,0];
+      const dt=t-last.tick;
+      if(last.string==="HHHH"&&dt===6)return [slot===sky?2560:1536,0];
+      if(["rush","vanish","airLight","airMedium"].includes(last.attack)&&dt===6)return [16,0];
+      return [0,0];
     }
     if(slot>=common){
       const n=slot-common;
@@ -87,6 +96,7 @@ const NightReel=(()=>{
     return [k,0];
   }
   function caption(slot,t,pick=5){
+    if(slot>=sky)return "↑ ↑ ↑ ↑    "+(slot===sky?"SHIFT + E":"SHIFT + Q")+"    ← ← ←";
     if(slot>=common)return demos[slot-common][0];
     if(slot>=combos){
       const path=Strings.paths[slot-combos];
@@ -103,6 +113,6 @@ const NightReel=(()=>{
     if(t<152)return F.balance.titles[F.balance.skills[id]].toUpperCase();
     return slot===19?"КОНЬ":slot===20?"ГИГАНТ":id===7?"СИЛЬНЫЙ УДАР":F.balance.ult[id].toUpperCase();
   }
-  return {combos,common,demos,hero,slots,next,forms,first,nextForm,duration,create,commands,caption};
+  return {combos,common,sky,demos,hero,slots,next,forms,first,nextForm,duration,create,commands,caption};
 })();
 if(typeof module!=="undefined")module.exports=NightReel;
