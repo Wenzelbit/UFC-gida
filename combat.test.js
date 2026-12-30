@@ -148,8 +148,8 @@ test("next round clears hazards, actors, debuffs and temporary HP",()=>{
 test("a buffered hit-stop tap survives a single tick and cannot repeat",()=>{
   const g=setup();
   g.freeze=3;tick(g,1,16);tick(g,20);
-  assert.equal(g.players[1].hp,98);
-  tick(g,30);assert.equal(g.players[1].hp,98);
+  assert.equal(g.players[1].hp,97.6);
+  tick(g,30);assert.equal(g.players[1].hp,97.6);
 });
 
 

@@ -793,6 +793,7 @@ function reset() {accent.hidden=true;
 $("#home").onclick = $("#leave").onclick = reset;
 function pause() {
   if (!g || g.done || popup.open) return;
+  if(online?.cup && seat===2)return online.grid();
   taps = [0, 0];
   keys = [0, 0];
   send();
@@ -815,7 +816,7 @@ function send(again = false) {
   if (!online || seat > 1 || !token || (g?.done && !again)) return;
   fetch(
     "/input?code=" +
-      code +
+      code + (online.bout?"&bout="+online.bout:"") +
       "&n=" +
       ++seq +
       "&k=" +
@@ -846,7 +847,7 @@ function network(tournament=false) {
   }
   token=null;
   window.Lobby.open({
-    pick,arena,tournament,
+    pick,arena,tournament,portrait:id=>heads[id],
     onBracket(){
       FXAudio.reset();popup.close();paused=false;
       g=null;online=null;token=null;started=false;
@@ -1436,7 +1437,7 @@ function hud() {
     }
   });
   label(String(Math.ceil(g.time/Fight.hz)).padStart(2,"0"),480,91,46,"#ffda68");
-  label(online?"КОМНАТА "+code+(seat===2?"   •   ЗРИТЕЛЬ":""):"РАУНД "+g.number,480,28,15);
+  label(online?.cup?online.title+(seat===2?"   •   ESC В СЕТКУ":""):online?"КОМНАТА "+code+(seat===2?"   •   ЗРИТЕЛЬ":""):"РАУНД "+g.number,480,28,15);
   rect(0,499,960,41,"#060411d9");
   label(mode===1?"P1  WASD  ← ↑ → ↓  ПРОБЕЛ  Q E R F    /    P2  IJKL  NUM 1 2 4 5   0 6 3 9 8":
     "WASD ХОД   ← ЛЁГКИЙ   ↑ СИЛЬНЫЙ   → НОГА   ↓ ЛОУ   ПРОБЕЛ БЛОК   Q ЗАХВАТ   E СПЕЦ   R УЛЬТА   F ПЕРЕКУР",

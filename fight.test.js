@@ -13,7 +13,7 @@ function tick(g, n, k = 0, b = 0) {
 }
 test("block, duck, throw and low guard", () => {
   for (const [a, b, hp] of [
-    [16, 0, 98],
+    [16, 0, 97.6],
     [16, 256, 100],
     [16, 8, 100],
     [1024, 256, 95],

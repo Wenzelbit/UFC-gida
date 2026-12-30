@@ -191,7 +191,7 @@ test("Полехина cannot be targeted for 2s, heals 50 then halves enemy dam
     const expected=Math.min(S.baseHP,startHP+S.absenceHeal);
     close(p.hp,expected);
     tick(g,12,0,HEAVY);
-    close(p.hp,expected-F.moves.body[4]*S.resist);
+    close(p.hp,expected-F.moves.body[4]*1.2*S.resist);
     tick(g,D.weak); assert.ok(!q.effects.weak);
   }
 });
@@ -339,7 +339,7 @@ test("Квон requires full stamina, transforms only once per round and changes
   tick(g,45);
   q.x=p.x+125;
   tick(g,10,0,HEAVY);
-  close(p.hp,S.demonHP-F.moves.body[4]*S.resist);
+  close(p.hp,S.demonHP-F.moves.body[4]*1.2*S.resist);
   tick(g,45);
   tick(g,1,E);
   assert.equal(p.attack,"food");
@@ -610,8 +610,8 @@ test("Макаров loses five percent only for a quick repeated strike",()=>{
   }
   assert.ok(Math.abs(pair(6,LIGHT,25)-1.9)<1e-6);
   assert.equal(pair(6,LIGHT,75),2);
-  assert.equal(pair(6,HEAVY,25),pair(0,HEAVY,25));
-  assert.equal(pair(0,LIGHT,25),2);
+  assert.equal(pair(6,HEAVY,25),pair(1,HEAVY,25));
+  assert.equal(pair(1,LIGHT,25),2);
 });
 
 test("Воротынск снимает 26 HP, добивание строго ниже 30, урон переходит между раундами",()=>{

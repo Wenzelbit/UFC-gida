@@ -1046,6 +1046,7 @@ const Fight = (() => {
         p.lastContact=g.tick;
       }
       if(a==="ram"||a==="quake")damage=base;
+      if(p.id===jackson && !o.assist && ["jab","body","upper","airLight","airMedium"].includes(a))damage*=1.2;
       if(p.pants&&!o.assist)damage*=2;
       if(p.m5)damage*=S.m5Power;
       if (a==="perfume") {damage=base;q.poison=5*hz;}

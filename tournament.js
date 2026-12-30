@@ -1,103 +1,138 @@
-// One SSE session per entrant survives every round. The bracket owns the
-// participants; ordinary fight rooms only live for the duration of a bout.
+// A tournament owns one persistent connection per person. Each live pair
+// owns an ordinary authoritative fight, its own inputs and its own watchers.
 const {randomInt}=require("node:crypto");
-module.exports=function tournaments({send,rooms,roomFor,enter,delay,champion}){
-  const cups=new Map();
-  const waiting=()=>[...cups.values()].filter(t=>!t.rounds.length).map(t=>({
-    code:t.code,size:t.size,arena:t.arena,count:t.players.length,host:t.players[0].nick
-  }));
-  function publish(t){
-    const cup={
-      code:t.code,size:t.size,arena:t.arena,
-      players:t.players.map(c=>({name:c.nick,id:c.id,left:c.left})),
-      rounds:t.rounds,champion:t.champion,
-      countdown:t.next ? Math.max(0,Math.ceil((t.next-performance.now())/1000)):0
-    };
-    t.players.forEach((c,me)=>{
-      if(!c.left && !c.room)send(c,{cup,me});
-    });
+
+function draw(entrants,random=randomInt){
+  const pool=entrants.slice();
+  if(pool.length<2||pool.length>16)throw Error("2–16 players required");
+  for(let i=pool.length-1;i>0;i--){
+    const j=random(i+1);[pool[i],pool[j]]=[pool[j],pool[i]];
   }
-  function stage(t,indices){
-    const pairs=[];
-    for(let i=0;i<indices.length;i+=2)pairs.push({pair:indices.slice(i,i+2)});
-    t.rounds.push(pairs);
-    t.next=performance.now()+delay;
+  const size=2**Math.ceil(Math.log2(pool.length));
+  const rounds=[];
+  for(let count=size/2;count>=1;count/=2){
+    const round=rounds.length;
+    rounds.push(Array.from({length:count},(_,index)=>({
+      key:round+"-"+index,round,index,goal:count===1?3:2,players:[null,null],
+      wins:[0,0],state:"waiting",winner:null
+    })));
   }
-  function register(c,params){
-    const nick=(params.get("nick")||"").replace(/[\p{C}\s]+/gu," ").trim();
-    if(!nick||nick.length>16)return "Укажите имя до 16 символов.";
-    const code=params.get("code");
-    let t=cups.get(code);
-    if(!code){
-      const size=Number(params.get("size"));
-      if(![4,8,16].includes(size))return "Выберите 4, 8 или 16 мест.";
-      if(cups.size>=32)return "Слишком много турниров.";
-      let key;
-      do key=String(randomInt(100000,1000000));while(cups.has(key));
-      t={code:key,size,arena:c.arena,players:[],rounds:[]};
-      cups.set(key,t);
+  // Deal one player to every pair before filling second seats. Spread
+  // free passes across opposite halves, never advance an empty pair.
+  const order=size===16?[0,4,2,6,1,5,3,7]:size===8?[0,2,1,3]:[0,1];
+  for(const m of rounds[0])m.players[0]=pool.pop();
+  for(let n=0;pool.length;n++)rounds[0][order[n]].players[1]=pool.pop();
+  return rounds;
+}
+
+function tournament(room,{send,start,interval,award}){
+  let serial=0,rounds=[],games=[],champion=null,finished=false;
+  const entrants=new Map(),live=new Map();
+  const waiting=()=>!rounds.length;
+  const owner=()=>room.clients.find(c=>entrants.has(c.number));
+  const descriptor=()=>({
+    cup:true,players:entrants.size,maxPlayers:room.size,
+    spectators:room.clients.filter(c=>!c.number).length,
+    status:waiting()?"waiting":finished?"finished":"playing"
+  });
+  function view(c){
+    return {cup:{code:room.code,...descriptor(),arena:room.arena,you:c.number,host:c===owner(),champion,
+      roster:[...entrants.values()].map(({number,nick,id,left})=>({number,nick,id,left})),
+      games,watch:c.bout?.match.key,serial:c.bout?.serial,seat:c.seat}};
+  }
+  function report(){
+    for(const c of room.clients)send(c,view(c));
+  }
+  function enter(c){
+    c.seat=2;c.room=room;c.number=0;
+    room.clients.push(c);
+    if(waiting()){
+      c.number=++serial;
+      entrants.set(c.number,{number:c.number,nick:c.nick,id:c.id,left:false});
+      room.last=performance.now();
     }
-    if(!t||t.rounds.length)return "Регистрация закрыта или неверный код.";
-    if(t.players.some(p=>p.nick.toLowerCase()===nick.toLowerCase()))return "Это имя уже занято.";
-    c.nick=nick;c.cup=t;
-    t.players.push(c);
-    send(c,{token:c.token});
-    if(t.players.length===t.size){
-      const order=t.players.map((_,i)=>i);
-      for(let i=order.length-1;i>0;i--){
-        const j=randomInt(i+1);
-        [order[i],order[j]]=[order[j],order[i]];
+    send(c,{token:c.token,code:room.code,name:room.name,seat:2});
+    if(waiting()&&entrants.size===room.size)command(owner(),"draw");
+    else report();
+  }
+  function detach(c){
+    if(c.bout)c.bout.clients=c.bout.clients.filter(p=>p!==c);
+    c.bout=null;c.seat=2;
+  }
+  function clear(m){
+    const bout=live.get(m.key);
+    if(!bout)return;
+    for(const c of bout.clients)detach(c);
+    live.delete(m.key);
+  }
+  function decide(m,winner,state){
+    clear(m);
+    m.state=state;m.winner=winner;
+    delete m.at;
+    const next=rounds[m.round+1];
+    if(next)next[Math.floor(m.index/2)].players[m.index%2]=winner;
+    else{finished=true;champion=winner;if(winner)award(entrants.get(winner));room.last=performance.now();}
+  }
+  function advance(now){
+    for(const m of games){
+      if(m.state!=="waiting"&&m.state!=="break"&&m.state!=="playing")continue;
+      if(m.round&&rounds[m.round-1].slice(2*m.index,2*m.index+2).some(p=>!["won","bye","walkover"].includes(p.state)))continue;
+      const active=m.players.filter(n=>n&&!entrants.get(n).left);
+      if(active.length<2){
+        decide(m,active[0]??null,m.players.includes(null)&&active.length?"bye":"walkover");
+      }else if(m.state==="waiting"){
+        m.state="break";m.at=now+interval;
       }
-      stage(t,order);
     }
-    publish(t);
-  }
-  function advance(t){
-    const round=t.rounds.at(-1);
-    if(round.every(m=>m.finished)){
-      const winners=round.map(m=>m.winner);
-      if(winners.length===1){t.champion=winners[0];if(t.champion!=null)champion(t.players[t.champion]);}
-      else stage(t,winners);
-    }
-    publish(t);
-  }
-  function finish(r,drop){
-    if(!rooms.delete(r.code))return;
-    const {cup:t,bout:m}=r;
-    const winner=drop?1-drop.seat:r.game.winner;
-    m.winner=m.pair[winner];
-    m.score=r.game.wins;
-    m.forfeit=!!drop;m.finished=true;
-    for(const c of r.clients){c.room=null;c.seat=null;}
-    advance(t);
   }
   function leave(c){
-    const t=c.cup;
-    c.left=true;
-    if(!t.rounds.length)t.players.splice(t.players.indexOf(c),1);
-    if(c.room)finish(c.room,c);
-    else publish(t);
-    if(t.players.every(p=>p.left))cups.delete(t.code);
-  }
-  function tick(now){
-    for(const t of cups.values()){
-      if(!t.next || now<t.next)continue;
-      t.next=0;
-      for(const m of t.rounds.at(-1)){
-        const present=m.pair.filter(j=>j!=null&&!t.players[j].left);
-        if(present.length<2){
-          m.finished=m.forfeit=true;m.winner=present[0]??null;
-          continue;
-        }
-        const [a,b]=present.map(j=>t.players[j]);
-        const r=roomFor({arena:t.arena},"Турнир "+t.code,false);
-        r.cup=t;r.bout=m;
-        m.playing=true;
-        a.seq=b.seq=0;
-        enter(r,a);enter(r,b);
+    detach(c);
+    room.clients=room.clients.filter(x=>x!==c);
+    if(c.number){
+      if(waiting())entrants.delete(c.number);
+      else{
+        entrants.get(c.number).left=true;
+        if(!finished)advance(performance.now());
       }
-      advance(t);
+    }
+    report();
+  }
+  function command(c,key){
+    if(key==="draw"){
+      if(!waiting()||owner()!==c||entrants.size<2)return false;
+      rounds=draw([...entrants.keys()]);games=rounds.flat();
+      advance(performance.now());report();return true;
+    }
+    if(c.seat!==2)return false;
+    if(key==="grid"){detach(c);send(c,view(c));return true;}
+    const bout=live.get(key);
+    if(!bout || !bout.game)return false;
+    detach(c);c.bout=bout;bout.clients.push(c);
+    send(c,view(c));send(c,{game:bout.game});return true;
+  }
+  function launch(m){
+    const clients=m.players.map(n=>room.clients.find(c=>c.number===n));
+    const bout={match:m,clients,serial:++serial,code:room.code,arena:room.arena,keys:[0,0],taps:[0,0],ready:[false,false]};
+    clients.forEach((c,i)=>{detach(c);c.bout=bout;c.seat=i;c.seq=0;});
+    delete m.at;m.state="playing";live.set(m.key,bout);
+    report();start(bout);
+  }
+  function tick(now,step){
+    if(waiting()||finished)return;
+    for(const m of games){
+      if(m.state==="break"&&now>=m.at)launch(m);
+      const b=live.get(m.key);
+      if(!b)continue;
+      step(b);
+      if(!b.game.done)continue;
+      const w=b.game.winner;
+      if(w===0||w===1)m.wins[w]++;
+      clear(m);
+      if(m.wins[w]===m.goal)decide(m,m.players[w],"won");
+      else{m.state="break";m.at=now+interval;}
+      advance(now);report();
     }
   }
-  return {register,leave,finish,tick,waiting};
-};
+  return {descriptor,enter,leave,command,tick,waiting,get finished(){return finished}};
+}
+module.exports={draw,tournament};
