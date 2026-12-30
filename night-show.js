@@ -151,12 +151,66 @@ const NightShow=(()=>{
     }
     c.restore();
   }
+  function grappleTrail(c,g,i,p,ink){
+    const grip=NightGrip.pair(g,i),a=p.attack;
+    if(!grip&&!NightGrip.power(a)&&a!=="burp")return;
+    c.save();c.translate(p.x,470-p.y);c.scale(p.dir,1);
+    if(grip){
+      const {t,pull,release,h,x}=grip;
+      const u=cap((t-pull+2)/(release-pull+5));
+      if(u>0&&u<1){
+        const low=h<150;
+        c.globalAlpha=.78*Math.sin(u*Math.PI);
+        const sweep=low?1.52:2.33;
+        const arc=(low?.03:-3.35)+u*sweep;
+        for(let j=0;j<3;j++)
+          slash(c,x*.51,low?-62:-115,99+j*9,arc,1.56-.2*j,j===1?"#fff7dd":ink,j===1?4:7,low?.53:h/205);
+      }
+      const f=t-release;
+      if(f>=0&&f<7){
+        c.globalAlpha=1-f/7;
+        for(let j=0;j<7;j++){
+          const z=(j-3)*.25+.23;
+          blade(c,48+f*10,-h*.64+j*3,Math.cos(z)*(32+j*5),Math.sin(z)*54,2.4,j%3?ink:"#fff");
+        }
+      }
+    }else{
+      const dt=p.age-Balance.moves[a][1];
+      if(a==="burp"){
+        if(dt>=-3&&dt<18){
+          c.globalAlpha=.62*(1-cap(dt/18));
+          for(let j=0;j<3;j++){
+            const t=dt+3+j*2;
+            rim(c,40+t*4,p.small?-65:-156,5+t,8+t*1.72,j===1?"#ebffba":"#ace252",3);
+          }
+        }
+      }else if(a==="groundSmash"&&dt>=0&&dt<13&&p.contact?.outcome==="clean"){
+        c.globalAlpha=1-dt/13;
+        const center=Math.max(66,Math.min(171,(g.players[1-i].x-p.x)*p.dir));
+        for(let j=0;j<16;j++){
+          const z=(j+.75)*Math.PI/17,r=35+(j*29)%74+dt*7;
+          blade(c,center+Math.cos(z)*dt*6,0,r*Math.cos(z),-r*Math.sin(z)*.86,3+j%3,j%3?ink:"#fffaca");
+        }
+        rim(c,center,0,49+dt*13,5+dt*1.3,"#fff",3);
+      }else if(dt>=-4&&dt<9){
+        c.globalAlpha=.78*Math.sin((dt+4)*Math.PI/13);
+        const dive=a==="airCrash",rise=a==="airKnee";
+        for(let j=0;j<8;j++){
+          const u=(j*31+g.clock*16)%140;
+          if(dive)blade(c,j*24-67,-71-u,13,-70-j*7,j%3+1,j%3?ink:"#fff");
+          else blade(c,85-j*8,-128+u*.44,-88-j*4,rise?60:4,1+j%2,j%3?ink:"#fff");
+        }
+      }
+    }
+    c.restore();
+  }
   function behind(c,g){
     if(off()||g.end)return;
     for(const [i,p] of g.players.entries()){
       if(p.effects.hide||p.buff==="ghost"||!p.hp)continue;
       const cut=shot(g,i),id=p.id,ink=palette[id],s=g.scene;
       footwork(c,g,p,ink);
+      grappleTrail(c,g,i,p,ink);
       if(cut)NightCinema.release(c,p,cut,...timing(g,i,cut));
       if(s?.kind==="dance"&&s.owner===i){
         const beat=s.age%15;
@@ -232,7 +286,7 @@ const NightShow=(()=>{
         if(s.age>=52&&s.age<95)flash(c,55,-128,13+Math.sin(s.age*.53)*6,"#ffbf57");
         if(s.age>=96)slash(c,12,-156,166,-.2+(s.age-96)*.106,1.4,"#ffe7a5",4,.82);
       }else if(!s){
-        if(a===special[id]){
+        if((a===special[id]&&a!=="burp")||(id===12&&a==="fire")){
           const m=Balance.moves[a],dt=p.age-(m[1]||Math.floor(m[2]/2));
           if(dt>=-8&&dt<15)release(c,p,dt,id);
         }

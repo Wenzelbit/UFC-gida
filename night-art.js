@@ -139,6 +139,8 @@ const NightArt=(()=>{
     return frame(set,cell,h,anchor,["flight","robe"].includes(set)?9:0);
   }
   function extended(g,p,i) {
+    const hold=NightGrip.pose(g,p,i,images,atlas);
+    if(hold)return hold;
     const movement=NightLocomotion.pose(g,p,i,images,atlas);
     if(movement)return movement;
     const morph=images.has("morph"+p.id)&&NightFlow.phase(g,p,i);
@@ -455,6 +457,7 @@ const NightArt=(()=>{
   const rim=["#ffb167","#a1dcff","#cfa0ff","#ffe19e","#7dcaff","#ffcd79","#fffbd0"];
   function copyCel(c,k,n,left,top,dw,dh){
     const [x,y,w,h]=atlas[k][n],sheet=images.get(k);
+    if(NightGrip.stamp(c,k,n,sheet,x,y,w,h,left,top,dw,dh))return;
     if(k!=="recoil11"||(n!==12&&n!==13)){
       c.drawImage(sheet,x,y,w,h,left,top,dw,dh);
       return;

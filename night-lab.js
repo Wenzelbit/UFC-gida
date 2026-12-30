@@ -160,8 +160,9 @@ const NightLab=(()=>{
       const {combos,common,demos}=NightReel;
       const who=slot>=combos?pick:slot;
       const cycle=(first,size)=>slot>=first&&slot<first+size?first+(slot-first+1)%size:first;
-      show(code==="KeyO"?cycle(NightDrills.first,NightDrills.runs.length):
-        code==="Digit0"?cycle(NightReel.sky,2):code==="Digit9"?cycle(common,demos.length):
+      const air=[NightReel.sky,NightReel.sky+1,...NightDrills.air];
+      show(code==="KeyO"?cycle(NightDrills.first,NightDrills.groundCount):
+        code==="Digit0"?air[(air.indexOf(slot)+1)%air.length]:code==="Digit9"?cycle(common,demos.length):
         code==="Digit8"?cycle(combos,NightStrings.paths.length):
         code==="Digit7"?NightReel.nextForm(who):
         code==="Digit6"?NightReel.next(who>=NightReel.first?NightReel.hero(who):who):slot);
@@ -270,7 +271,8 @@ const NightLab=(()=>{
       const {slot,loading}=reel,done=g.tick>=NightReel.duration(slot);
       const caption=NightReel.caption(slot,g.tick,g.players[0].id);
       label(loading?"ЗАГРУЗКА":caption,480,505,caption.length>30?11:13,"#fff1c8");
-      const help=slot>=NightDrills.first?"O   ДАЛЬШЕ    5   ЕЩЁ РАЗ    P   ПАУЗА    T   ВЫХОД":
+      const help=NightDrills.air.includes(slot)?"0   ДАЛЬШЕ    5   ЕЩЁ РАЗ    P   ПАУЗА    T   ВЫХОД":
+        slot>=NightDrills.first?"O   ДАЛЬШЕ    5   ЕЩЁ РАЗ    P   ПАУЗА    T   ВЫХОД":
         slot>=NightReel.combos?"8 СЕРИИ   9 ПРИЁМЫ   0 ВОЗДУХ   O ДВИЖЕНИЕ   T ВЫХОД":
         slot>=NightReel.first?"5   ЕЩЁ РАЗ    7   ФОРМЫ    T   ВЫХОД":"5   ЕЩЁ РАЗ    6   ДАЛЬШЕ    T   ВЫХОД";
       label(held&&!done?"ПАУЗА    "+g.tick+"    •    P   ПРОДОЛЖИТЬ":help,480,524,12,"#a4efff");

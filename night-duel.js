@@ -1,6 +1,6 @@
 // Universal options for UFC GIDA. Match state is plain snapshot data.
 // Timings are moving ticks at 72 Hz except for the explicit freeze on contact.
-function createDuel(B,{emit,notice,apply,heal,spend,funded,inside,explain,cancelMotion,Shift}){
+function createDuel(B,{emit,notice,apply,heal,spend,funded,inside,explain,cancelMotion,Shift,Strings}){
   const S=B.stats,clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
   const options=["rush","vanish","parry","focus","overhead","meteor","grapple","relay"];
   const retreat=p=>p.attack==="vanish"&&p.age>=5&&p.age<10;
@@ -19,6 +19,14 @@ function createDuel(B,{emit,notice,apply,heal,spend,funded,inside,explain,cancel
   }
   function tick(g,i){
     const p=g.players[i],team=g.teams?.[i];
+    if(p.lift&&g.clock>p.lift.until){
+      p.lift=p.transfer=null;p.airKeys=[];
+      if(p.series?.reserve){
+        const q=g.players[1-i];
+        if(q.stun)apply(q,"breakFree",B.duration.breakFree+Math.min(q.stun,16));
+        p.lastSeries=p.series.count;p.series=null;p.combo=p.chain=p.follow=0;
+      }
+    }
     if(team){
       for(const b of team.bench){
         if(b.hp&&b.blue&&g.clock-b.wounded>=90&&!b.effects.stun&&!b.poison&&team.call?.id!==b.id)mend(b,.047);
@@ -89,36 +97,49 @@ function createDuel(B,{emit,notice,apply,heal,spend,funded,inside,explain,cancel
     const clean=c?.id===p.attackId&&c.outcome==="clean"&&p.age-c.age<=9;
     const projectile=g.clock-(p.shotConfirm??-100)<=9&&q.stun;
     if(p.prayer||p.spin||p.effects.hide||p.effects.summon||p.effects.burst||p.effects.cow||p.effects.ice||p.dashLeft)return false;
-    if(p.series?.stringEnd&&a)return false;
-    const rising=p.route==="HHHH"&&p.stringId===p.attackId&&a;
+    const rising=!!a&&B.launcher(a,{skill:p.skill,
+      string:p.stringId===p.attackId?p.route:""});
     const seek=(k&512)&&(edge&3072)?(edge&2048?"rush":"vanish"):"";
-    // A fast player may already have tapped the fourth heavy during the
-    // second wind-up. Do not turn that queued launch into a neutral special.
-    const queuedLaunch=a&&p.stringId===p.attackId&&/^H{1,3}$/.test(p.route)&&
-      p.route.length+p.inputs.length===4&&p.inputs.every(e=>(e.cmd&~3)===32);
-    if(seek&&(queuedLaunch||rising&&!p.contact&&p.age<=B.motion(a).last)){
+    const launch=p.lift;
+    const ready=launch&&launch.series===p.series?.id&&launch.until>=g.clock&&
+      launch.target===q.id&&q.stun&&q.hp&&!q.effects.breakFree&&!p.stun;
+    // A buffered chase belongs to one launch. Preserve individual button
+    // edges through hit-stop, including which of the two branches was tapped.
+    let queuedLaunch=false;
+    if(seek&&a&&p.stringId===p.attackId&&p.route&&p.inputs.length&&
+        p.inputs.every(e=>Strings.button(e.cmd))){
+      const path=p.route+p.inputs.map(e=>Strings.button(e.cmd)).join("");
+      queuedLaunch=path==="HHHH"||["upper","sweep"].includes(Strings.next(p.id,path));
+    }
+    if(seek&&!ready&&!p.series?.route&&(queuedLaunch||rising&&!p.contact&&p.age<=B.motion(a).last)){
       p.transfer=seek;p.pressed&=~3072;return false;
     }
-    if(p.transfer&&(edge&16)){
-      p.airQueue=Math.min(3,(p.airQueue||0)+1);p.pressed&=~16;
+    const chasing=p.series?.route&&a===p.series.route;
+    if((p.transfer||chasing)&&edge&48){
+      const keys=p.airKeys??=[];
+      if(keys.length<4)keys.push({cmd:edge&16?16:32,tick:p.edgeTick});
+      p.pressed&=~48;
     }
-    if(rising&&p.contact?.outcome==="clean"&&p.age-c.age<=15&&q.stun&&q.hp&&!q.effects.breakFree&&
-      p.series&&!p.series.route&&!p.horse&&!p.big&&!p.stun&&(seek||p.transfer)){
-      const style=seek||p.transfer,airQueue=p.airQueue||0;p.transfer=null;p.airQueue=0;
+    if(ready&&!p.series.route&&(seek||p.transfer)){
+      const style=seek||p.transfer,keys=p.airKeys||[],queued=p.edges;
+      p.transfer=null;p.airKeys=[];
       if(style==="rush"&&!funded(p,18)){notice(g,i,"Подлёт · 18 энергии",false,32);return true;}
-      const queued=p.edges;
       if(change(g,i,style,style==="vanish"?100:0)){
         if(style==="rush")spend(p,18);
-        p.edges=queued;p.airQueue=airQueue;p.series.route=style;p.series.takeoff=p.series.count;
+        p.edges=queued;p.airKeys=keys;p.series.route=style;p.series.takeoff=p.series.count;
+        delete p.series.reserve;delete p.series.stringEnd;
         p.rushed=style==="rush";p.vanished=!p.rushed;
         p.dx=p.dy=0;
+        // A low sweep or a late projectile confirm may already be falling.
+        // Keep the new pursuit bounded, with no second launch from its hits.
+        q.knocked=q.hard=q.wallFlight=q.captive=false;
+        if(q.y<40&&q.dy<5)q.dy=8;
+        apply(q,"stun",32);q.stun=q.effects.stun;
         return true;
       }
     }
-    if(p.series?.route&&a===p.series.route){
-      if(edge&16)p.airQueue=Math.min(3,(p.airQueue||0)+1);
-      return false;
-    }
+    if(chasing)return false;
+    if(p.series?.stringEnd&&a)return false;
     if((k&256)&&(edge&4096)&&!p.y&&!p.lock&&!a){
       pulse(g,i);return true;
     }
@@ -254,7 +275,7 @@ function createDuel(B,{emit,notice,apply,heal,spend,funded,inside,explain,cancel
     if(q.attack==="rush"&&q.age>=5&&cheap(o)){
       emit(g,"deflect",1-i,{y:q.y+102});return true;
     }
-    if(q.attack==="upper"&&q.age>=3&&q.age<=12&&["rush","airLight","airMedium","air","spike"].includes(a)){
+    if(q.attack==="upper"&&q.age>=3&&q.age<=12&&["rush","airLight","airMedium","air","spike","airDrive","airKnee","airCrash"].includes(a)){
       emit(g,"intercept",1-i);return true;
     }
     if(pierce||o.ultimate||o.assist||a==="puddle"||q.attack!=="parry"||q.age>5)return false;
@@ -275,6 +296,13 @@ function createDuel(B,{emit,notice,apply,heal,spend,funded,inside,explain,cancel
     if(blocked&&q.y){q.flyUsed=q.vanished=q.rushed=false;}
     if(clean&&o.source!==undefined&&!o.assist&&!o.ultimate&&!o.mode?.match(/pool|pulse|trap|bomb|drop/))p.shotConfirm=g.clock;
     if(!clean&&!blocked)return;
+    // Only the original attacker can confirm this launch. Do not grant
+    // a second pursuit for a hit inside the existing aerial string.
+    if(clean&&!o.ultimate&&!o.assist&&p.series&&!p.series.route&&!p.chased&&
+       !q.effects.breakFree&&B.launcher(a,o)){
+      p.lift={series:p.series.id,target:q.id,until:p.series.reserve??g.clock+15,at:g.clock};
+      if(o.string!=="HHHH")emit(g,"launcher",i,{x:q.x,y:q.y+100,direction:p.dir});
+    }
     if(clean&&a===p.series?.route&&!q.effects.breakFree){
       stop(p);p.y=Math.max(22,q.y);p.dy=q.dy=7.6;p.dx=p.dir*2.4;q.dx=p.dir*2;
       p.chased=p.flyUsed=true;p.airStage=1;p.rushAt=g.clock;

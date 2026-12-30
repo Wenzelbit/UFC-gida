@@ -6,9 +6,9 @@ const NightLens=(()=>{
   const gate=(t,a,b,c,d)=>ease((t-a)/(b-a))*ease((d-t)/(d-c));
   const heroColor=id=>NightSignature.palette[id];
   const finisher=e=>e.kind==="hit"&&!e.blocked&&!e.rapid&&
-    ["dance","slam","hook","car","lightning","relay"].includes(e.attack);
+    ["dance","slam","hook","car","lightning","relay","groundSmash"].includes(e.attack);
   const heavy=e=>e.kind==="hit"&&!e.blocked&&!e.rapid&&e.attack!=="puddle"&&
-    (e.launch||e.charged||e.counter||finisher(e)||["body","kick","airMedium","overhead","whip"].includes(e.attack));
+    (e.launch||e.charged||e.counter||finisher(e)||["body","kick","airMedium","airDrive","airKnee","overhead","whip"].includes(e.attack));
   const big=e=>e.launch||e.charged||finisher(e);
   const recent=(g,test,t)=>g.events.findLast(e=>g.tick-e.tick<t&&test(e));
   // Direction, horizontal travel and focus shift on the 19 live calls.
@@ -57,6 +57,18 @@ const NightLens=(()=>{
         const t=g.tick-up.tick,w=gate(t,0,9,16,32);
         dy+=w*11;zoom+=.095*gate(t,-1,3,5,12)-.06*w;
         lead+=w*up.direction*22;
+      }
+      for(const [i,p] of g.players.entries()){
+        const lock=NightGrip.pair(g,i);
+        if(lock){
+          const {t,pull,release,h}=lock,w=gate(t,0,pull,release,release+8);
+          zoom+=.063*w;dy+=(h-150)*.11*w;
+          lead+=p.dir*21*w*(2*ease((t-pull)/(release-pull))-1);
+        }
+        if(p.attack==="airCrash"&&p.dropFinish){
+          const t=p.age-7,w=gate(t,-1,2,4,8);
+          dy-=w*28;zoom-=.066*w;
+        }
       }
       const cross=recent(g,e=>e.kind==="returnStrike",16);
       if(cross){

@@ -4,16 +4,16 @@ const Fight = (() => {
   const Strings=typeof module!=="undefined"?require("./night-strings"):NightStrings;
   const Shift=typeof module!=="undefined"?require("./night-shift"):NightShift;
   const Duel=(typeof module!=="undefined"?require("./night-duel"):createDuel)(B,{
-    emit,notice,apply,heal,spend,funded,inside:x=>inside(x),explain,cancelMotion,Shift
+    emit,notice,apply,heal,spend,funded,inside:x=>inside(x),explain,cancelMotion,Shift,Strings
   });
   const {hz, names, skills, titles, ult, moves, costs, chaos, duration: D, stats: S, meter: M, guard: G} = B;
-  const jackson = 0, kicks = ["kick", "low", "sweep", "air", "spike", "dash"];
-  const aerial = ["air","airLight","airMedium","spike"], L=B.links;
+  const jackson = 0, kicks = ["kick", "low", "sweep", "air", "spike", "airKnee", "airCrash", "groundSmash", "dash"];
+  const aerial = ["air","airLight","airMedium","spike","airDrive","airKnee","airCrash"], L=B.links;
   const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
   const inside = x => clamp(x, S.left, S.right);
   const close = (p, q) => Math.abs(q.x - p.x);
-  const special = p => p.small ? "burp" : p.effects.demon ? "food" : skills[p.id];
-  const cost = p => costs[special(p)] || costs.default;
+  const special = (p,cmd=0) => p.small ? "burp" : p.id===12&&cmd&8 ? "shock" : p.effects.demon ? "food" : skills[p.id];
+  const cost = (p,cmd=0) => costs[special(p,cmd)] || costs.default;
   const rnd = (g, n) => {
     g.seed = (Math.imul(g.seed, 1664525) + 1013904223) >>> 0;
     return Math.floor(g.seed / 4294967296 * n);
@@ -257,7 +257,7 @@ const Fight = (() => {
     if (a==="satellite") return shot(g,i,a,{mode:"drop",x:q.x,y:560,v:0,delay:S.satelliteDelay,
       radius:S.satelliteRadius,damage:moves[a][4],stun:S.satelliteStun,push:11});
     if (a==="hook") return shot(g,i,a,{v:d*19,y:144,damage:moves[a][4],stun:S.hookStun,ultimate:true});
-    if (a==="burp") return shot(g,i,a,{y:65,v:d*6,life:62,radius:33,damage:moves[a][4]});
+    if (a==="burp") return shot(g,i,a,{y:p.small?65:156,delay:p.small?0:4,v:d*6,life:62,radius:33,damage:moves[a][4]});
     if (a==="ice") return shot(g,i,a,{y:115,v:d*9,damage:moves.ice[4],stun:D.ice});
     if (a==="food") return shot(g,i,a,{y:158,v:d*14,damage:moves.food[4]});
     const egg=skill==="egg";
@@ -426,7 +426,7 @@ const Fight = (() => {
   // Match edges are sampled even while actors are frozen. Store modifiers with
   // each edge so a released down key cannot turn an uppercut into a punch.
   function forget(p) {
-    p.string=p.route="";p.transfer=null;p.airQueue=0;
+    p.string=p.route="";p.transfer=p.lift=p.dropFinish=null;p.airKeys=[];
     p.edges=[];p.inputs=[];p.intent=null;
     p.motion=p.forward=p.tapTicks=p.buffer=p.cmd=0;
     p.precise=p.kickAt=p.guardAt=-100;
@@ -459,6 +459,11 @@ const Fight = (() => {
   const grounded=["jab","body","upper","kick","low","sweep"];
   function decode(p,cmd) {
     if(p.y||p.dy){
+      if(cmd&32&&p.airStage&&p.chased){
+        if(p.attack==="airDrive")return "airKnee";
+        if(p.attack==="airKnee")return "airCrash";
+        if(!p.attack&&p.airStage===1)return "airDrive";
+      }
       if(cmd&16){
         if(p.airStage===2&&p.attack==="airMedium")return "spike";
         if(p.airStage===2&&p.attack==="airLight")return "airMedium";
@@ -493,17 +498,19 @@ const Fight = (() => {
     while(p.inputs.length && g.clock-p.inputs[0].time>=L.buffer) {
       // A repeated tap during wind-up can wait for this specific hit.
       if(Strings.pending(p,p.inputs[0].cmd)&&p.age<=B.motion(p.attack).last+4)break;
-      if(p.airStage&&p.inputs[0].cmd&16&&["airLight","airMedium"].includes(p.attack)&&p.age<=10)break;
+      if(p.airStage&&p.inputs[0].cmd&48&&["airLight","airMedium","airDrive","airKnee"].includes(p.attack)&&p.age<=13)break;
+      if(p.attack==="airCrash"&&p.inputs[0].cmd&32&&p.age<22)break;
       const entry=p.inputs.shift();explain(g,p,decode(p,entry.cmd),"Окно закрыто");
     }
   }
   function inputAttack(g,i,k,press) {
     const p=g.players[i],q=g.players[1-i];
     if(p.attack && ++p.age>=moves[p.attack][2]){
-      p.attack="";p.route=p.string="";p.contact=null;p.transfer=null;p.airQueue=0;p.advance=null;p.finishWindow=p.airStage=0;
+      p.attack="";p.route=p.string="";p.contact=null;p.transfer=null;p.airKeys=[];p.advance=null;p.finishWindow=p.airStage=0;
     }
-    if(p.airStage&&p.airQueue){
-      while(p.airQueue>0){p.inputs.push({cmd:16,time:g.clock,tick:g.tick});p.airQueue--;}
+    if(p.airStage&&p.airKeys?.length){
+      for(const entry of p.airKeys)p.inputs.push({...entry,time:g.clock});
+      p.airKeys=[];
     }
     buffer(g,p,k,press);
     if(!p.inputs.length || p.guard || p.lock || p.fly>L.fly.travel.length-L.fly.cancel)return;
@@ -512,6 +519,17 @@ const Fight = (() => {
     const confirmed=p.contact?.id===p.attackId && p.contact.outcome==="clean";
     const dt=p.age-(p.contact?.age??p.age),simple=g.simple?.[i];
     const path=Strings.pending(p,cmd);
+    // A fifth light is not a cancel. Even two jabs without a named string
+    // must leave a real gap before the next light can restart pressure.
+    if(!p.y&&Strings.button(cmd)==="L"&&!path&&
+       (p.route==="LLLL"||!from&&g.clock<p.lightReady)){
+      p.inputs.shift();explain(g,p,"Лёгкая серия","Восстановление");return;
+    }
+    const finish=p.dropFinish;
+    if(finish&&!p.y&&!from&&cmd&32&&g.clock<=finish.until&&
+       p.series?.id===finish.series&&q.stun&&q.knocked&&!q.y){
+      name="groundSmash";p.dropFinish=null;p.inputs.length=1;
+    }
     if(path){
       // Misses and blocks may continue choreography, never the damage count.
       // Let the entire live hitbox finish before cancelling a whiff.
@@ -520,7 +538,7 @@ const Fight = (() => {
       if(beat>11){p.inputs.shift();return;}
       name=Strings.next(p.id,path,simple);
       auto=!!simple || (path!=="LL" && path!=="LLH");
-    }else if(p.series?.stringEnd)return;
+    }else if(p.series?.stringEnd&&!p.series.route)return;
     else if(g.simple?.[i] && cmd&16 && !(cmd&8) && !p.y && from) {
       if(!confirmed || !["jab","body"].includes(from)){
         if(p.hit)p.inputs.shift();return;
@@ -535,20 +553,28 @@ const Fight = (() => {
       const landingKick=name==="kick"&&p.wallReady&&!p.y;
       if(!landingKick && (!route || dt<route[0] || dt>route[1]))return;
       if((name==="jab" && p.repeatedJab) || (p.y && (!p.airStage || !q.stun)) ||
-          (name==="special" && !L.offensive.includes(special(p)))) {
+          (name==="special" && !L.offensive.includes(special(p,cmd)))) {
         p.inputs.shift();explain(g,p,name,"Переход закрыт");return;
       }
     }
     p.inputs.shift();
     let price=0;
+    if((path&&path.endsWith("L"))||from==="jab"&&name==="jab"){
+      const fee=L.pressure.cost;
+      if(!funded(p,fee)){
+        notice(g,i,"Серия · нужно "+fee+" энергии",false,32);
+        explain(g,p,name,"Мало энергии");return;
+      }
+      price=spend(p,fee);p.catchBreath=g.clock+18;
+    }
     if(name==="special") {
-      const [fee,cooldown]=cost(p);
+      const [fee,cooldown]=cost(p,cmd);
       if(!funded(p,fee)||p.cooldown) {
         if(!p.cooldown)notice(g,i,"Нужно "+fee+" энергии",false,42);
-        explain(g,p,special(p),p.cooldown?"Перезарядка":"Энергия "+Math.floor(p.energy)+" / "+fee);return;
+        explain(g,p,special(p,cmd),p.cooldown?"Перезарядка":"Энергия "+Math.floor(p.energy)+" / "+fee);return;
       }
       price=spend(p,fee);
-      const skill=p.skill=special(p);
+      const skill=p.skill=special(p,cmd);
       name=skill==="random"?"toss":moves[skill]?skill:"fire";
       if(skill==="stretch"){p.stretch=D.stretch;emit(g,"stretch",i);}
       if(skill==="teleport"){
@@ -581,7 +607,7 @@ const Fight = (() => {
     // invalidates the logical string. No hit permission is read from it.
     p.strikeBeat=p.string.length||(from&&grounded.includes(name)?2:0);
     if(aerial.includes(name))p.chase=0;
-    if(name==="spike")p.airStage=0;
+    if(name==="spike"||name==="airCrash")p.airStage=0;
     explain(g,p,name,auto?"Простая серия":"",price);
     if(auto)emit(g,"simple",i,{attack:name});
   }
@@ -660,7 +686,8 @@ const Fight = (() => {
     delete p.effects.stun;delete p.effects.ice;delete p.effects.pull;delete p.effects.tether;
     p.stun=p.hurtTicks=p.dx=p.control=0;p.guard=p.knocked=false;
     apply(p,"breakFree");cancelMotion(p);
-    q.series=null;q.follow=q.airStage=q.finishWindow=0;q.contact=null;q.inputs=[];
+    q.series=q.dropFinish=q.lift=q.transfer=null;q.airKeys=[];
+    q.follow=q.airStage=q.finishWindow=0;q.contact=null;q.inputs=[];
     q.combo=q.chain=0;
   }
   function defense(g,i,k,press){
@@ -705,7 +732,7 @@ const Fight = (() => {
       if(g.lab && (p.control || p.blocked)){p.freeAt=g.tick;p.freeTime=g.clock;}
       p.control=0;p.captive=p.blocked=false;
     }
-    if(!q.stun && p.series){p.lastSeries=p.series.count;p.series=null;p.chased=p.bounced=false;}
+    if(!q.stun && p.series){p.dropFinish=p.lift=null;p.lastSeries=p.series.count;p.series=null;p.chased=p.bounced=false;}
     if(defense(g,i,k,press))return;
     if (p.chain>0 && !--p.chain) {
       p.combo=0;p.gap=false;if(!p.series)p.chased=p.bounced=false;p.finishWindow=p.airStage=p.follow=0;
@@ -775,7 +802,7 @@ const Fight = (() => {
       p.x+=p.dir*Math.min(14,Math.max(0,close(p,q)-S.spacing));
     if (p.id===6 && p.attack==="kick" && p.age<9)
       p.x+=p.dir*Math.min(6,Math.max(0,(q.x-p.x)*p.dir-S.spacing));
-    if (!p.guard && !p.fly && !(k&512 && (p.walk || p.flyUsed))) p.energy=Math.min(S.maxEnergy,p.energy+G.regen);
+    if (!(g.clock<p.catchBreath) && !p.guard && !p.fly && !(k&512 && (p.walk || p.flyUsed))) p.energy=Math.min(S.maxEnergy,p.energy+G.regen);
   }
   function loseHP(p,q,damage) {
     const absorbed=Math.min(q.horse,damage), before=q.hp;
@@ -804,12 +831,19 @@ const Fight = (() => {
     if(h.count===S.maxChain&&o.string==="LLLLH")h.stringEnd=true;
     h.done=h.count>=L.limit || (h.count>=S.maxChain && !h.extended && !h.stringEnd) ||
       (h.count>S.maxChain && (duplicate||!manual));
-    // Only the confirmed fourth heavy can purchase the three-hit air route.
-    // The pursuit itself is contact five. Any deviation restores normal limits.
-    if(h.route){
-      const expected=[h.route,"airLight","airMedium","spike"][h.count-h.takeoff-1];
-      if(a===expected&&manual)h.done=a==="spike";
-      else{delete h.route;h.done=true;}
+    // The last rising hit of a six-beat string gets one short opportunity
+    // to buy a chase. Without it the normal combo end protection still fires.
+    if(o.string==="LLLLHH"&&(a==="upper"||a==="sweep")&&h.count===6){
+      h.done=false;h.reserve=g.clock+10;
+    }
+    if(h.route||h.heavy){
+      const follow=h.count-h.takeoff-1;
+      if(follow===1&&a==="airDrive")h.heavy=true;
+      const expected=[h.route,...(h.heavy?["airDrive","airKnee","airCrash","groundSmash"]:
+        ["airLight","airMedium","spike"])][follow];
+      h.done=a!==expected||!manual||a==="spike"||a==="groundSmash";
+    }else if(a==="airDrive"&&manual&&p.chased&&p.airStage){
+      h.takeoff=h.count-2;h.heavy=true;h.done=false;
     }
     q.control=h.count;
     return h.count;
@@ -832,8 +866,7 @@ const Fight = (() => {
     const blocked=!pierce && !q.turnDelay && q.guard &&
       (q.y>0|| (a==="overhead"? !q.duck:y>60 || q.duck));
     const launcher=o.string==="HHHH";
-    const launch=launcher||o.launch || ["upper","spike","throw","grapple","meteor","relay","vanish","sweep","car","banana","fridge","piano"].includes(a)
-      || (a==="fire" && o.skill==="shock");
+    const launch=B.launcher(a,o)||o.launch||["spike","airCrash","groundSmash","car"].includes(a);
     const high=launch || base>=S.heavyHit;
     const precise=!!(blocked && !rapid && !pool && !o.ultimate && !o.mode?.match(/pool|pulse|trap|bomb|drop/) &&
       g.clock-q.precise<L.perfect.ticks && g.clock-q.perfectAt>=L.perfect.lock);
@@ -904,6 +937,7 @@ const Fight = (() => {
         q.walk=q.buffer=0;q.guard=q.blocked=false;q.attack="";
         q.captive=["slam","throw","grapple","dance"].includes(a);
         q.reaction={attack:a,height:y-q.y,at:g.clock};
+        if(a==="jab"||o.string==="LLLL")p.lightReady=g.clock+stun+L.pressure.rest;
         if(o.ultimate)q.control=0;
         cancelMotion(q);q.landing=q.spin=0;
         q.smoking=false;
@@ -924,24 +958,33 @@ const Fight = (() => {
         if(p.airStage && p.chased && q.hp){
           p.finishWindow=L.finish.last;p.airStage=2;p.dx=spec.dx*p.dir;
           q.dy=spec.dy;push=4;
-          if(p.series?.route){
+          if(p.series?.route||p.series?.heavy){
             p.dy=q.dy;p.dx=p.dir*2.7;
             p.finishWindow=13;stun=19;push=3;
           }
         }
+      } else if(a==="airCrash"){
+        // Both descend on the same beat. Keep the optional fourth input
+        // until the boots touch down, never apply a free landing hit.
+        q.spiked=true;q.wallFlight=false;q.dy=-Math.max(17,q.y/6);
+        p.dy=-Math.max(14,p.y/7);p.dx=0;push=1.5;stun=31;
+        if(p.series?.heavy)p.dropFinish={series:p.series.id,until:g.clock+19};
+      } else if(a==="groundSmash"){
+        q.dy=5;push=13;stun=16;
+        emit(g,"smash",i,{x:q.x,y:38,direction:p.dir});
       } else if (a==="spike") {
         q.spiked=true;q.wallFlight=p.wallAim;
         q.dy=p.wallAim?L.wall.up:L.wall.drop;push=p.wallAim?L.wall.speed:L.wall.push;
         p.airStage=0;p.dy=Math.min(-3,p.dy);
       }
-      if (!pool && !rapid) q.knocked=a==="car" || a==="slam" || a==="spike";
+      if (!pool && !rapid) q.knocked=a==="car" || a==="slam" || a==="spike" || a==="airCrash" || a==="groundSmash";
     }
     const sign=a==="car"?(o.back?-1:1):a==="fold"?p.dir:q.x>=x?1:-1;
     if (rapid && !(blocked && q.manaLock)) {
       q.x=inside(q.x+sign*push);
     } else if (!pool) {
       // Limit consecutive stun even for simultaneous and overlapping attacks.
-      const cap=p.series?.route?S.maxStun+28:S.maxStun;
+      const cap=stunLimit(p.series);
       stun=Math.max(0,Math.min(stun,cap-q.hurtTicks));
       if (stun>0) {
         apply(q,"stun",stun);q.stun=e.stun;
@@ -987,7 +1030,7 @@ const Fight = (() => {
         p.contact={id,age:p.age,outcome:clean?"clean":blocked?"block":"immune"};
         if(!clean){
           p.string="";
-          if(p.route==="HHHH"){p.transfer=null;p.airQueue=0;}
+          if(p.transfer){p.transfer=null;p.airKeys=[];}
         }
       }
       Duel.after(g,h[0],h[1],clean,blocked,h[4]||{});
@@ -1019,7 +1062,7 @@ const Fight = (() => {
     if(p.age===B.motion(a).last+1 && m[3]){
       const short=Math.ceil(close(p,q)-reach(p));
       p.string="";
-      if(p.route==="HHHH"){p.transfer=null;p.airQueue=0;}
+      if(p.transfer){p.transfer=null;p.airKeys=[];}
       emit(g,"miss",i,{attack:a,direction:p.dir,short});
       explain(g,p,a,q.small?"Достань ногой":short>0?"Не хватило "+short+" ед.":"Промах по высоте");
     }
@@ -1036,6 +1079,9 @@ const Fight = (() => {
         string:p.stringId===p.attackId?p.string:"",counter:!!q.attack && q.age<moves[q.attack][1]}]);
     }
   }
+  function stunLimit(h){
+    return S.maxStun+(h?.heavy||h?.route?64:0);
+  }
   function move(g,keys) {
     const ps=g.players;
     const before=ps.map(p=>p.x),speed=ps.map(p=>p.walk);
@@ -1043,8 +1089,7 @@ const Fight = (() => {
       if (p.effects.stun) p.hurtTicks++;else p.hurtTicks=0;
       // Resolving a spike closes the series immediately. Keep its landing
       // impulse until impact even if the protection has already started.
-      const extended=ps[1-i].series?.route||p.spiked&&p.effects.breakFree;
-      if(p.hurtTicks>=S.maxStun+(extended?28:0))escape(p,ps[1-i]);
+      if(p.hurtTicks>=stunLimit(ps[1-i].series)&&!(p.spiked&&p.effects.breakFree))escape(p,ps[1-i]);
       if (p.effects.foldPush) p.x=inside(p.x+Math.sign(p.dx)*S.foldSpeed);
       act(g,i,keys[i]);
       if (p.y || p.dy) {
@@ -1078,6 +1123,12 @@ const Fight = (() => {
           if(aerial.includes(p.attack)){
             p.softLand=p.contact?.outcome==="clean"||p.contact?.outcome==="block";
             p.lock=p.softLand?L.landHit+1:p.attack==="airLight"?0:L.landMiss+1;
+            if(p.attack==="airCrash"&&p.dropFinish){
+              const last=p.inputs.find(e=>e.cmd&32);
+              p.inputs=last?[{...last,time:g.clock}]:[];p.lock=0;
+              p.dropFinish.until=g.clock+11;
+              emit(g,"touchFinish",i,{x:p.x,y:0,direction:p.dir});
+            }
             p.attack="";p.contact=null;
           }
           if(p.series?.wall){p.wallReady=7;p.lock=0;}

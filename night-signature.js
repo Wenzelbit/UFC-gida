@@ -8,7 +8,7 @@ const NightSignature=(()=>{
     "#ff4351","#ffc45a","#5ee5ff","#ffb441","#ff7bde","#ff8c35","#bbdfff","#ff6742",
     "#fee773","#62aaff","#f9dd79","#ff82c0"];
   const special=["fire","stretch","fire","fire","toss","puddle","fire","fire","whip","ice",
-    "laugh","fold","fire","fire","fire","teleport","satellite","tea","perfume"];
+    "laugh","fold","burp","fire","fire","teleport","satellite","tea","perfume"];
   const clamp=(n,lo,hi)=>Math.max(lo,Math.min(hi,n));
   // Wind-up spacing, extension, recoil and lift are different for each stance.
   // Last column is the duration of a voluntary flourish after activation.

@@ -2,7 +2,7 @@
 const Balance = (() => {
   const hz = 72;
   const names = "ДЖЕКСОН БЕЛОНОЖКО БОГАТОВ ЧЕЧЁТКИН КОЗЛОВ КВОН МАКАРОВ МАКСИМОВ МОРОЗОВ МОСИН ПОДОСЁНОВ ПОЛЕХИНА СЁМИН ШЕСТИТКА ВАЛЬЯНИКОВ ИВАНЫЧ СОКОЛОВ МОИСЕЕВ КУЗИН".split(" ");
-  const skills = "drone stretch drain shock random puddle shock fire whip ice laugh fold shock fire egg teleport satellite tea perfume".split(" ");
+  const skills = "drone stretch drain shock random puddle shock fire whip ice laugh fold burp fire egg teleport satellite tea perfume".split(" ");
   const titles = {
     tea:"Чай",perfume:"Духи",
     drone:"Дрон", stretch:"Руки до обеда", drain:"Вампиризм", shock:"Ударная волна",
@@ -55,6 +55,8 @@ const Balance = (() => {
     overhead:[1,19,40,161,5,124],grapple:[1,17,42,114,4,108],
     meteor:[2,14,46,191,12,97],parry:[0,0,24,0,0,0],focus:[0,0,1800,0,0,0],
     relay:[1,9,38,185,7,98],
+    airDrive:[1,6,23,176,5,111], airKnee:[3,6,23,169,5,112],
+    airCrash:[9,7,26,192,6,86], groundSmash:[3,6,32,209,6,47],
     airLight:[1,4,17,154,3,108], airMedium:[3,5,21,172,4,91], spike:[9,6,24,189,6,66],
     stretch:[0,0,9,0,0,0], teleport:[0,0,12,0,0,0], whip:[1,9,28,450,5,112],
     shout:[0,0,0,960,10,130], car:[0,0,0,0,18,65], dash:[9,6,31,145,5,121],
@@ -116,6 +118,7 @@ const Balance = (() => {
     step:{double:11,cost:12,travel:[8,13,16,16,13,10,7,5],cancel:5,block:5},
     back:{cost:14,travel:[7,11,12,12,9,6,4,3,2,0],cancel:9,block:7},
     fly:{cost:16,travel:[15,17,18,16,13,10],height:48,cancel:4,limit:3},
+    pressure:{cost:8,rest:12},
     follow:{from:"upper",outcome:"clean",first:1,last:10,cost:stats.chaseCost,next:"pursuit",dy:13.5,dx:9},
     finish:{first:3,last:8,next:"spike",active:3},
     wall:{speed:16,up:4,threshold:6,retain:.4,dy:5,drop:-12,push:3},
@@ -124,12 +127,13 @@ const Balance = (() => {
       jab:{jab:[3,5],body:[3,8,[4,4,4,4]],kick:[3,7],low:[3,7]},
       body:{upper:[3,8,[6,6,5,5]],kick:[3,8],sweep:[3,8],special:[4,9]},
       kick:{special:[4,9]},low:{body:[3,6]},
+      airDrive:{airKnee:[3,11]},airKnee:{airCrash:[3,11]},
       airLight:{airMedium:[3,7],spike:[3,8]},airMedium:{spike:[3,8]}
     },
     block:{jab:{body:[4,6],low:[4,6]}},
     offensive:"drone drain shock fire whip ice laugh fold egg perfume food burp".split(" "),
     buffer:7,intent:5,edgeCap:12,limit:7,scaling:[.45,.35],landHit:3,landMiss:6,
-    lift:{airLight:{dx:3,dy:6.5,stun:14},airMedium:{dx:2,dy:3,stun:15}},
+    lift:{airDrive:{dx:2,dy:5.5,stun:20},airKnee:{dx:2,dy:5,stun:21},airLight:{dx:3,dy:6.5,stun:14},airMedium:{dx:2,dy:3,stun:15}},
     perfect:{ticks:3,lock:18,rate:.7,stun:6},push:{cost:22,range:220,last:4,lock:108,travel:[19,17,15,13,10,6]},
     burst:{cost:60,after:4,tolerance:2}, tag:{hold:14,price:20,commit:8,attack:19,lock:216,forced:72,time:180*hz,
       assist:12,windup:12,active:8,recover:18,shared:144,cooldown:432}
@@ -159,6 +163,10 @@ const Balance = (() => {
       return bonus;
     }
   };
-  return {aggression,upperTop:214,links,motion,scents,hz,names,skills,titles,ult,toasts,moves,costs,chaos,duration,meter,guard,stats};
+  // Common source for knock-up physics and a confirmed chase. Slams end
+  // a string and cannot themselves grant another launcher.
+  const launcher=(a,o)=>o.string==="HHHH"||["upper","throw","grapple","meteor",
+    "relay","vanish","sweep","banana","fridge","piano"].includes(a)||a==="fire"&&o.skill==="shock";
+  return {launcher,aggression,upperTop:214,links,motion,scents,hz,names,skills,titles,ult,toasts,moves,costs,chaos,duration,meter,guard,stats};
 })();
 if (typeof module !== "undefined") module.exports = Balance;

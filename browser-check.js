@@ -39,7 +39,7 @@ async function check() {
       };
       window.restoreBody=()=>{NightArt.body=original;};
     });
-    for(const [j,expected] of ["body","land","rebound","body","low","upper"].entries()){
+    for(const [j,expected] of ["body","land","rebound","body","low","upper","throw","grapple"].entries()){
       await a.keyboard.press("o");
       await a.waitForFunction(({j,expected})=>NightLab.presenting()&&g.events.some(e=>
         e.kind===expected||e.kind==="hit"&&e.attack===expected&&e.blocked===(j===4)),{j,expected});
@@ -47,7 +47,7 @@ async function check() {
     }
     await a.evaluate(()=>{
       if(!NightArt.images.has("vault5")||!NightArt.images.has("recoil5")||
-        !["vault5 / ","recoil5 / "].every(prefix=>[...seenMoves].some(name=>name.startsWith(prefix))))
+        !["vault5 / ","recoil5 / ","grip5 / "].every(prefix=>[...seenMoves].some(name=>name.startsWith(prefix))))
         throw Error("missing movement drawings");
       restoreBody();delete window.restoreBody;delete window.seenMoves;
     });
@@ -61,6 +61,10 @@ async function check() {
       await a.waitForFunction(via=>NightLab.presenting()&&g.players[0].series?.route===via,via);
       await a.waitForFunction(()=>g.events.some(e=>e.kind==="hit"&&e.attack==="spike")&&g.players[0].displayCount===8);
     }
+    await a.keyboard.press("Digit0");
+    await a.waitForFunction(()=>g.events.some(e=>e.kind==="hit"&&e.attack==="groundSmash"));
+    await a.keyboard.press("Digit0");
+    await a.waitForFunction(()=>g.events.some(e=>e.kind==="hit"&&e.attack==="spike"));
     for(const kind of ["meteor","rush","vanish"]){
       await a.keyboard.press("Digit9");
       await a.waitForFunction(kind=>g.events.some(e=>e.kind==="hit"&&e.attack===kind),kind);
@@ -260,7 +264,7 @@ async function check() {
     await a.locator("#home").click();
     await b.waitForFunction(()=>!g && document.querySelector("#popup").open);
     assert.deepEqual(errors,[]);
-    console.log("19 fighters, 4 combo tapes, both eight-hit chases, 3 shared moves, 7 transformations, 4 viewports, Moon handshake, arrows, F/Num8, both alt ultimates, quick match, synchronized hit and disconnect OK");
+    console.log("19 fighters, 4 combo tapes, both eight-hit chases, ground finisher, paired throws, 3 shared moves, 7 transformations, 4 viewports, Moon handshake, arrows, F/Num8, both alt ultimates, quick match, synchronized hit and disconnect OK");
   } finally {
     await browser?.close();
     host.close();

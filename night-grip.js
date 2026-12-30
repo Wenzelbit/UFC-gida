@@ -1,0 +1,170 @@
+// Pair a thrower and the actual opponent on the action clock. All offsets
+// are visual, in arena units. The flight, tech and chase remain authoritative.
+const NightGrip=(()=>{
+  const server=typeof module!=="undefined";
+  const B=server?require("./balance"):Balance;
+  const pins=server?require("./night-guides"):NightGuides;
+  // Body height, pull-in time, release time, horizontal pivot and arc height.
+  const cast=[
+    [218,3,7,54,149], // Джексон — клинч и толчок перчаткой
+    [220,5,11,26,238], // Белоножко — маятник
+    [216,4,9,47,181], // Богатов — отворот
+    [200,3,8,7,204], // Чечёткин — подхват плечом
+    [215,4,8,65,112], // Козлов — подсечка
+    [220,4,9,6,220], // Квон — через плечо
+    [198,3,9,57,120], // Макаров — ножницы
+    [216,5,8,78,129], // Максимов — отталкивание
+    [232,5,10,42,185], // Морозов — петля
+    [219,4,8,71,109], // Мосин — скольжение
+    [255,5,12,4,259], // Подосёнов — жим
+    [214,5,10,11,186], // Полехина — поворот
+    [202,3,7,64,174], // Сёмин — за ноги
+    [226,4,11,46,233], // Шеститка — латная хватка
+    [220,5,11,3,245], // Вальяников — силовой бросок
+    [223,4,9,13,203], // Иваныч — залом
+    [214,3,7,49,164], // Соколов — проход
+    [227,5,10,61,195], // Моисеев — печать
+    [221,3,8,74,142] // Кузин — подкат
+  ];
+  const clamp=(n,lo,hi)=>Math.min(hi,Math.max(lo,n));
+  const ease=t=>{t=clamp(t,0,1);return t*t*(3-2*t);};
+  const form=p=>p.horse||p.small||p.big||p.effects.demon||p.effects.chicken||p.effects.cow||p.effects.quad;
+  const grabs=a=>a==="throw"||a==="grapple";
+  const power=a=>["airDrive","airKnee","airCrash","groundSmash"].includes(a);
+  function pair(g,i){
+    const p=g.players[i],q=g.players[1-i];
+    if(!p||!q||!p.hp||!q.hp||p.stun||!q.captive||!q.stun||!grabs(q.reaction?.attack)||
+       !p.attack||p.contact?.id!==p.attackId||p.contact.outcome!=="clean"||
+       p.effects.hide||q.effects.hide||form(p)||form(q)||g.scene||g.end)return;
+    const t=g.clock-q.reaction.at;
+    if(t<0||t>26||!grabs(p.attack)&&p.attack!=="upper")return;
+    const [,pull,release,x,h]=cast[p.id];
+    return {p,q,t,pull,release,x,h};
+  }
+  function pose(g,p,i,images,atlas){
+    if(g.scene||g.end||p.assistAge!==undefined||!p.hp||p.effects.hide)return;
+    if(form(p)){
+      // Carry the current costume and scale through a confirmed pursuit.
+      // No flash back to the normal body between two aerial strikes.
+      if(!power(p.attack)||p.stun||p.guard)return;
+      const body=p.horse?["mount8",271,8,9,11,10]:p.big?["titan14",302,6,9,10,11]:
+        p.small?["pocket12",99,4,8,9,11]:p.effects.demon?["reel5",218,2,9,10,11]:
+        p.effects.quad?["wild3",152,4,8,10,14]:p.effects.chicken?["plume4",173,12,9,10,11]:null;
+      if(!body||!images.has(body[0]))return;
+      const d=p.age-B.moves[p.attack][1],wind=d<0||d>8;
+      const n=wind?body[2]:body[p.attack==="airDrive"?3:p.attack==="airKnee"?4:5];
+      return [body[0],n,body[1]*(wind?.9:1),wind?.5:.43,0,wind?-4:7,!wind];
+    }
+    const key="grip"+p.id,base=cast[p.id][0];
+    if(!images.has(key))return;
+    const cel=(n,size,dx=0,lift=0,live=false)=>{
+      const [centre,weight]=pins[key][n],box=atlas[key][n];
+      const scale=clamp(weight/100,size-.115,size+.10);
+      const h=base*Math.min(.54*size+.46*scale,1.35*box[3]/box[2]);
+      return [key,n,h,clamp(centre/100,.25,.75),lift,dx,live];
+    };
+    if(p.captive){
+      if(grabs(p.reaction?.attack)&&!p.y&&g.clock-p.reaction.at>13&&images.has("recoil"+p.id)){
+        const n=p.stun>6?12:13;
+        return ["recoil"+p.id,n,base*(n===12?.47:.71),pins["recoil"+p.id][n][0]/100,0,0];
+      }
+      const lock=pair(g,1-i);
+      if(!lock)return;
+      const {p:owner,t,pull,release,x,h}=lock;
+      const u=ease(t/pull),v=ease((t-pull)/(release-pull)),w=ease((t-release)/5);
+      const n=t<pull?8:t<release-1?9:t<release+2?10:11;
+      // The torso is pulled towards the hands, lifted around the shoulder
+      // or swept at knee level, then joins the true simulated fall.
+      const offset=104-32*u+(x-72)*v;
+      const dx=(owner.x+owner.dir*offset-p.x)*p.dir*(1-w);
+      const y=clamp(94+u*12+v*(h-106),66,268);
+      const f=cel(n,[.82,.68,.78,.62][n-8],dx);
+      f[4]=Math.max(-p.y,(y-p.y-f[2]*.5)*(1-w));
+      if(!p.y&&t>release+3)return;
+      return f;
+    }
+    if(p.stun||p.roll||p.guard)return;
+    const a=p.attack,d=p.age-(B.moves[a]?.[1]||0);
+    const lock=pair(g,i);
+    if(lock){
+      const {t,pull,release}=lock;
+      const n=t<2?2:t<pull?3:t<release-2?4:t<release?5:t<release+3?6:7;
+      if(t>=release+6&&images.has("vault"+p.id)){
+        const high=t>=release+10;
+        return ["vault"+p.id,high?15:14,base*(high?.97:.85),.5,0,0];
+      }
+      return cel(n,[.96,.89,.87,.79,.96,.93,.88,.79][n],8-18*Math.sin(Math.PI*clamp(t/release,0,1))+8*ease((t-release+2)/3),0,n===2);
+    }
+    if(grabs(a)){
+      if(a==="throw"&&p.approach&&p.age<2&&g.clock-p.approach.at<=4)return;
+      if(a==="grapple"&&p.age>=4&&d< -5)return;
+      if(d< -3)return cel(0,.96,-5);
+      if(d<0)return cel(1,.84,3+3*(d+3));
+      if(d<=4)return cel(2,.88,13,0,true);
+      if(d<9)return cel(3,.8,4);
+      if(d<15)return cel(7,.85,0);
+      return cel(0,.97);
+    }
+    if(power(a)){
+      if(a==="groundSmash"){
+        if(d< -3)return cel(3,.72,0);
+        if(d<0)return cel(5,.98,-6);
+        if(d<6)return cel(7,.70,23,0,true);
+        return d<13?cel(3,.8,8):cel(0,.97);
+      }
+      const n=a==="airDrive"?13:a==="airKnee"?14:15;
+      if(d< -3)return cel(n===13?12:n===14?13:14,.81,3,4);
+      if(d<0)return cel(12,.82,-7,7);
+      if(d<6||n===15&&p.dropFinish)return cel(n,n===15?.91:.86,14-d*.62,n===15?-5:4,true);
+      return cel(12,.79,1,6);
+    }
+  }
+  // Pixel coordinates of the transparent seams between overlapping bounds.
+  // Clip before caching the rim light so stray neighbouring ink never glows.
+  const gaps={
+    grip5:{
+      8:[[288,673],[288,716],[296,717],[296,723],[293,724],[300,727],[300,733],[294,734],[292,735],[298,740],[298,746],[290,747],[288,749],[288,836],[278,850],[276,861],[278,875],[279,876],[288,877],[288,913]]
+    },
+    grip6:{
+      1:[[638,36],[638,82],[652,83],[653,88],[650,97],[658,98],[658,106],[650,115],[648,122],[650,127],[656,131],[656,138],[655,139],[638,140],[638,243],[632,256],[632,264],[622,279],[618,292],[618,313],[622,318],[626,319],[638,320],[638,322]]
+    },
+    grip8:{
+      8:[[291,672],[291,743],[294,747],[294,753],[291,754],[291,832],[288,839],[287,851],[288,866],[291,870],[291,891]]
+    },
+    grip10:{
+      0:[[299,22],[299,89],[304,92],[304,96],[299,102],[299,106],[304,110],[304,115],[299,119],[299,286],[294,301],[294,308],[296,313],[299,315],[299,318]],
+      1:[[626,22],[626,59],[630,62],[630,71],[626,73],[626,79],[630,82],[630,90],[626,92],[626,287],[622,296],[622,309],[626,314],[626,317]],
+      6:[[941,352],[941,597],[939,626],[941,639]],
+      8:[[266,692],[266,700],[270,701],[272,703],[272,707],[277,708],[278,709],[278,718],[272,724],[274,725],[279,726],[280,727],[280,735],[278,737],[271,738],[276,745],[276,750],[274,752],[266,753],[266,793],[262,802],[262,808],[254,820],[251,838],[254,854],[256,856],[266,857],[266,872],[262,878],[260,892],[260,900],[266,910]]
+    },
+    grip13:{
+      5:[[610,351],[610,423],[606,440],[606,448],[610,449],[609,542],[610,612],[612,614],[610,634]],
+      6:[[939,379],[936,382],[942,383],[944,384],[946,388],[944,391],[939,392],[936,396],[941,397],[946,405],[944,408],[936,409],[940,414],[940,425],[934,426],[934,463],[928,478],[927,495],[921,517],[924,547],[928,556],[934,557],[934,634]]
+    },
+    grip14:{
+      6:[[940,365],[940,381],[944,382],[944,390],[940,393],[940,399],[942,401],[946,402],[946,409],[945,410],[940,411],[940,421],[943,425],[940,430],[940,533],[934,546],[936,563],[940,570],[940,596],[936,604],[935,617],[940,622]]
+    },
+    grip18:{
+      13:[[614,951],[614,1011],[616,1014],[614,1028],[614,1219]]
+    }
+  };
+  function stamp(c,key,n,sheet,x,y,w,h,left,top,dw,dh){
+    const cuts=gaps[key];
+    if(!cuts||!cuts[n]&&!cuts[n-1])return false;
+    c.save();c.translate(left,top);c.scale(dw/w,dh/h);c.translate(-x,-y);
+    for(const side of [0,1]){
+      const points=cuts[n-side];
+      if(!points)continue;
+      const edge=side?x:x+w,other=side?x+w:x;
+      c.beginPath();c.moveTo(other,y);c.lineTo(edge,y);
+      c.lineTo(edge,points[0][1]);
+      for(const [u,v] of points)c.lineTo(u,v);
+      c.lineTo(edge,points.at(-1)[1]);c.lineTo(edge,y+h);c.lineTo(other,y+h);
+      c.closePath();c.clip();
+    }
+    c.drawImage(sheet,x,y,w,h,x,y,w,h);c.restore();
+    return true;
+  }
+  return {pose,pair,power,stamp};
+})();
+if(typeof module!=="undefined")module.exports=NightGrip;

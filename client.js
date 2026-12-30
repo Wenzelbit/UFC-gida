@@ -578,7 +578,7 @@ const movesGuide=[
   ["Водка · замораживает","Дезориентация · скачки"],
   ["Смех · отталкивает","Ромчик · вызывает бойца"],
   ["Fold · к стене","СМС · пропажа и лечение"],
-  ["Волна · подбрасывает","Мини · уязвим для ног"],
+  ["Отрыжка · S + E волна","Мини · уязвим для ног"],
   ["Огненный шар · снаряд","Пулемёт · шесть струй"],
   ["Яйцо · снаряд","Ипотека · шесть списаний"],
   ["Телепорт · за спину","Крик · пробивает блок"],
@@ -1607,15 +1607,18 @@ function hud() {
   label(g.training?"∞":String(Math.ceil(g.time/Fight.hz)).padStart(2,"0"),480,76,45,"#ffda68");
   label(review?(review.hold?"ПАУЗА":review.rate+"×")+"    "+review.at+" / "+tape.frames.length:playback?"ДЕМО    •    ENTER   ИГРАТЬ":online?(online.title||"КОМНАТА "+code)+(seat===2?"   •   ЗРИТЕЛЬ":""):g.training?"ТРЕНИРОВКА":"РАУНД "+g.number,480,22,14);
   const local=g.players[online&&seat===1?1:0];
-  const p=mode===1 && !online?g.players.find(p=>p.follow || p.chase || p.airStage || p.route==="HHHH"&&p.contact?.outcome==="clean")||local:local;
+  const p=mode===1 && !online?g.players.find(p=>p.follow || p.chase || p.airStage || p.lift || p.dropFinish)||local:local;
   const second=mode===1 && !online && p===g.players[1];
   let cue="";
-  if(p.route==="HHHH"&&p.attackId===p.stringId&&p.contact?.outcome==="clean"&&p.age-p.contact.age<=15)
+  if(p.dropFinish&&g.clock<=p.dropFinish.until&&p.series?.heavy)
+    cue=(second?"NUM 2":"↑")+"   ДОБИВАНИЕ НА ЗЕМЛЕ";
+  else if(p.lift&&g.clock<=p.lift.until&&g.players[1-g.players.indexOf(p)].stun)
     cue=second?"NUM ENTER + 3 / 6":"SHIFT + E / Q   ПОГОНЯ";
-  else if(p.series?.route&&p.airStage)cue=second?"N1   N1   N1":"← ← ←   ВОЗДУХ";
+  else if(p.attack==="airDrive"||p.attack==="airKnee")cue=(second?"NUM 2":"↑")+"   СИЛЬНЫЙ УДАР";
+  else if(p.airStage===1)cue=second?"N1 ×3   /   N2 ×3":"← ← ←   /   ↑ ↑ ↑   ВОЗДУХ";
   else if(p.follow && p.energy<Balance.stats.chaseCost && p.buff!=="energy")cue="МАЛО ЭНЕРГИИ";
   else if(Fight.canFollow(p))cue=(second?"I":"W")+"   ПОГОНЯ";
-  else if(p.chase || p.airStage===1)cue=(second?"NUM 1":"←")+"   УДАР В ВОЗДУХЕ";
+  else if(p.chase)cue=(second?"NUM 1":"←")+"   УДАР В ВОЗДУХЕ";
   else if(p.airStage===2)cue=p.attack==="airLight"?(second?"N2    /    N4":"↑    /    →")+"   ДАЛЬШЕ":(second?"NUM 4":"→")+"   ВНИЗ   /   ВПЕРЁД";
   if(cue && !g.end && !NightLab.presenting() && NightLab.settings.hints && !(online&&seat===2)){
     const floor=g.training?498:461;
