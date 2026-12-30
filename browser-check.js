@@ -26,6 +26,17 @@ async function check() {
     }
     const a=await player();
     await a.keyboard.press("t");
+    assert.equal(await a.locator("#comboList tr").count(),4);
+    for(const path of ["LLLL","HHHH","LLHH","LLLLHH"]){
+      await a.keyboard.press("Digit8");
+      await a.waitForFunction(path=>NightLab.presenting()&&g.events.some(e=>
+        e.kind==="hit"&&e.string===path&&e.finish===NightStrings.title(5,path)),path);
+    }
+    for(const kind of ["meteor","rush","vanish"]){
+      await a.keyboard.press("Digit9");
+      await a.waitForFunction(kind=>g.events.some(e=>e.kind==="hit"&&e.attack===kind),kind);
+    }
+    await a.keyboard.press("t");
     for(const id of [5,8,3,4,12,13,14]){
       await a.keyboard.press("Digit7");
       await a.waitForFunction(hero=>NightLab.presenting()&&g.ids[0]===hero&&
@@ -211,7 +222,7 @@ async function check() {
     await a.locator("#home").click();
     await b.waitForFunction(()=>!g && document.querySelector("#popup").open);
     assert.deepEqual(errors,[]);
-    console.log("19 fighters, 7 transformations, 4 viewports, Moon handshake, arrows, F/Num8, both alt ultimates, quick match, synchronized hit and disconnect OK");
+    console.log("19 fighters, 4 combo tapes, 3 shared moves, 7 transformations, 4 viewports, Moon handshake, arrows, F/Num8, both alt ultimates, quick match, synchronized hit and disconnect OK");
   } finally {
     await browser?.close();
     host.close();

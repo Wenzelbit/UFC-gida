@@ -56,18 +56,20 @@ test("7.3 motion, complete steps, actual controls and real trajectory",()=>{
     assert.equal(log.find(e=>e.kind==="pursuit").energy,82);
   }
 });
-test("8 distances in both directions in the middle and at both walls",()=>{
-  for(const seat of [0,1])for(const wall of [true,false])for(const d of [91,96,110,115,116,130,167,168]){
+test("hit and whiff boundaries in both directions in the middle and at both walls",()=>{
+  for(const seat of [0,1])for(const wall of [true,false])for(const d of [91,96,110,115,116,130,145,146,153,154,167,168,172,173]){
     const hits=contacts(play(match(d,wall,seat),six,undefined,55,seat));
-    assert.equal(hits.length,d===168?0:wall||d<=115?6:d===167?1:2);
+    // Beyond the jab the later, stepping upper can still start a fresh pursuit.
+    assert.equal(hits.length,d>172?0:d>167?4:wall||d<=145?6:d<=153?2:1);
+    if(d===168||d===172)assert.equal(hits[0].attack,"upper");
   }
 });
-test("seventh at the wall only, eighth suppressed and breakFree after 5 repeated contacts",()=>{
+test("seventh at the wall and midfield, eighth suppressed and breakFree after 5 repeated contacts",()=>{
   for(const seat of [0,1])for(const wall of [true,false]){
     const g=match(96,wall,seat);
     const hits=contacts(play(g,seven,undefined,61,seat));
-    assert.deepEqual(hits.map(e=>e.t),wall?[4,11,22,33,42,50,59]:[4,11,22]);
-    if(wall){
+    assert.deepEqual(hits.map(e=>e.t),[4,11,22,33,42,50,59]);
+    {
       const p=g.players[seat],q=g.players[1-seat];
       assert.ok(q.effects.breakFree);const hp=q.hp;
       g.shots.push({owner:seat,x:q.x,y:q.y+55,v:0,vy:0,born:g.tick,life:8,radius:36,kind:"fire",damage:4,stun:20});

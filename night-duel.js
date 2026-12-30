@@ -89,6 +89,7 @@ function createDuel(B,{emit,notice,apply,heal,spend,funded,inside,explain,cancel
     const clean=c?.id===p.attackId&&c.outcome==="clean"&&p.age-c.age<=9;
     const projectile=g.clock-(p.shotConfirm??-100)<=9&&q.stun;
     if(p.prayer||p.spin||p.effects.hide||p.effects.summon||p.effects.burst||p.effects.cow||p.effects.ice||p.dashLeft)return false;
+    if(p.series?.stringEnd&&a)return false;
     if((k&256)&&(edge&4096)&&!p.y&&!p.lock&&!a){
       pulse(g,i);return true;
     }

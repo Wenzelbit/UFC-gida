@@ -49,7 +49,7 @@ const Balance = (() => {
   const moves = {
     tea:[0,26,48,0,0,0],perfume:[1,10,37,310,20,125],lightning:[0,0,0,960,12,150],
     jab:[1,4,16,167,2,171], body:[1,8,24,164,5,126], kick:[2,10,29,203,4,172],
-    low:[4,7,24,172,3,52], sweep:[4,11,34,196,4,32], upper:[3,8,34,130,5,120],
+    low:[4,7,24,172,3,52], sweep:[4,11,34,196,4,32], upper:[3,8,34,160,5,120],
     throw:[1,5,32,110,5,100], air:[9,4,24,189,4,66], fire:[1,12,38,0,4,116],
     rush:[9,8,41,134,3,68],vanish:[2,15,34,168,5,134],
     overhead:[1,19,40,161,5,124],grapple:[1,17,42,114,4,108],
@@ -140,6 +140,6 @@ const Balance = (() => {
     const [pose,start,end,reach,damage,height]=m;
     return {id,pose,start,end,reach,damage,height,last:start+({airLight:2,airMedium:3,spike:links.finish.active-1,rush:30}[id]??4)};
   }
-  return {links,motion,scents,hz,names,skills,titles,ult,toasts,moves,costs,chaos,duration,meter,guard,stats};
+  return {upperTop:214,links,motion,scents,hz,names,skills,titles,ult,toasts,moves,costs,chaos,duration,meter,guard,stats};
 })();
 if (typeof module !== "undefined") module.exports = Balance;

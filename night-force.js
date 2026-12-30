@@ -40,7 +40,7 @@ const NightForce=(()=>{
     }
   }
   function jet(c,g,p,i){
-    const t=g.tick,a=p.attack,d=p.dir,ink=teams[i];
+    const t=g.tick,a=p.attack,d=p.dir,ink=quiet()||NightLab.settings.classic?teams[i]:NightStyle.colors[p.id];
     c.save();c.translate(p.x,470-p.y);c.scale(d,1);
     if(a==="rush"||a==="relay"){
       const v=a==="relay"?0:Math.atan2(-p.dy,Math.max(8,Math.abs(p.dx)));
@@ -128,7 +128,7 @@ const NightForce=(()=>{
           c.globalAlpha=1-dt/9;
           for(let j=0;j<20;j++){
             const x=j*29%129-64,len=36+j*57%163;
-            blade(c,x,-109+(j%3)*16,1,j%2?-len:len*.54,1+j%4,j%3?teams[e.owner]:"#fff");
+            blade(c,x,-109+(j%3)*16,1,j%2?-len:len*.54,1+j%4,j%3?(quiet()||NightLab.settings.classic?teams[e.owner]:NightStyle.colors[e.actor]):"#fff");
           }
         }
       }else if(k==="skid"){
@@ -148,7 +148,7 @@ const NightForce=(()=>{
         }
       }else if(dt<16){
         const big=k==="surge"||k==="smash";
-        const col=({reflect:"#43ffdb",tech:"#6aff8f",clash:"#fff58a",smash:"#ff702a",surge:"#ff4631",intercept:"#f6cf54"})[k]||"#6eefff";
+        const col=({reflect:"#43ffdb",tech:"#6aff8f",clash:"#fff58a",smash:quiet()||NightLab.settings.classic?"#ff702a":NightStyle.colors[e.actor],surge:"#ff4631",intercept:"#f6cf54"})[k]||"#6eefff";
         const r=(big?78:35)+dt*(big?11:5);
         c.globalAlpha=clamp(1-dt/16);
         if(k==="reflect"){

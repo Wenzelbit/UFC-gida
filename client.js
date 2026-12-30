@@ -668,6 +668,14 @@ Promise.all([Promise.all([Anime.ready,NightArt.ready]), ...[...portraits, ...tea
 });
 function update() {
   selectArena();
+  $("#comboHeading").textContent="Четыре серии · "+Balance.names[pick];
+  $("#comboList").replaceChildren(...NightStrings.paths.map(path=>{
+    const row=document.createElement("tr");
+    for(const text of [NightStrings.notation(path),path.replaceAll("L","1").replaceAll("H","2"),NightStrings.title(pick,path)]){
+      row.insertCell().textContent=text;
+    }
+    return row;
+  }));
   NightArt.prepare([pick,opponent],arena).catch(console.warn);
   tabs.forEach((b, i) => b.classList.toggle("on", i === mode));
   refresh();
@@ -1620,6 +1628,7 @@ function render() {
   NightForce.behind(c,g);
   NightShow.behind(c,g);
   NightLens.backdrop(c,g);
+  NightStyle.behind(c,g);
   for(const [i,p] of g.players.entries())NightLens.transform(c,g,p,i);
   if(g.intro<=90)busPhase=0;
   if(g.intro>90)g.players.forEach((p,i)=>{if(p.id===18)busArrival(p,i)});
@@ -1687,6 +1696,7 @@ function render() {
   NightShow.front(c,g);
   lastFx=g.fx;
   NightStage.impact(c,g);
+  NightStyle.front(c,g);
   NightLens.strikes(c,g);
   NightLens.shutter(c,g);
   if(!NightLab.settings.bare)Anime.impacts(c,g);

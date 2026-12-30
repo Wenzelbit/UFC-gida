@@ -1,6 +1,7 @@
 // Same fixed-step simulation in the browser and the authoritative LAN host.
 const Fight = (() => {
   const B = typeof module !== "undefined" ? require("./balance") : Balance;
+  const Strings=typeof module!=="undefined"?require("./night-strings"):NightStrings;
   const Shift=typeof module!=="undefined"?require("./night-shift"):NightShift;
   const Duel=(typeof module!=="undefined"?require("./night-duel"):createDuel)(B,{
     emit,notice,apply,heal,spend,funded,inside:x=>inside(x),explain,cancelMotion,Shift
@@ -422,6 +423,7 @@ const Fight = (() => {
   // Match edges are sampled even while actors are frozen. Store modifiers with
   // each edge so a released down key cannot turn an uppercut into a punch.
   function forget(p) {
+    p.string="";
     p.edges=[];p.inputs=[];p.intent=null;
     p.motion=p.forward=p.tapTicks=p.buffer=p.cmd=0;
     p.precise=p.kickAt=p.guardAt=-100;
@@ -482,20 +484,33 @@ const Fight = (() => {
       explain(g,p,decode(p,cmd),"В буфере");
     }
     while(p.inputs.length && g.clock-p.inputs[0].time>=L.buffer) {
+      // A repeated tap during wind-up can wait for this specific hit.
+      if(Strings.pending(p,p.inputs[0].cmd) &&
+          (p.contact?p.contact.outcome==="clean"&&p.age-p.contact.age<=3:p.age<=B.motion(p.attack).last))break;
       const entry=p.inputs.shift();explain(g,p,decode(p,entry.cmd),"Окно закрыто");
     }
   }
   function inputAttack(g,i,k,press) {
     const p=g.players[i],q=g.players[1-i];
     if(p.attack && ++p.age>=moves[p.attack][2]){
-      p.attack="";p.contact=null;p.advance=null;p.finishWindow=p.airStage=0;
+      p.attack="";p.string="";p.contact=null;p.advance=null;p.finishWindow=p.airStage=0;
     }
     buffer(g,p,k,press);
     if(!p.inputs.length || p.guard || p.lock || p.fly>L.fly.travel.length-L.fly.cancel)return;
     const entry=p.inputs[0],cmd=entry.cmd, from=p.attack;
     let name=decode(p,cmd), auto=false;
-    const confirmed=p.contact?.outcome==="clean";
-    if(g.simple?.[i] && cmd&16 && !(cmd&8) && !p.y && from) {
+    const confirmed=p.contact?.id===p.attackId && p.contact.outcome==="clean";
+    const dt=p.age-(p.contact?.age??p.age),simple=g.simple?.[i];
+    const path=Strings.pending(p,cmd);
+    if(path){
+      if(!p.contact || dt<3)return;
+      if(!confirmed || !q.stun || p.series?.count!==path.length-1 || dt>10){
+        p.inputs.shift();return;
+      }
+      name=Strings.next(p.id,path,simple);
+      auto=!!simple || (path!=="LL" && path!=="LLH");
+    }else if(p.series?.stringEnd)return;
+    else if(g.simple?.[i] && cmd&16 && !(cmd&8) && !p.y && from) {
       if(!confirmed || !["jab","body"].includes(from)){
         if(p.hit)p.inputs.shift();return;
       }
@@ -503,8 +518,8 @@ const Fight = (() => {
       if(close(p,q)>moves[name][3]+(name==="body"?16:0)){p.inputs.shift();return;}
       auto=true;
     }
-    const route=windows(p)[name],dt=p.age-(p.contact?.age??p.age);
-    if(from) {
+    const route=windows(p)[name];
+    if(from && !path) {
       const landingKick=name==="kick"&&p.wallReady&&!p.y;
       if(!landingKick && (!route || dt<route[0] || dt>route[1]))return;
       if((name==="jab" && p.repeatedJab) || (p.y && (!p.airStage || !q.stun)) ||
@@ -543,10 +558,12 @@ const Fight = (() => {
     }
     p.repeatedJab=from==="jab" && name==="jab";
     p.wallAim=name==="spike" && !!(cmd&(p.dir===1?2:1));
-    p.advance=route?.[2]?from:null;
+    p.advance=route?.[2]&&!path&&!auto?from:null;
     p.assisted=auto;p.command=entry.tick;p.intent=null;p.linked=!!from;
     p.attack=name;p.age=0;p.hit=false;p.walk=p.landing=p.tapTicks=p.fly=p.wallReady=0;p.duck=name==="sweep";
     p.attackId++;p.contact=null;p.follow=p.finishWindow=0;
+    p.string=path||(!from&&!p.series&&!p.y&&!p.dy?Strings.button(cmd):"");
+    p.stringId=p.attackId;
     if(aerial.includes(name))p.chase=0;
     if(name==="spike")p.airStage=0;
     explain(g,p,name,auto?"Простая серия":"",price);
@@ -739,6 +756,8 @@ const Fight = (() => {
     if(p.fly)p.fly--;
     const stride=L.clean[p.advance]?.[p.attack]?.[2]?.[p.age]||0;
     if(stride && p.id!==3)p.x+=p.dir*Math.min(stride,Math.max(0,(q.x-p.x)*p.dir-S.spacing));
+    const travel=p.attack?Strings.step(p,moves[p.attack][1]):0;
+    if(travel)p.x+=p.dir*Math.min(travel,Math.max(0,(q.x-p.x)*p.dir-106));
     if(p.finishWindow && !--p.finishWindow)p.airStage=0;
     if ((p.attack==="dash" && p.age>=5 && p.age<18 && !p.hit) ||
        (p.id===3 && ["jab","body"].includes(p.attack) && p.age<moves[p.attack][1]))
@@ -769,7 +788,9 @@ const Fight = (() => {
     if(o.auto)h.auto=true;
     if(o.assist)h.assisted=true;
     if(h.count===S.maxChain)h.extended=!!(manual && !h.auto && h.air && h.types.length>=4 && h.manual>=3);
-    h.done=h.count>=L.limit || (h.count>=S.maxChain && !h.extended) ||
+    // A single, confirmed sixth beat. Any other hit here still ends the chain.
+    if(h.count===S.maxChain&&o.string==="LLLLH")h.stringEnd=true;
+    h.done=h.count>=L.limit || (h.count>=S.maxChain && !h.extended && !h.stringEnd) ||
       (h.count>S.maxChain && (duplicate||!manual));
     q.control=h.count;
     return h.count;
@@ -797,7 +818,12 @@ const Fight = (() => {
       g.clock-q.precise<L.perfect.ticks && g.clock-q.perfectAt>=L.perfect.lock);
     let shattered=false;
     let damage=base, push=o.push ?? (launch?10:4);
-    let stun=o.stun ?? (launch?32:a==="jab"?13:17);
+    let stun=o.stun ?? (launch?32:a==="jab"?15:17);
+    const finish=o.string && Strings.title(p.id,o.string);
+    if(o.string?.length>1 && !launch){
+      if(!finish||o.string==="LLLL"){push=2.3;stun=20;}
+      else push=11;
+    }
     if (blocked) {
       damage=0;
       const drain=rapid?base*G.perDamage:G.base+base*G.perDamage+(high?G.heavy:0);
@@ -907,7 +933,7 @@ const Fight = (() => {
     g.fx={attack:a,x:contactX,y:470-cy,tick:g.tick,blocked,id:p.id,heavy:launch&&!blocked};
     if(!blocked&&!pool&&!rapid){p.displayCount=p.combo||p.lastSeries||0;p.displayAt=g.clock;}
     // Keep each contact, including both halves of a simultaneous trade.
-    emit(g,"hit",i,{attack:a,x:q.x,y:cy,blocked,damage,streak:!blocked&&!pool&&!rapid&&!o.ultimate?p.series?.count:0,contactX,target:1-i,instance:o.attackId??o.source??p.attackId,
+    emit(g,"hit",i,{attack:a,string:blocked?"":o.string,finish:blocked?"":finish,x:q.x,y:cy,blocked,damage,streak:!blocked&&!pool&&!rapid&&!o.ultimate?p.series?.count:0,contactX,target:1-i,instance:o.attackId??o.source??p.attackId,
       material:g.arena,deltaHP:hp-q.hp,armor:armor-q.horse,drain:energy-q.energy,heal:p.hp-before,
       direction:dir,force:[q.dx,q.dy],counter:!!o.counter&&!blocked,precise:precise&&!shattered,shattered,
       rapid,charged:!!(anger&&!p.anger),launch:g.fx.heavy});
@@ -926,6 +952,10 @@ const Fight = (() => {
         const event=g.events.at(-1);
         blocked=event?.kind==="hit" && event.tick===g.tick && event.owner===h[0] && event.blocked;
         p.contact={id,age:p.age,outcome:clean?"clean":blocked?"block":"immune"};
+        if(!clean&&p.string){
+          p.inputs=p.inputs.filter(e=>!Strings.pending(p,e.cmd));
+          p.string="";
+        }
       }
       Duel.after(g,h[0],h[1],clean,blocked,h[4]||{});
       if (clean) interrupted|=1<<(1-h[0]);
@@ -952,18 +982,23 @@ const Fight = (() => {
     if (!m || !m[4] || p.hit || p.age<m[1]) return;
     if(p.age===B.motion(a).last+1 && m[3]){
       const short=Math.ceil(close(p,q)-reach(p));
+      if(p.string){
+        p.inputs=p.inputs.filter(e=>!Strings.pending(p,e.cmd));p.string="";
+      }
       emit(g,"miss",i,{attack:a,direction:p.dir,short});
       explain(g,p,a,q.small?"Достань ногой":short>0?"Не хватило "+short+" ед.":"Промах по высоте");
     }
     if (!m[3]) {
       cast(g,i,a,hits);p.hit=true;return;
     }
-    const d=(q.x-p.x)*p.dir, h=p.y+m[5];
+    const d=(q.x-p.x)*p.dir;
+    const h=p.y+(a==="upper"?clamp(q.y-p.y+34,m[5],B.upperTop):m[5]);
     if (p.age<=B.motion(a).last && d>=0 && d<=reach(p) && h>=q.y &&
         ((q.small && leg(p,a)) || h<=q.y+height(q)) &&
         !(["throw","grapple"].includes(a)&&(q.y||q.stun)) && !q.effects.hide) {
       p.hit=true;
-      hits.push([i,a,p.x,h,{attackId:p.attackId,command:p.command,auto:p.assisted,counter:!!q.attack && q.age<moves[q.attack][1]}]);
+      hits.push([i,a,p.x,h,{attackId:p.attackId,command:p.command,auto:p.assisted,
+        string:p.stringId===p.attackId?p.string:"",counter:!!q.attack && q.age<moves[q.attack][1]}]);
     }
   }
   function move(g,keys) {

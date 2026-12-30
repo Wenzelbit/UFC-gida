@@ -3,6 +3,15 @@
 // stops of the actual fight. Slots 19 and 20 showcase the alternate supers.
 const NightReel=(()=>{
   const F=typeof module!=="undefined"?require("./fight"):Fight;
+  const Strings=typeof module!=="undefined"?require("./night-strings"):NightStrings;
+  const combos=28,common=32;
+  // title, command, spacing. Defenses include a real opposing input.
+  const demos=[
+    ["МЕТЕОР   SHIFT + →",576,315],["ПОДЛЁТ   SHIFT + E",2560,465],
+    ["ЗА СПИНУ   SHIFT + Q",1536,324],["УДАР СВЕРХУ   SHIFT + ↑",544,155],
+    ["ЗАХВАТ   ← + ↑",48,193],["ОТРАЖЕНИЕ   БЛОК + ←",272,133],
+    ["ЗАРЯД   БЛОК + ↑",288,300],["ВСПЛЕСК   БЛОК + R",4352,190]
+  ];
   const forms=[5,8,3,4,12,13,14],first=21;
   const labels=["ПЬЯНЫЙ МАСТЕР","КОНЬ","КВАДРОБЕР","КУРИЦА-ГИГАНТ","МИНИ","МОЛОЧНЫЙ ПУЛЕМЁТ","ГИГАНТ"];
   const hero=slot=>slot>=first?forms[slot-first]:slot===19?8:slot===20?14:slot;
@@ -10,12 +19,19 @@ const NightReel=(()=>{
     first+Math.max(0,forms.indexOf(hero(slot)));
   const slots=[0,1,2,3,4,5,6,7,8,19,9,10,11,12,13,14,20,15,16,17,18];
   const next=slot=>slots[(slots.indexOf(slot)+1)%slots.length];
-  const duration=slot=>slot>=first?[216,354,216,216,216,204,216][slot-first]:slot===6?432:slot===8?360:slot===7?216:288;
-  function create(slot,opponent,arena){
-    const id=hero(slot);
+  const duration=slot=>slot>=common?91:slot>=combos?(slot===31?125:103):slot>=first?[216,354,216,216,216,204,216][slot-first]:slot===6?432:slot===8?360:slot===7?216:288;
+  function create(slot,opponent,arena,pick=5){
+    const id=slot>=combos?pick:hero(slot);
     const game=F.create(id,opponent,arena,0,7058);
     const [p,q]=game.players;
     game.intro=0;p.x=300;q.x=414;
+    if(slot>=combos){
+      const gap=slot>=common?demos[slot-common][2]:148;
+      p.x=480-gap/2;q.x=p.x+gap;
+      game.power[0]=slot===common+6?0:300;
+      if(slot===common+7)p.hp=F.balance.stats.sparkHP;
+      return game;
+    }
     if(id===7)p.anger=F.balance.stats.aggression;
     else p.meter=F.balance.meter.limit;
     if(slot>=first){
@@ -30,6 +46,15 @@ const NightReel=(()=>{
   }
   function commands(game,slot){
     const t=game.tick,[p,q]=game.players,id=p.id;
+    if(slot>=common){
+      const n=slot-common;
+      const active=n===5?t===16:n===6?t>=10&&t<73:t===10;
+      return [active?demos[n][1]:0,n===5&&t===10?32:0];
+    }
+    if(slot>=combos){
+      const key=Strings.paths[slot-combos][(t-10)/13];
+      return [key==="L"?16:key==="H"?32:0,0];
+    }
     const run=p.dir>0?514:513;
     if(slot>=first){
       if(t===8&&id!==5)return [id===4?2048:id===8||id===14?4104:4096,0];
@@ -56,7 +81,12 @@ const NightReel=(()=>{
     if(t===220&&id===0)k=4;
     return [k,0];
   }
-  function caption(slot,t){
+  function caption(slot,t,pick=5){
+    if(slot>=common)return demos[slot-common][0];
+    if(slot>=combos){
+      const path=Strings.paths[slot-combos];
+      return Strings.title(pick,path).toUpperCase()+"    "+Strings.notation(path).split("").join(" ");
+    }
     const id=hero(slot);
     if(slot>=first)return labels[slot-first];
     if(t<45)return id===7?"ПАССИВНАЯ АГРЕССИЯ":"СИЛЬНЫЙ УДАР";
@@ -64,6 +94,6 @@ const NightReel=(()=>{
     if(t<152)return F.balance.titles[F.balance.skills[id]].toUpperCase();
     return slot===19?"КОНЬ":slot===20?"ГИГАНТ":id===7?"СИЛЬНЫЙ УДАР":F.balance.ult[id].toUpperCase();
   }
-  return {hero,slots,next,forms,first,nextForm,duration,create,commands,caption};
+  return {combos,common,demos,hero,slots,next,forms,first,nextForm,duration,create,commands,caption};
 })();
 if(typeof module!=="undefined")module.exports=NightReel;

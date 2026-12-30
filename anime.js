@@ -486,6 +486,13 @@ const Anime = (() => {
       c.save();c.translate(i?835:125,235);c.rotate(-.08);c.scale(1+.15*bump,1+.15*bump);
       label(String(count),-30,4,50,"#ffb738");
       label("КОМБО",26,0,17,"#fff2ce");c.restore();
+      if(hit?.string?.length>=2 && NightLab.settings.hints && !NightLab.settings.bare){
+        const x=i?835:125;
+        const buttons=hit.string.replaceAll("L","Л").replaceAll("H","Т");
+        const more=hit.string==="LLLL"?"   + Т Т":hit.string==="LLLLH"?"   + Т":"";
+        label(hit.finish?.toUpperCase()||buttons.split("").join(" "),x,262,13,"#fff1c1");
+        if(hit.finish||more)label(buttons+more,x,279,12,"#90efff");
+      }
     });
   }
   function cutIn(c,g){

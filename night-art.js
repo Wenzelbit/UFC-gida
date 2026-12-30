@@ -110,7 +110,8 @@ const NightArt=(()=>{
   }
   function extended(g,p,i) {
     const morph=images.has("morph"+p.id)&&NightFlow.phase(g,p,i);
-    const drawing=NightFlow.change(g,p,i,images)||NightFlow.bridge(g,p,i,images)||
+    const drawing=NightFlow.change(g,p,i,images)||(!morph&&NightStyle.pose(g,p,images))||
+      NightFlow.bridge(g,p,i,images)||
       (!morph&&NightSignature.pose(g,p,i,images))||NightMotion.pose(g,p,i,images);
     if(drawing)return drawing;
     const key="arc"+p.id;

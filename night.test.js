@@ -32,7 +32,7 @@ function drive(g,n,keys){
 const idle=()=>[0,0],route={0:40,10:4,20:16,27:64};
 test("edge of the confirm window, traded launchers and held jump",()=>{
   for(const kind of ["early","late","trade","hold","guard","ice","horse","heavy","big","miss"]){
-    const g=setup(kind==="heavy"?10:kind==="big"?14:kind==="horse"?8:5,8,423,kind==="miss"?160:114);
+    const g=setup(kind==="heavy"?10:kind==="big"?14:kind==="horse"?8:5,8,423,kind==="miss"?173:114);
     const [p]=g.players;if(kind==="horse")p.horse=20;if(kind==="big")p.big=450;
     const log=drive(g,28,t=>{
       if(t===13&&kind==="ice")p.effects.ice=p.effects.stun=p.stun=24;
@@ -54,7 +54,7 @@ test("no auto tracking, all three spacings, no aerial follow on whiff",()=>{
   for(const gap of [91,114,130]){
     const g=setup(5,8,423,gap),[p,q]=g.players;
     const log=drive(g,53,t=>{
-      if(t===15){assert.equal(p.dx,9);assert.equal(p.x,432)}
+      if(t===15){assert.equal(p.dx,9);assert.equal(p.x,432+Math.min(12,Math.max(0,gap-106)))}
       return [route[t]||0,0];
     });
     assert.deepEqual(log.filter(e=>e.kind==="hit").map(e=>e.attack),["upper","airLight","spike"]);
@@ -137,7 +137,8 @@ test("all grounded normals: miss, close, last active tick and guard",()=>{
   for(const [key,a] of [[16,"jab"],[32,"body"],[64,"kick"],[128,"low"],[136,"sweep"],[40,"upper"],[1024,"throw"]]){
     const [,startup,,range]=F.moves[a];
     for(const mode of ["miss","close","late","guard"]){
-      const gap=mode==="miss"?range+1:mode==="late"?range+4*(startup+5):92;
+      const effective=range+({body:14,low:8,kick:18,upper:12}[a]||0);
+      const gap=mode==="miss"?effective+1:mode==="late"?effective+4*(startup+5):92;
       const g=setup(5,8,210,gap);
       const guard=a==="low"||a==="sweep"?264:256;
       const hits=drive(g,startup+6,t=>[t?0:key,mode==="guard"?guard:mode==="late"?1:0]).filter(e=>e.kind==="hit");

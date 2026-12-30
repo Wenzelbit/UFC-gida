@@ -279,7 +279,7 @@ const NightStage=(()=>{
   // Ink and sparks follow the visible surface. Hit tests keep their original world coordinates.
   function point(g,e){
     const actor=g.players[e.owner],d=e.direction??actor.dir;
-    const impact=NightArt.point(g,e);
+    const impact=NightStyle.point(g,e)||NightArt.point(g,e);
     if(impact&&!g.players[1-e.owner].small)return impact;
     if(["meteor","overhead","relay"].includes(e.attack))return [e.x-d*18,470-e.y+12];
     if(e.attack==="rush")return [e.x-d*30,470-e.y-36];
