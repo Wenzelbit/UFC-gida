@@ -618,6 +618,12 @@ const Fight = (() => {
         if (p.repeats<M.repeatLimit) gain(p,p.repeats?M.repeated:M.hit+base*M.damage+M.combo*Math.min(M.comboBonusLimit,p.combo-1));
         damage=Math.max(2,Math.round(damage*Math.max(S.comboFloor,1-(p.combo-1)*S.comboFalloff)));
       }
+      // Apply after combo rounding so even a two-point jab gets the small penalty.
+      if(p.id===6 && !o.ultimate && !pool && !rapid){
+        if(p.repeats && g.tick-p.lastContact<=hz && a!=="throw" && a!=="fire")
+          damage*=S.makarovRepeat;
+        p.lastContact=g.tick;
+      }
       if (!pool && !rapid && !o.ultimate && p.id===10) damage*=S.heavyPower;
       if(a==="rocket")notice(g,i,"КРИТ!  РАКЕТА",false,40);
       if (a==="perfume") {damage=base;q.poison=5*hz;}

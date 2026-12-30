@@ -549,7 +549,28 @@ function splitSheet(image, [xs,ys,last] = [[0,418,836,1254],[0,418,836,1254]]) {
   }
   return cells;
 }
-function roster(images, overrides, athlete) {
+function loadFighterArt(cards,combat,moves,vehicle,grab,kwon,steps) {
+  const portraits=splitSheet(cards,[[0,627,1254],[0,533,1254]]);
+  const basic=splitSheet(combat,[[0,443,887,1360,1774],[0,446,887]]);
+  const extra=splitSheet(moves,[[0,464,887,1329,1774],[0,439,887]]);
+  function lowKick(low){
+    const box=canvas(low.width,Math.round(low.height*220/148));
+    box.getContext("2d").drawImage(low,0,box.height-low.height);
+    return box;
+  }
+  sprites[19]=[...basic.slice(0,4),lowKick(extra[0]),...extra.slice(1,5)];
+  sprites[20]=[...basic.slice(4),lowKick(extra[5]),extra[6]];
+  FlightArt.load(vehicle,grab,extra[7]);
+  const k=splitSheet(kwon,[[0,414,830,1247],[0,401,800,1261]]);
+  const stride=splitSheet(steps,[[0,362,724,1067,1448],[0,356,716,1086]]);
+  for(const [row,id] of [19,20,5].entries())walkFrame.setPoses(id,stride.slice(row*4,row*4+4));
+  return new Map([
+    [5,{head:k[0],bust:k[1],frames:[...k.slice(2,6),lowKick(k[6]),k[7],k[8]]}],
+    [19,{head:portraits[0],bust:portraits[2]}],
+    [20,{head:portraits[1],bust:portraits[3]}]
+  ]);
+}
+function roster(images, overrides, athlete, cards) {
   // Existing slots keep their atlas coordinates, including the drone at portraits[16].
   for (const [n, img] of images.slice(0, 4).entries()) {
     const xs = n ? [0, 313, 627, 940, 1254] : [0, 300, 625, 940, 1248];
@@ -578,13 +599,20 @@ function roster(images, overrides, athlete) {
   sprites[17]=[priest[0],priest[2],priest[3],priest[4]];
   sprites[18]=kuzin.slice(0,4);
   for(const [id, name] of Fight.names.entries()) {
+    const card=cards.get(id);
+    if(card?.frames)sprites[id]=card.frames;
     const idle = sprites[id][0], shot=canvas(632,627), o=shot.getContext("2d");
     o.imageSmoothingEnabled=false;
-    const size=idle.height*.55;
-    o.drawImage(idle,(idle.width-size)/2,0,size,size,0,0,632,627);
+    if(card){
+      heads[id]=card.head;
+      const bust=card.bust,w=Math.round(627*bust.width/bust.height);
+      o.drawImage(bust,Math.round((632-w)/2),0,w,627);
+    }else{
+      const size=idle.height*.55;
+      o.drawImage(idle,(idle.width-size)/2,0,size,size,0,0,632,627);
+    }
 
     photos.push(shot);
-    if(id>=19)heads[id]=cut(idle,Math.floor(idle.width*.23),0,Math.floor(idle.width*.54),Math.floor(idle.height*.34));
     const b=document.createElement("button");
     b.dataset.id=id;b.title=id===17?"Сергей Моисеев":id===18?"Никита Кузин":id===19?"Владимир Лаврухин":id===20?"Вячеслав Дронов":name;
     b.setAttribute("aria-label",name);
@@ -643,11 +671,9 @@ function cycle(d) {
       ids[(ids.indexOf(side ? opponent : pick) + ids.length + d) % ids.length],
     );
 }
-Promise.all([...portraits, ...team, ride, artRoster, specialSheet,priestSheet,kuzinSheet,pazSheet,duoHeads,valyanikovSheet,makarovSheet,cowSheet,m5Sheet,lavSheet,dronovSheet,grabSheet,...actionSheets].map(prepare)).then((images) => {
+Promise.all([...portraits, ...team, ride, artRoster, specialSheet,priestSheet,kuzinSheet,pazSheet,duoHeads,valyanikovSheet,makarovSheet,cowSheet,m5Sheet,duoCards,duoCombat,duoMoves,vehicleSheet,grabSheet,kwonSheet,stepSheet,...actionSheets].map(prepare)).then((images) => {
   actions.push(...images.splice(-actionSheets.length).map((sheet,i)=>splitSheet(sheet,layouts[i])));
-  const grab=images.pop();
-  FlightArt.load(images.pop(),grab);
-  Lav.load(images.pop());
+  const cards=loadFighterArt(...images.splice(-7));
   M5.load(images.pop());
   const cow=images.pop();
   actions[0][8]=cut(cow,0,0,cow.width,cow.height);
@@ -658,10 +684,10 @@ Promise.all([...portraits, ...team, ride, artRoster, specialSheet,priestSheet,ku
   paz=cut(bus,0,0,bus.width,bus.height);
   kuzin.push(...splitSheet(images.pop()));
   priest.push(...splitSheet(images.pop()));
-  poses.push(...splitSheet(images.pop()));
+  poses.push(...splitSheet(images.pop(),[[0,512,1024,1536],[0,512,1024]]));
   heads.push(...images.slice(0, 17),cut(faces,0,0,887,887),cut(faces,887,0,887,887));
   FXAudio.setKwon(Balance.toasts.map((_,i)=>`toast${i}.wav`));
-  roster(images.slice(17),images.at(-1),athlete);
+  roster(images.slice(17),images.at(-1),athlete,cards);
   const atlas = images.at(-2);
   for (let j = 0; j < 4; j++)
     extras.push(cut(atlas, (j % 2) * 627, Math.floor(j / 2) * 627, 627, 627));
@@ -1060,7 +1086,7 @@ function spriteBody(p, i) {
     ? null
     : p.id===14 && p.attack==="fire" && p.age<m[1] ? sprites[14][4]
     : p.attack==="check" ? sprites[20][5]
-    : low && p.id>=19 ? sprites[p.id][4]
+    : low && (p.id===5||p.id>=19) ? sprites[p.id][4]
     : low ? (p.id<16?actions[5][p.id]:actions[6][p.id-16])
     : p.id === 18
       ? g.end && g.winner === i
@@ -1086,8 +1112,8 @@ function spriteBody(p, i) {
                 : p.walk && !p.attack && !p.duck && Math.sin(g.tick * 0.24) > 0
                   ? priest[1]
                   : null
-        : p.attack==="puddle"?poses[7]:p.attack==="fold"?actions[1][p.age<15?3:4]:
-        p.effects.toast?poses[6]:p.effects.demon?poses[p.attack==="food"?5:pose===0&&Math.sin(g.tick*.105)>0?4:pose]:null;
+        : p.attack==="puddle"?sprites[5][5]:p.attack==="fold"?actions[1][p.age<15?3:4]:
+        p.effects.toast?sprites[5][6]:p.effects.demon?poses[p.attack==="food"?5:pose===0&&Math.sin(g.tick*.105)>0?4:pose]:null;
   const source = walk ? sprites[p.id][0] : unique || (p.horse
     ? running
       ? extras[5 + phase]

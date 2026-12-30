@@ -120,7 +120,7 @@ async function check() {
         g.players[0].meter=100;
         for(const attack of ["low","sweep"]){
           const p=g.players[0], draw=ctx.drawImage;
-          const pose=id>=19?sprites[id][4]:id<16?actions[5][id]:actions[6][id-16];
+          const pose=id===5||id>=19?sprites[id][4]:id<16?actions[5][id]:actions[6][id-16];
           let height;
           ctx.drawImage=function(img,...args){
             if(img===pose)height=args.at(-1);

@@ -170,11 +170,24 @@ const walkFrame = (() => {
     o.drawImage(img,x-Math.floor(width/2),y,width,220);
     return {frame,feet,x,y};
   }
-  return p=>{
+  const drawn=new Map();
+  function frameFor(p){
     const img=sprites[p.id][0];
     let frames=cache.get(img);
     if(!frames)cache.set(img,frames=[]);
     const phase=Math.round((p.footwork||0)/6)&7;
+    const steps=drawn.get(p.id);
+    if(steps)return steps[Math.floor(phase/2)];
     return frames[phase]??=paint(img,p.id,phase);
+  }
+  frameFor.setPoses=(id,images)=>{
+    drawn.set(id,images.map(img=>{
+      const frame=canvas(200,220),o=frame.getContext("2d");
+      const w=Math.round(img.width*220/img.height);
+      o.imageSmoothingEnabled=false;
+      o.drawImage(img,Math.round(100-w/2),0,w,220);
+      return {frame};
+    }));
   };
+  return frameFor;
 })();

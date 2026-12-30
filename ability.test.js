@@ -596,3 +596,19 @@ test("Sokolov keeps chips at 30 HP and captures below 30 through a competing ult
   tick(g,D.trunk,BLOCK|JUMP|R);
   assert.ok(g.departed && g.end && g.winner===1 && g.players[0].hp===0);
 });
+
+test("Макаров loses five percent only for a quick repeated strike",()=>{
+  function pair(id,second,delay){
+    const g=match(id),[p,q]=g.players;
+    tick(g,1,LIGHT);tick(g,delay);
+    const before=q.hp;
+    assert.equal(before,98);
+    p.x=240;q.x=365;
+    tick(g,12,second);
+    return before-q.hp;
+  }
+  assert.ok(Math.abs(pair(6,LIGHT,25)-1.9)<1e-6);
+  assert.equal(pair(6,LIGHT,75),2);
+  assert.equal(pair(6,HEAVY,25),pair(0,HEAVY,25));
+  assert.equal(pair(0,LIGHT,25),2);
+});
