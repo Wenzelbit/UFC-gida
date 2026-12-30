@@ -65,9 +65,16 @@ const NightLens=(()=>{
           zoom+=.063*w;dy+=(h-150)*.11*w;
           lead+=p.dir*21*w*(2*ease((t-pull)/(release-pull))-1);
         }
-        if(p.attack==="airCrash"&&p.dropFinish){
-          const t=p.age-7,w=gate(t,-1,2,4,8);
-          dy-=w*28;zoom-=.066*w;
+        if(p.attack==="airCrash"){
+          const t=p.age-Balance.moves.airCrash[1];
+          const rise=gate(t,-7,-3,-1,4),fall=gate(t,-1,2,4,7);
+          lead+=p.dir*(13*rise-9*fall);
+          dy+=rise*6-fall*15;
+          zoom+=.035*rise-.054*fall;
+        }
+        if(p.attack==="groundSmash"){
+          const ask=gate(p.age,-1,3,5,9);
+          zoom-=.049*ask;lead+=p.dir*11*ask;
         }
       }
       const cross=recent(g,e=>e.kind==="returnStrike",16);
@@ -79,7 +86,8 @@ const NightLens=(()=>{
       const dash=g.players.find(p=>p.fly||p.chase||p.dashLeft||p.attack==="rush"&&!p.hit);
       if(dash){
         const dir=dash.dashLeft?dash.dashDir:dash.fly?dash.flyDir:dash.dir;
-        lead+=dir*(dash.chase?24:14);
+        const start=dash.attack==="rush"&&dash.series?.route?gate(dash.age,0,4,6,9):1;
+        lead+=dir*(dash.chase?24:14)*start;
         dy+=dash.chase?7:0;
         zoom-=dash.chase?.03:.015;
       }
@@ -132,7 +140,7 @@ const NightLens=(()=>{
     c.restore();
   }
   function rush(c,g,project){
-    for(const p of g.players){
+    for(const [i,p] of g.players.entries()){
       if(p.buff==="ghost"||p.effects.hide||p.stun)continue;
       const dash=p.dashLeft||p.chase||p.fly||p.attack==="rush"&&!p.hit||p.attack==="dash"&&!p.hit;
       if(!dash&&!p.sprint)continue;
@@ -140,9 +148,10 @@ const NightLens=(()=>{
       const [x,y]=project(p.x,470-p.y-109);
       const d=p.dashLeft?p.dashDir:p.fly?p.flyDir:p.dir;
       c.save();c.translate(x,y);c.scale(d,1);
-      const theta=p.chase||p.y?Math.atan2(-p.dy,Math.max(8,Math.abs(p.dx))):0;
+      const chase=NightGrip.pitch(p,g.players[1-i]);
+      const theta=chase??(p.chase||p.y?Math.atan2(-p.dy,Math.max(8,Math.abs(p.dx))):0);
       c.rotate(theta);
-      c.globalAlpha=dash?.8:.35;
+      c.globalAlpha=chase===undefined?dash?.8:.35:.67*ease((p.age-1)/5);
       const count=dash?47:10;
       for(let j=0;j<count;j++){
         const speed=(g.tick*(13+j%7)+j*83)%348;
@@ -274,7 +283,10 @@ const NightLens=(()=>{
         c.restore();continue;
       }
       const main=big(e),u=t/17,hot=main?"#ff7629":"#ffcb64";
-      c.rotate(e.attack==="upper"?-1.08:e.attack==="spike"&&e.force?.[1]<0?1.26:e.attack==="kick"?-.22:0);
+      const angle=e.attack==="upper"?-1.08:e.attack==="airKnee"?-.86:
+        e.attack==="airCrash"||e.attack==="spike"&&e.force?.[1]<0?1.26:
+        e.attack==="groundSmash"?-1.31:e.attack==="kick"?-.22:0;
+      c.rotate(angle);
       if(!main)c.scale(.68,.68);
       c.globalAlpha*=1-u;
       if(t<7){
@@ -290,7 +302,7 @@ const NightLens=(()=>{
         const dx=Math.cos(a),dy=Math.sin(a);
         const x=dx*r,y=dy*r+t*t*.19;
         blade(c,x,y,-dx*(29-j%17),-dy*20-t*.8,1.3+(j%3)*1.3,
-          j%4===0?"#90efff":j%3===0?hot:"#fff3ac");
+          j%4===0?"#90efff":j%3===0?hot:j%5===1&&NightGrip.power(e.attack)?heroColor(e.actor):"#fff3ac");
       }
       c.restore();
     }

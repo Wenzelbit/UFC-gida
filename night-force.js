@@ -43,9 +43,11 @@ const NightForce=(()=>{
     const t=g.tick,a=p.attack,d=p.dir,ink=quiet()||NightLab.settings.classic?teams[i]:NightStyle.colors[p.id];
     c.save();c.translate(p.x,470-p.y);c.scale(d,1);
     if(a==="rush"||a==="relay"){
-      const v=a==="relay"?0:Math.atan2(-p.dy,Math.max(8,Math.abs(p.dx)));
+      const angle=NightGrip.pitch(p,g.players[1-i]),chase=angle!==undefined;
+      const v=a==="relay"?0:angle??Math.atan2(-p.dy,Math.max(8,Math.abs(p.dx)));
+      if(chase)c.globalAlpha*=clamp((p.age-1)/4);
       c.translate(0,-83);c.rotate(v);
-      if(!quiet()&&p.age>=4){
+      if(!quiet()&&p.age>=(chase?5:4)){
         for(let j=0;j<20;j++){
           const y=j*59%159-79,x=74-Math.abs(y)*1.8-((t*27+j*47)%175);
           blade(c,x,y,-150-j%6*41,y*.45,1.3+(j%4),j%3?ink+"a1":"#ecffffca");

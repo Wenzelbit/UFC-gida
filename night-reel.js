@@ -119,6 +119,46 @@ const NightReel=(()=>{
     if(t<152)return F.balance.titles[F.balance.skills[id]].toUpperCase();
     return slot===19?"КОНЬ":slot===20?"ГИГАНТ":id===7?"СИЛЬНЫЙ УДАР":F.balance.ult[id].toUpperCase();
   }
-  return {combos,common,sky,demos,hero,slots,next,forms,first,nextForm,duration,create,commands,caption};
+  // Derive the target from an actual playback for this matchup. A fourth
+  // heavy may be a kick, sweep or uppercut. A submitted key is never a hit.
+  const air=[sky,sky+1,...Drills.air];
+  const trainable=n=>air.includes(n)||n>=combos&&n<common;
+  function lesson(slot,opponent,arena,pick){
+    if(!trainable(slot))return;
+    const run=create(slot,opponent,arena,pick),keys=[],hits=[];
+    for(let n=0;n<duration(slot);n++){
+      const cmd=commands(run,slot);
+      if(cmd[0])keys.push(cmd[0]);
+      F.step(run,cmd);
+      for(const e of run.events)if(e.tick===run.tick&&e.kind==="hit"&&e.owner===0)
+        hits.push([e.attack,e.string]);
+      if(hits.length&&hits.length===keys.length&&
+        (["spike","groundSmash"].includes(hits.at(-1)[0])||
+         slot<common&&hits.length===Strings.paths[slot-combos].length))break;
+    }
+    return {keys,hits,index:0,damage:0,end:0,reason:""};
+  }
+  function judge(goal,game){
+    if(goal.end)return;
+    const [p,q]=game.players;
+    const finish=reason=>{goal.end=game.tick;goal.reason=reason;};
+    for(const e of game.events){
+      if(e.tick!==game.tick||e.owner!==0)continue;
+      if(e.kind==="miss")return finish("ПРОМАХ");
+      if(e.kind!=="hit")continue;
+      const [attack,string]=goal.hits[goal.index];
+      if(p.displayCount!==goal.index+1)return finish("СЕРИЯ ПРЕРВАНА");
+      if(e.blocked||attack!==e.attack||string!==e.string)return finish("ДРУГОЙ УДАР");
+      goal.index++;
+      goal.damage+=e.deltaHP;
+      if(goal.index===goal.hits.length)return finish("");
+    }
+    if(!goal.index)return;
+    const next=goal.hits[goal.index][0];
+    if(["rush","vanish"].includes(next)&&!p.lift&&!p.series?.route)return finish("ПОЗДНЯЯ ПОГОНЯ");
+    if(next==="groundSmash"&&p.dropFinish&&game.clock>p.dropFinish.until)return finish("ПОЗДНОЕ ДОБИВАНИЕ");
+    if(!q.stun||!p.series||game.end)return finish("СЕРИЯ ПРЕРВАНА");
+  }
+  return {air,trainable,lesson,judge,combos,common,sky,demos,hero,slots,next,forms,first,nextForm,duration,create,commands,caption};
 })();
 if(typeof module!=="undefined")module.exports=NightReel;

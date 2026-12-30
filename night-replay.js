@@ -1,7 +1,7 @@
 // Input replay. A seek never renders, plays sounds or asks the AI for moves.
 const NightReplay=(()=>{
   const F=typeof module!=="undefined"?require("./fight"):Fight;
-  const version="3.8-72",copy=a=>JSON.parse(JSON.stringify(a));
+  const version="3.9-72",copy=a=>JSON.parse(JSON.stringify(a));
   function record(game){
     return {version,ids:game.ids.slice(),seed:game.seed,arena:game.arena,round:game.number,
       frames:[],points:[[0,copy(game)]]};
@@ -16,7 +16,7 @@ const NightReplay=(()=>{
     F.step(game,frame);
   }
   function seek(t,n) {
-    if(t?.version!==version)throw Error("Несовместимая версия повтора");
+    if(t?.version!==version&&t?.version!=="3.8-72")throw Error("Несовместимая версия повтора");
     const goal=Math.max(0,Math.min(t.frames.length,n));
     const [start,state]=t.points.findLast(([k])=>k<=goal);
     const game=copy(state);

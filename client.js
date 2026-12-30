@@ -1496,7 +1496,7 @@ const statusNames={
   chicken:"КУРИЦА", blink:"МИРАЖ", overtime:"УРОН +35%", breakFree:"ОТХОД",
 };
 function hud() {
-  const panels=NightShow.occupied(g);
+  const panels=NightShow.occupied(g),trial=g.training&&NightLab.practicing();
   const shade=c.createLinearGradient(0,0,0,128);
   shade.addColorStop(0,"#060415ee");shade.addColorStop(.65,"#160d2bab");shade.addColorStop(1,"#17082000");
   c.fillStyle=shade;c.fillRect(0,0,960,128);
@@ -1533,7 +1533,7 @@ function hud() {
     bar(72,6,p.energy/Balance.stats.maxEnergy,p.manaLock?"#ff553a":"#ffcf40",339);
     c.save();c.translate(-54,0);
     const heat=charged?"#ff383b":charge>=.5?"#ff6735":"#ffb838";
-    bar(513,10,charge,passive?heat:charged?"#40ffd9":"#c88cff",273);
+    bar(513,10,charge,passive?heat:charged?"#40ffd9":"#c88cff",trial?211:273);
     c.restore();
     c.beginPath();c.moveTo(11,35);c.lineTo(99,35);c.lineTo(74,97);c.lineTo(21,97);c.closePath();
     c.strokeStyle="#100819";c.lineWidth=7;c.stroke();
@@ -1561,7 +1561,7 @@ function hud() {
       text(title,506,title.length>24?11:title.length>18?12:14,charged?"#73ffe9":"#edd6ff",4);
     }
     const cd=p.cooldown?Math.ceil(10*p.cooldown/Fight.hz)/10+" с":p.energy<Fight.cost(p)[0]?"НУЖНО "+Fight.cost(p)[0]:"ГОТОВ";
-    label((i&&mode===1?"N3":"E")+"  "+cd,i?657:303,506,11,p.cooldown?"#ffbb86":"#ffe774",i?"left":"right");
+    if(!trial)label((i&&mode===1?"N3":"E")+"  "+cd,i?657:303,506,11,p.cooldown?"#ffbb86":"#ffe774",i?"left":"right");
     const buffs=[];
     if(p.tea)buffs.push("ЧАЙ + "+Math.ceil(p.tea/Fight.hz)+" С");
     if(p.censer)buffs.push("КАДИЛО +5");
@@ -1614,6 +1614,11 @@ function hud() {
     cue=(second?"NUM 2":"↑")+"   ДОБИВАНИЕ НА ЗЕМЛЕ";
   else if(p.lift&&g.clock<=p.lift.until&&g.players[1-g.players.indexOf(p)].stun)
     cue=second?"NUM ENTER + 3 / 6":"SHIFT + E / Q   ПОГОНЯ";
+  else if(p.series?.mix&&p.airStage){
+    const end=p.attack==="airKnee"||p.attack==="airMedium";
+    cue=end?(second?"N1   СБИТЬ    N2   ПИКЕ":"←   СБИТЬ    ↑   ПИКЕ"):
+      (second?"N1 / N2":"←  /  ↑")+"   ВОЗДУХ   "+Math.min(3,p.series.count-p.series.takeoff)+" / 3";
+  }
   else if(p.attack==="airDrive"||p.attack==="airKnee")cue=(second?"NUM 2":"↑")+"   СИЛЬНЫЙ УДАР";
   else if(p.airStage===1)cue=second?"N1 ×3   /   N2 ×3":"← ← ←   /   ↑ ↑ ↑   ВОЗДУХ";
   else if(p.follow && p.energy<Balance.stats.chaseCost && p.buff!=="energy")cue="МАЛО ЭНЕРГИИ";

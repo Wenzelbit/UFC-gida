@@ -59,7 +59,7 @@ const Fight = (() => {
     if(g.teams)Shift.setup(g,g.order,create,meters);
   }
   function create(a=0,b=1,arena=4,voice=0,seed=Math.floor(Math.random()*4294967296)) {
-    const g={clock:-1,arena,voice,ids:[a,b],wins:[0,0],number:1,tick:0,done:false,seed,serial:0};
+    const g={mixAir:true,clock:-1,arena,voice,ids:[a,b],wins:[0,0],number:1,tick:0,done:false,seed,serial:0};
     round(g);
     return g;
   }
@@ -77,6 +77,27 @@ const Fight = (() => {
       if(!team.shared && free(p) && p.energy>46 && !(g.clock%96))return 16384;
     }
     if(level===2 && p.stun && p.control>=4 && !p.broken && funded(p,L.burst.cost))return 320;
+    if(level===2&&g.mixAir&&!g.freeze&&enemy.buff!=="ghost"&&enemy.stun){
+      // The CPU commits to the same button edges as a player. It must pay
+      // for a pursuit and cannot see whether the defender will burst.
+      if(p.lift&&g.clock<=p.lift.until&&p.lift.series===p.series?.id&&!p.stun){
+        if(g.power[1]>=100&&(!funded(p,18)||p.series.id%3===0))return 1536;
+        if(funded(p,18))return 2560;
+      }
+      if(p.series?.mix){
+        if(p.dropFinish&&!p.y&&g.clock<=p.dropFinish.until)return 32;
+        if(p.airStage){
+          const beat=p.series.count-p.series.takeoff-1;
+          const ready=beat===0?!p.attack&&g.clock-p.rushAt>=2:
+            p.contact?.outcome==="clean"&&p.age-p.contact.age>=3;
+          if(ready&&beat<3){
+            const rhythm=(p.id+g.number+p.series.id)%4;
+            return [[16,32,32],[32,16,16],[32,32,32],[16,16,32]][rhythm][beat];
+          }
+        }
+        return 0;
+      }
+    }
     if(level && (p.follow || p.airStage) && enemy.buff!=="ghost") {
       if(g.freeze) return 0;
       if(p.follow) return canFollow(p)&&!(p.id===5&&p.hp<=34&&!p.demonUsed)&&p.energy>=(level===2?40:18)?4:0;
@@ -457,8 +478,17 @@ const Fight = (() => {
     if(g.lab)p.trace={tick:g.tick,time:g.clock,name,reason,price,edge:p.edgeTick};
   }
   const grounded=["jab","body","upper","kick","low","sweep"];
+  // A purchased pursuit has exactly three airborne beats. Each accepts
+  // either button. The third button alone decides the landing option.
+  const airBeats=[["airLight","airDrive"],["airMedium","airKnee"],["spike","airCrash"]];
   function decode(p,cmd) {
     if(p.y||p.dy){
+      if(p.series?.mix&&p.airStage&&p.chased&&cmd&48){
+        // Use the current move, even in startup. Rapid taps are decoded
+        // again when the next confirmed cancel window actually opens.
+        const beat=!p.attack?0:airBeats[0].includes(p.attack)?1:2;
+        return airBeats[beat][cmd&16?0:1];
+      }
       if(cmd&32&&p.airStage&&p.chased){
         if(p.attack==="airDrive")return "airKnee";
         if(p.attack==="airKnee")return "airCrash";
@@ -477,6 +507,10 @@ const Fight = (() => {
   function windows(p) {
     const c=p.contact;
     if(!p.attack || !c || c.id!==p.attackId || !["block","clean"].includes(c.outcome))return {};
+    if(p.series?.mix&&p.airStage&&c.outcome==="clean"){
+      if(airBeats[0].includes(p.attack))return {airMedium:[3,12],airKnee:[3,12],spike:[3,12]};
+      if(airBeats[1].includes(p.attack))return {spike:[3,12],airCrash:[3,12]};
+    }
     return L[c.outcome][p.attack]||{};
   }
   function buffer(g,p,k,press) {
@@ -754,7 +788,9 @@ const Fight = (() => {
     if(press&4 && p.attack==="upper" && !p.contact)explain(g,p,"Прыжок","Нажми снова при попадании");
     flight(g,i,k,press);
     if (p.chase)p.chase--;
-    if (p.airStage && (!q.stun || q.effects.breakFree))p.airQueue=p.airStage=p.finishWindow=0;
+    if (p.airStage && (!q.stun || q.effects.breakFree)){
+      p.airKeys=[];p.airStage=p.finishWindow=0;
+    }
     if (quickStep(g,i,k,press))return;
     if(!p.attack && p.lock && p.softLand)p.guard=!!(k&256) && !p.manaLock && !e.guardBreak && p.energy>0;
     if(!p.attack && !p.lock){
@@ -836,7 +872,14 @@ const Fight = (() => {
     if(o.string==="LLLLHH"&&(a==="upper"||a==="sweep")&&h.count===6){
       h.done=false;h.reserve=g.clock+10;
     }
-    if(h.route||h.heavy){
+    if(h.mix){
+      const beat=h.count-h.takeoff-2;
+      if(beat===2)h.heavy=a==="airCrash";
+      const valid=beat===-1?a===h.route:airBeats[beat]?.includes(a);
+      // A landing strike, assist, duplicate or unplanned move ends the
+      // extension. None of them opens a fourth air beat or a new chase.
+      h.done=!manual||!valid||a==="spike";
+    }else if(h.route||h.heavy){
       const follow=h.count-h.takeoff-1;
       if(follow===1&&a==="airDrive")h.heavy=true;
       const expected=[h.route,...(h.heavy?["airDrive","airKnee","airCrash","groundSmash"]:

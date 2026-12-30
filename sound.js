@@ -137,7 +137,17 @@ const FXAudio = (() => {
           tone(leg?164:118,leg?54:39,.138,.145);
           hiss(leg?3750:2030,670,.066,.094,.022);
         }
-        if(e.launch){pluck(127,41,.19,.19);hiss(2560,105,.17,.12,.045);}
+        if(e.attack==="airDrive"){
+          tone(171,59,.09,.19);hiss(2800,570,.08,.14);
+        }else if(e.attack==="airKnee"){
+          pluck(132,490,.115,.14);tone(147,50,.13,.21);
+        }else if(e.attack==="airCrash"){
+          hiss(3800,125,.245,.21);pluck(399,46,.185,.2);
+        }else if(e.attack==="groundSmash"){
+          // The low-end impact is already supplied by the smash event.
+          // Add the cracks of debris after the hold, not a second boom.
+          for(let j=0;j<4;j++)hiss(3400-j*320,620+j*220,.055,.12-j*.018,.086+j*.053);
+        }else if(e.launch){pluck(127,41,.19,.19);hiss(2560,105,.17,.12,.045);}
       }
       if(e.attack==="lightning"){sound(65,.78,true);sound(72,.64);}
       if(Fight.moves[e.attack] && !["fire","fold","ice","laugh","hook"].includes(e.attack)){

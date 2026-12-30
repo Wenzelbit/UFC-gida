@@ -20,7 +20,7 @@ for(const [key,cells] of Object.entries(sheets)){
 for(const id of require("./night-reel").forms){
   if(sheets["morph"+id]?.length!==16)throw Error("Incomplete transformation "+id);
 }
-for(const id of B.names.keys())for(const kind of ["chain","burst","star","brave","turn","vault","recoil","grip",...([3,4,5,8,10,12,13,14].includes(id)?["shift"]:[])]){
+for(const id of B.names.keys())for(const kind of ["chain","burst","star","brave","turn","vault","recoil","grip","surge",...([3,4,5,8,10,12,13,14].includes(id)?["shift"]:[])]){
   const frames=sheets[kind+id];
   if(frames?.length!==16||frames.some(row=>row.length!==6||!row.slice(4).every(n=>Number.isInteger(n)&&n>=0&&n<=100)))
     throw Error("Incomplete combat drawings "+kind+id);

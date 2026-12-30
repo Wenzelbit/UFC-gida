@@ -65,6 +65,22 @@ async function check() {
     await a.waitForFunction(()=>g.events.some(e=>e.kind==="hit"&&e.attack==="groundSmash"));
     await a.keyboard.press("Digit0");
     await a.waitForFunction(()=>g.events.some(e=>e.kind==="hit"&&e.attack==="spike"));
+    // The fifth example is the linked throw. Enter hands it to the player
+    // and must leave the CPU and the demonstration disconnected.
+    await a.keyboard.press("Digit0");
+    await a.waitForFunction(()=>g.events.some(e=>e.kind==="hit"&&e.attack==="groundSmash")&&g.players[0].displayCount===6);
+    await a.keyboard.press("Enter");
+    await a.keyboard.press("Tab");
+    await a.waitForFunction(()=>NightLab.practicing()&&g.tick>22&&NightArt.images.has("surge5"));
+    assert.equal(await a.evaluate(()=>g.players[1].hp),100);
+    await a.keyboard.press("q");
+    await a.waitForFunction(()=>g.events.some(e=>e.kind==="hit"&&e.attack==="throw"));
+    await a.keyboard.press("Enter");
+    await a.waitForFunction(()=>NightLab.practicing()&&g.players[1].hp===100);
+    await a.keyboard.press("Digit5");
+    await a.waitForFunction(()=>!NightLab.practicing()&&NightLab.presenting());
+    await a.keyboard.press("Digit0");
+    await a.waitForFunction(()=>g.events.some(e=>e.kind==="hit"&&e.attack==="spike")&&g.players[0].displayCount===5);
     for(const kind of ["meteor","rush","vanish"]){
       await a.keyboard.press("Digit9");
       await a.waitForFunction(kind=>g.events.some(e=>e.kind==="hit"&&e.attack===kind),kind);
@@ -264,7 +280,7 @@ async function check() {
     await a.locator("#home").click();
     await b.waitForFunction(()=>!g && document.querySelector("#popup").open);
     assert.deepEqual(errors,[]);
-    console.log("19 fighters, 4 combo tapes, both eight-hit chases, ground finisher, paired throws, 3 shared moves, 7 transformations, 4 viewports, Moon handshake, arrows, F/Num8, both alt ultimates, quick match, synchronized hit and disconnect OK");
+    console.log("19 fighters, 4 combo tapes, both eight-hit chases, mixed routes, interactive practice, ground finisher, paired throws, 3 shared moves, 7 transformations, 4 viewports, Moon handshake, arrows, F/Num8, both alt ultimates, quick match, synchronized hit and disconnect OK");
   } finally {
     await browser?.close();
     host.close();

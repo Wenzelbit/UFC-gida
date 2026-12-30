@@ -12,12 +12,14 @@ const NightDrills=(()=>{
     ["БЛИЖНИЙ ЗАХВАТ     Q",82],
     ["ЗАХВАТ С РАЗБЕГА     ← + ↑",93],
     ["S + ↑    SHIFT + E    ↑ ↑ ↑    ЗЕМЛЯ ↑",148],
-    ["S + ↓    SHIFT + Q    ← ← ←",136]
+    ["S + ↓    SHIFT + Q    ← ← ←",136],
+    ["Q    SHIFT + E    ← ↑ ↑    ЗЕМЛЯ ↑",158],
+    ["← + ↑    SHIFT + Q    ↑ ← ←",155]
   ];
   function place(g,n){
     const [p,q]=g.players;
     const run=B.stats.sprint*(p.id===10?B.stats.heavySpeed:p.id===16?B.stats.sokolovSpeed:1);
-    const gap=[143+18*run,407,402,110,117,127,103,228,151,154][n-first];
+    const gap=[143+18*run,407,402,110,117,127,103,228,151,154,103,228][n-first];
     p.x=480-gap/2;q.x=480+gap/2;
   }
   function commands(g,n){
@@ -31,21 +33,24 @@ const NightDrills=(()=>{
       case 5:return [0,t===10?40:0];
       case 6:return [t===10?1024:0,0];
       case 7:return [t===10?48:0,0];
-      case 8:case 9:{
-        const heavy=n===first+8;
-        if(t===10)return [heavy?40:136,0];
+      case 8:case 9:case 10:case 11:{
+        const idx=n-first-8;
+        if(t===10)return [[40,136,1024,48][idx],0];
         const e=g.events.findLast(e=>e.owner===0&&["launcher","hit","touchFinish"].includes(e.kind));
         if(!e)return [0,0];
         const dt=t-e.tick;
-        if(e.kind==="launcher"&&dt===6)return [heavy?2560:1536,0];
+        if(e.kind==="launcher"&&dt===(idx<2?6:14))return [idx%2?1536:2560,0];
         if(e.kind==="touchFinish"&&dt===3)return [32,0];
-        if(e.kind==="hit"&&dt===8&&["rush","vanish","airLight","airMedium","airDrive","airKnee"].includes(e.attack))
-          return [heavy?32:16,0];
+        if(e.kind==="hit"&&dt===8&&["rush","vanish","airLight","airMedium","airDrive","airKnee"].includes(e.attack)){
+          const sequence=["HHH","LLL","LHH","HLL"][idx];
+          const beat=["rush","vanish"].includes(e.attack)?0:["airDrive","airLight"].includes(e.attack)?1:2;
+          return [sequence[beat]==="H"?32:16,0];
+        }
         return [0,0];
       }
     }
     return [0,0];
   }
-  return {first,runs,place,commands,groundCount:8,air:[first+8,first+9]};
+  return {first,runs,place,commands,groundCount:8,air:[first+8,first+9,first+10,first+11]};
 })();
 if(typeof module!=="undefined")module.exports=NightDrills;

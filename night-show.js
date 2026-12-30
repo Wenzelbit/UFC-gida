@@ -101,6 +101,93 @@ const NightShow=(()=>{
   }
   // Paint from the point of contact. The ring must stay on the ground
   // if the fighter takes a step or cancels directly into another action.
+  function landingInk(c,g){
+    for(const e of g.events){
+      const t=g.tick-e.tick;
+      if(e.kind!=="hit"||e.attack!=="groundSmash"||e.blocked||t>=29)continue;
+      const u=t/29,id=e.actor,ink=palette[id],white="#fff8d8";
+      const r=46+205*u*(2-u);
+      c.save();c.translate(e.contactX,469);c.scale(e.direction,1);
+      const alpha=cap(t/4)*cap((29-t)/14);
+      c.globalAlpha=alpha;
+      for(const sign of [-1,1]){
+        c.save();c.scale(sign,1);
+        // Fractured paving arcs out and falls back. Each shard has its
+        // own hang time and spin, computed without particle history.
+        for(let j=0;j<7;j++){
+          const v=(t-2)/(12+j*2);
+          if(v<0||v>=1)continue;
+          const x=28+v*(83+(id+j*37)%120),y=-v*(1-v)*(133+j*36);
+          c.save();c.translate(x,y);c.rotate(j+t*(j%2?-.23:.27));
+          const size=(j%3+2)*(id===10||id===14?2.3:1.55)*(1-v*.42);
+          blade(c,-size,-size,2*size,1.5*size,size,"#170e2f");
+          blade(c,-size,-size,2*size,1.2*size,size*.37,j%2?ink:white);
+          c.restore();
+        }
+        // Two short, travelling curls of dust leave the centre legible.
+        c.globalAlpha=alpha*.63;
+        for(let j=0;j<3;j++){
+          const x=r*(.67+j*.17),w=16+(t+j*3)*.74;
+          slash(c,x,-w*.49,w,3.55+j*.25,1.98,white,4,.63);
+          blade(c,x,-2,-w*2,-w*.36,4,ink);
+        }
+        c.restore();
+      }
+      // Shape and rhythm come from each fighter's technique, not the arena.
+      if(id===1){
+        // Watch dial, hands spinning forward.
+        for(let j=0;j<12;j++){
+          const a=j*tau/12;
+          blade(c,r*.61*Math.cos(a),-72+r*.32*Math.sin(a),18*Math.cos(a),12*Math.sin(a),3,ink);
+        }
+        blade(c,0,-72,r*.62*Math.cos(u*6),r*.36*Math.sin(u*6),3,white);
+      }else if(id===6||id===11){
+        // Capoeira syncopation and the dancer's twin equalizer.
+        for(const s of [-1,1])for(let n=0;n<6;n++){
+          const x=s*(76+18*n+t*3),y=-22-65*Math.abs(Math.sin(.29*t+n*.71));
+          if(id===11){
+            c.fillStyle=n%2?ink:"#7bf9ff";c.fillRect(x,y,5,-y-6);
+          }else if(n%2){
+            c.beginPath();c.ellipse(x,y,8,5,-.4,0,tau);c.fillStyle=ink;c.fill();
+            c.fillRect(x+5,y-23,3,22);blade(c,x+6,y-23,14,9,4,white);
+          }
+        }
+      }else if(id===5||id===8||id===18){
+        // Slash of water, tilted lasso, perfume stream.
+        for(let j=0;j<3;j++){
+          c.save();c.rotate(id===8?-.28:id===5?.08:-.1);
+          slash(c,0,-j*17,r*.98+j*7,2.7+j*.53+u,2.3,j===1?white:id===5?"#6ee7ff":ink,7-j,id===8?.42:.23);
+          if(id===18)flash(c,Math.sin(j*4+u)*r,-39-j*24,9,white);
+          c.restore();
+        }
+      }else if(id===3||id===9||id===13){
+        for(let j=0;j<7;j++){
+          const a=-2.94+j*.444,dx=Math.cos(a),dy=Math.sin(a);
+          blade(c,dx*r*.46,dy*r*.38,dx*r*.66,dy*r*.53,id===9?10:4,ink);
+          blade(c,dx*r*.46,dy*r*.38,dx*r*.56,dy*r*.43,2,white);
+        }
+      }else if(id===10||id===14||id===7){
+        for(let j=0;j<3;j++)rim(c,0,-7-j*10,r-j*21,r*.145-j*3,j===1?white:ink,6-j);
+      }else if(id===0||id===16){
+        for(let j=0;j<4;j++)slash(c,0,-53,r*.72,t*.18+j*1.57,1.04,ink,5,.54);
+        for(let j=0;j<2;j++)blade(c,-r,8-j*20,2*r,-41,3,white);
+      }else if(id===4||id===12||id===2){
+        for(let j=0;j<11;j++){
+          const a=-2.98+j*.28,x=r*Math.cos(a),y=r*.53*Math.sin(a);
+          if(id===12)rim(c,x,y,5+j%5,5+j%5,j%2?"#baff71":white,3);
+          else if(id===4)flash(c,x,y,6+j%4,j%2?ink:white);
+          else blade(c,x,y,Math.cos(a)*42,Math.sin(a)*31,6,j%2?"#ff4979":ink);
+        }
+      }else{
+        for(let j=0;j<15;j++){
+          const x=r*(j-7)/8;
+          blade(c,x,0,0,-(j%3+1)*29-18*Math.sin(t*.2+j),3,j%3?ink:white);
+        }
+        if(id===17)steam(c,0,-50,t,ink);
+      }
+      c.restore();
+    }
+  }
   function footwork(c,g,p,ink){
     if(!NightLocomotion.normal(g,p))return;
     const jump=p.takeoff,land=p.touchdown,run=NightLocomotion.entry(g,p);
@@ -206,6 +293,7 @@ const NightShow=(()=>{
   }
   function behind(c,g){
     if(off()||g.end)return;
+    landingInk(c,g);
     for(const [i,p] of g.players.entries()){
       if(p.effects.hide||p.buff==="ghost"||!p.hp)continue;
       const cut=shot(g,i),id=p.id,ink=palette[id],s=g.scene;

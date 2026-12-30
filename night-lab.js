@@ -95,6 +95,7 @@ const NightLab=(()=>{
   }
   function analyze(game){
     const [p,q]=game.players;
+    if(reel?.goal)NightReel.judge(reel.goal,game);
     for(const [i,a] of game.players.entries()){
       const m=a.attack&&Balance.motion(a.attack);
       tracks[i].push(game.freeze?0:a.guard?1:a.stun?2:!m?3:a.age<m.start?4:a.age<=m.last?5:6);
@@ -138,11 +139,12 @@ const NightLab=(()=>{
   // The demo owns a separate fixture. T rebuilds the user's training setup,
   // and a late asset load cannot start playback in the next fixture.
   let reel=null;
-  function show(slot){
+  function show(slot,play=false,half=false){
     clearKeys();FXAudio.reset();reset();
     g=NightReel.create(slot,opponent,arena,pick);g.training=g.lab=true;
     const fixture=g;
-    reel={slot,loading:true};drill=-1;playing=null;attempt=[];fault=-1;insight="";
+    const goal=play?NightReel.lesson(slot,opponent,arena,pick):null;
+    reel={slot,loading:true,goal,half,skip:false};drill=-1;playing=null;attempt=[];fault=-1;insight="";
     tracks.forEach(row=>row.length=0);
     NightArt.prepare(g.ids,arena).catch(console.warn).finally(()=>{
       if(g===fixture&&reel)reel.loading=false;
@@ -154,13 +156,18 @@ const NightLab=(()=>{
   }
   function handle(code){
     if(online||!g?.training)return false;
+    if(reel&&NightReel.trainable(reel.slot)){
+      if(code==="Enter"){show(reel.slot,true,reel.half);return true;}
+      if(code==="Tab"){reel.half=!reel.half;reel.skip=false;return true;}
+      if(code==="Digit5"){show(reel.slot,false,reel.half);return true;}
+    }
     if(/^Digit[056789]$/.test(code)||code==="KeyO"){
       if(maps.some(row=>row.includes(code)))return false;
       const slot=reel?.slot??pick;
       const {combos,common,demos}=NightReel;
       const who=slot>=combos?pick:slot;
       const cycle=(first,size)=>slot>=first&&slot<first+size?first+(slot-first+1)%size:first;
-      const air=[NightReel.sky,NightReel.sky+1,...NightDrills.air];
+      const air=NightReel.air;
       show(code==="KeyO"?cycle(NightDrills.first,NightDrills.groundCount):
         code==="Digit0"?air[(air.indexOf(slot)+1)%air.length]:code==="Digit9"?cycle(common,demos.length):
         code==="Digit8"?cycle(combos,NightStrings.paths.length):
@@ -210,13 +217,17 @@ const NightLab=(()=>{
     return true;
   }
   function permit(){
-    if(reel&&(reel.loading||g.tick>=NightReel.duration(reel.slot)))return false;
+    if(reel){
+      if(reel.loading)return false;
+      if(reel.goal?reel.goal.end&&g.tick>=reel.goal.end+28:g.tick>=NightReel.duration(reel.slot))return false;
+      if(!held&&reel.half&&(reel.skip=!reel.skip))return false;
+    }
     if(!held)return true;
     if(!one)return false;
     one=false;return true;
   }
   function commands(pair){
-    if(reel)return NightReel.commands(g,reel.slot);
+    if(reel)return reel.goal?[reel.goal.end?0:pair[0],0]:NightReel.commands(g,reel.slot);
     const p=g.players[1],t=g.tick;
     if(playing?.length)pair=playing.shift();
     if(drill>=0){
@@ -266,12 +277,47 @@ const NightLab=(()=>{
     else if(dummy===15)pair[1]=((Math.imul(g.players[0].attackId+g.seed,1103515245)>>>16)&4)?256:0;
     return pair;
   }
+  function keycap(mask){
+    const labels={ArrowLeft:"←",ArrowRight:"→",ArrowDown:"↓",ArrowUp:"↑",ShiftLeft:"Shift",ShiftRight:"Shift",Space:"Блок"};
+    return [9,8,0,1,2,3,4,5,6,7,10,11,12,13].filter(i=>mask&1<<i)
+      .map(i=>maps[0][i]).map(k=>labels[k]||k.replace("Key","").replace("Numpad","N")).join("+");
+  }
+  function ribbon(){
+    const {goal,half,loading}=reel,done=goal.end>0;
+    const good="#65efcb",fail="#ff7664",gold="#ffdd6e";
+    const note=loading?"ЗАГРУЗКА":held?"ПАУЗА":done?
+      (goal.reason||"ГОТОВО    "+Math.round(goal.damage)+" УРОНА"):"ТВОЯ ОЧЕРЕДЬ";
+    rect(252,486,456,52,"#0a0a22");
+    const keys=goal.keys.map(keycap);
+    const widths=keys.map(s=>Math.min(83,Math.max(28,s.length*8+9)));
+    const scale=Math.min(1,269/widths.reduce((sum,w)=>sum+w+4,0));
+    let x=263;
+    for(const [j,key] of keys.entries()){
+      const w=widths[j]*scale,active=j===goal.index;
+      const ink=j<goal.index?good:active?(done?fail:gold):"#b5c3de";
+      rect(x,490,w,21,active?"#423147":"#1c203c");
+      rect(x,510,w,2,ink);
+      if(/^[↑↓←→]$/.test(key)){
+        // Draw the arrow here so the fallback font cannot reduce it to
+        // a hairline when the canvas is scaled down on a laptop.
+        c.save();c.translate(x+w/2,500);c.rotate("↑→↓←".indexOf(key)*Math.PI/2);
+        c.strokeStyle=ink;c.lineJoin=c.lineCap="round";c.lineWidth=2.6;
+        c.beginPath();c.moveTo(0,6);c.lineTo(0,-6);c.moveTo(-5,-1);
+        c.lineTo(0,-6);c.lineTo(5,-1);c.stroke();c.restore();
+      }else label(key,x+w/2,506,Math.min(16,(w-3)*1.48/key.length),ink);
+      x+=w+4*scale;
+    }
+    label(note,617,505,note.length>15?11:13,done?(goal.reason?fail:good):gold);
+    label("ENTER   ЗАНОВО     TAB   "+(half?"0,5×":"1×")+"     5   ПОКАЗ     T   ВЫХОД",480,530,12,"#c0d8ff");
+  }
   function status(){
+    if(reel?.goal)return ribbon();
     if(reel){
       const {slot,loading}=reel,done=g.tick>=NightReel.duration(slot);
       const caption=NightReel.caption(slot,g.tick,g.players[0].id);
       label(loading?"ЗАГРУЗКА":caption,480,505,caption.length>30?11:13,"#fff1c8");
-      const help=NightDrills.air.includes(slot)?"0   ДАЛЬШЕ    5   ЕЩЁ РАЗ    P   ПАУЗА    T   ВЫХОД":
+      const help=NightReel.trainable(slot)?
+        "ENTER   ПОВТОРИ САМ    TAB   "+(reel.half?"0,5×":"1×")+"    "+(NightReel.air.includes(slot)?"0":"8")+"   ДАЛЬШЕ":
         slot>=NightDrills.first?"O   ДАЛЬШЕ    5   ЕЩЁ РАЗ    P   ПАУЗА    T   ВЫХОД":
         slot>=NightReel.combos?"8 СЕРИИ   9 ПРИЁМЫ   0 ВОЗДУХ   O ДВИЖЕНИЕ   T ВЫХОД":
         slot>=NightReel.first?"5   ЕЩЁ РАЗ    7   ФОРМЫ    T   ВЫХОД":"5   ЕЩЁ РАЗ    6   ДАЛЬШЕ    T   ВЫХОД";
@@ -340,5 +386,5 @@ const NightLab=(()=>{
     tracks.forEach((row,i)=>row.forEach((v,j)=>rect(641-(row.length-j)*3,136+i*13,3,10,["#fff","#57ddda","#ff525d","#465976","#ffb547","#92ff64","#ab88d9"][v])));
     label("замах  •  удар  •  возврат  •  стан  •  щит  •  пауза",480,178,11,"#f4f0e7");
   }
-  return {presenting:()=>!!reel,settings,reset,handle,permit,commands,status,guides,stage,overlay,bind,setup,config,analyze};
+  return {presenting:()=>!!reel,practicing:()=>!!reel?.goal,settings,reset,handle,permit,commands,status,guides,stage,overlay,bind,setup,config,analyze};
 })();

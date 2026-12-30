@@ -154,15 +154,29 @@ const NightStage=(()=>{
       // Do not jump the lens back in when an aerial dash clamps velocity.
       const dash=g.events.findLast(e=>e.kind==="airDash"&&e.actor===p.id&&e.owner===g.players.indexOf(p)&&g.tick-e.tick<7);
       const reserve=dash?.lead||0;
-      const extra=Math.max(reserve*NightFlow.ease(1-(t-(dash?.tick??t))/7),
-        p.dy*apex-Balance.stats.gravity*apex*(apex-1)/2);
+      // A homing chase steers every tick. Its first vertical impulse is
+      // not a ballistic jump, which used to make the view pump at takeoff.
+      const chase=!secret&&p.series?.route===p.attack&&p.attack==="rush";
+      const foe=p===a?b:a;
+      const bound=chase?Math.max(0,foe.y+Math.max(0,foe.dy)*3+40-p.y):
+        p.dy*apex-Balance.stats.gravity*apex*(apex-1)/2;
+      const extra=Math.max(reserve*NightFlow.ease(1-(t-(dash?.tick??t))/7),bound);
       const lead=clamp((p.y?p.dx:p.walk)*5,-52,52);
       const margin=p.big||p.horse?148:106;
       return [p.x-margin+Math.min(0,lead),p.x+margin+Math.max(0,lead),head+p.y+extra];
     });
     let left=Math.min(860,...bounds.map(b=>b[0])),right=Math.max(100,...bounds.map(b=>b[1]));
     left=Math.max(0,left);right=Math.min(960,right);
-    const high=Math.max(250,...bounds.map(b=>b[2]));
+    let high=Math.max(250,...bounds.map(b=>b[2]));
+    // Release the vertical headroom progressively through the dive.
+    // Derive the previous apex from the strike, never from a cached frame.
+    if(!quiet&&!secret&&!s&&!NightLab.settings.classic&&!NightLab.settings.bare){
+      const dive=g.events.findLast(e=>e.kind==="hit"&&e.attack==="airCrash"&&!e.blocked&&g.clock-e.time<10);
+      if(dive){
+        const top=dive.y-Balance.moves.airCrash[5]+Math.max(height(a),height(b));
+        high=Math.max(high,250+(top-250)*NightFlow.ease(1-(g.clock-dive.time)/10));
+      }
+    }
     const hit=last(g,"hit",10);
     const accent=hit&&!hit.rapid&&!hit.blocked&&hit.attack!=="puddle"?(1-(t-hit.tick)/10)**2:0;
     const slam=last(g,"ground",10)||last(g,"slam",10);

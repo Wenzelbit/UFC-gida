@@ -117,7 +117,7 @@ function createDuel(B,{emit,notice,apply,heal,spend,funded,inside,explain,cancel
     const chasing=p.series?.route&&a===p.series.route;
     if((p.transfer||chasing)&&edge&48){
       const keys=p.airKeys??=[];
-      if(keys.length<4)keys.push({cmd:edge&16?16:32,tick:p.edgeTick});
+      if(keys.length<4)keys.push({cmd:(edge&16?16:32)|(g.mixAir?k&3:0),tick:p.edgeTick});
       p.pressed&=~48;
     }
     if(ready&&!p.series.route&&(seek||p.transfer)){
@@ -127,6 +127,8 @@ function createDuel(B,{emit,notice,apply,heal,spend,funded,inside,explain,cancel
       if(change(g,i,style,style==="vanish"?100:0)){
         if(style==="rush")spend(p,18);
         p.edges=queued;p.airKeys=keys;p.series.route=style;p.series.takeoff=p.series.count;
+        // Old snapshots retain the original fixed light/heavy paths.
+        if(g.mixAir)p.series.mix=true;
         delete p.series.reserve;delete p.series.stringEnd;
         p.rushed=style==="rush";p.vanished=!p.rushed;
         p.dx=p.dy=0;
@@ -173,6 +175,12 @@ function createDuel(B,{emit,notice,apply,heal,spend,funded,inside,explain,cancel
       emit(g,"rebound",i,{y:p.y,cancel:a});explain(g,p,"Продолжение в прыжке");
       return true;
     }
+    // Real keyboards deliver a two-button grab on consecutive input
+    // edges. Accept either order, only before an unlinked opener is live.
+    if(g.mixAir&&!p.y&&!p.stun&&!p.guard&&!p.linked&&!p.contact&&p.age<3&&
+       !(k&264)&&(k&48)===48&&
+       (a==="jab"&&p.route==="L"&&edge&32||a==="body"&&p.route==="H"&&edge&16))
+      return change(g,i,"grapple");
     if(a)return false;
     if(!p.y&&(k&256)&&!(k&8)&&!p.manaLock&&!p.effects.guardBreak){
       if(edge&16)return change(g,i,"parry");

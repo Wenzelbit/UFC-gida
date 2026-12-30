@@ -31,15 +31,112 @@ const NightGrip=(()=>{
   const form=p=>p.horse||p.small||p.big||p.effects.demon||p.effects.chicken||p.effects.cow||p.effects.quad;
   const grabs=a=>a==="throw"||a==="grapple";
   const power=a=>["airDrive","airKnee","airCrash","groundSmash"].includes(a);
+  function pitch(p,q){
+    if(p.attack!=="rush"||!p.series?.route||q.effects.hide||q.buff==="ghost")return;
+    return Math.atan2(p.y-q.y-Math.max(0,q.dy)*Math.max(0,8-p.age)-12,
+      Math.max(39,Math.abs(q.x-p.x)-75));
+  }
   function pair(g,i){
     const p=g.players[i],q=g.players[1-i];
-    if(!p||!q||!p.hp||!q.hp||p.stun||!q.captive||!q.stun||!grabs(q.reaction?.attack)||
-       !p.attack||p.contact?.id!==p.attackId||p.contact.outcome!=="clean"||
+    if(!p||!q||!p.hp||!q.hp||p.stun||!q.stun||!grabs(q.reaction?.attack)||
        p.effects.hide||q.effects.hide||form(p)||form(q)||g.scene||g.end)return;
-    const t=g.clock-q.reaction.at;
-    if(t<0||t>26||!grabs(p.attack)&&p.attack!=="upper")return;
     const [,pull,release,x,h]=cast[p.id];
-    return {p,q,t,pull,release,x,h};
+    let t=g.clock-q.reaction.at;
+    if(t<0||t>26)return;
+    // A buffered chase clears captive on the first moving tick. Finish
+    // the part of the arc still on screen before joining the real flight.
+    // The remaining poses fit in the startup of the chase, even at frame 1.
+    const chase=p.series?.route&&p.series.route===p.attack;
+    if(chase){
+      const start=t-p.age-1;
+      if(start<0||start>=release+5)return;
+      const duration=p.attack==="rush"?8:10;
+      t=start+(p.age+1)*Math.max(1,(release+5-start)/duration);
+      if(t>=release+5)return;
+    }else if(!q.captive||!p.attack||p.contact?.id!==p.attackId||
+      p.contact.outcome!=="clean"||!grabs(p.attack)&&p.attack!=="upper")return;
+    return {p,q,t,pull,release,x,h,chase};
+  }
+  // Controlled attack phases on the action clock. Keep each held contact
+  // stable through hit-stop and let the next button choose the recovery.
+  const shapes=[.86,.70,.96,.80,.78,.82,.68,.86,.90,1.01,.76,.71,.99,.73,.60,.39];
+  const coil=[2,2,3,3,2,2,1,3,2,2,3,1,1,3,3,2,1,3,1];
+  function follow(g,p,i,images,atlas,cel){
+    const a=p.attack,id=p.id,t=p.age,r=p.reaction;
+    const key="surge"+id,base=cast[id][0];
+    if(!images.has(key)||p.guard||p.roll||p.effects.ice||p.effects.summon||p.spin||p.prayer)return;
+    function draw(n,dx=0,up=0,live=false){
+      const [x,weight]=pins[key][n],box=atlas[key][n],aim=shapes[n];
+      const width=n===15?1.26:1.35;
+      const h=base*Math.min(aim+clamp(weight/100-aim,-.21,.17)*.72,width*box[3]/box[2]);
+      return [key,n,h,clamp(x/100,.22,.78),up,dx,live];
+    }
+    const age=g.clock-r?.at;
+    if(p.stun&&!p.blocked&&r){
+      // Stay low through the small secondary bounce. An ordinary launch
+      // reaction here used to make the grounded victim stand up twice.
+      if(r.attack==="groundSmash"){
+        if(age<2)return draw(15);
+        if(age<10)return draw(14,-6*ease(age/6));
+        return draw(15,-6*(1-ease((age-10)/4)));
+      }
+      if(r.attack==="airCrash"||r.attack==="spike"){
+        if(!p.y&&age>0){
+          if(p.stun<=4)return;
+          return draw(15);
+        }
+        if(p.spiked)return age<2?draw(13,-6):draw(14,-4);
+      }
+      if(p.y&&["rush","vanish","airLight","airMedium","airDrive","airKnee"].includes(r.attack)){
+        const high=["airLight","airKnee","vanish"].includes(r.attack);
+        const recoil=ease((age+.6)/4)*(1-ease((age-5)/7));
+        if(age<7)return draw(high?12:13,-(high?13:9)*recoil,high?2:11);
+        if(age<11)return cel(8,.79,-4*recoil,5);
+      }
+      return;
+    }
+    if(p.stun||p.captive)return;
+    const d=t-(B.moves[a]?.[1]||0);
+    if(p.series?.route===a&&(a==="rush"||a==="vanish")){
+      if(t<coil[id])return draw(0,7-3*t);
+      if(t<5)return draw(1,-5+ease((t-coil[id])/2)*6);
+      if(a==="rush"&&t<8)return draw(2,5+t-5,3);
+      if(a==="vanish"&&t>=10&&t<13)return draw(3,-5+(t-10)*3,6);
+      return;
+    }
+    if(p.y&&p.airStage===1&&!a&&p.series?.route&&g.clock-p.rushAt>=2)
+      return draw(3,5-6*ease((g.clock-p.rushAt-2)/4),6);
+    if(p.y&&p.series?.route&&a==="airLight"&&d< -2)return draw(4,-3,8);
+    if(p.y&&p.series?.route&&a==="airMedium"&&d< -2)return draw(5,-3,8);
+    if(a==="airDrive"){
+      if(t<2)return draw(3,0,6);
+      if(d< -2)return draw(4,-5,9);
+      if(d<0)return cel(12,.81,1,7);
+      if(d<4)return cel(13,.88,12-d*.6,5,true);
+      return draw(4,8-11*ease((d-4)/5),6);
+    }
+    if(a==="airKnee"){
+      if(t<2)return draw(4,2,6);
+      if(d<0)return draw(5,-6+9*ease((d+4)/4),6+ease((d+4)/4)*6);
+      if(d<5)return cel(14,.88,11-d*.6,8,true);
+      return draw(5,6,9);
+    }
+    if(a==="airCrash"){
+      if(t<2)return draw(5,4,8);
+      if(d< -2)return draw(6,-6,16);
+      if(d<0)return draw(7,3,9);
+      if(d<3)return cel(15,.9,12,1,true);
+      if(p.dropFinish)return draw(7,9,0);
+      return draw(3,2,2);
+    }
+    if(a==="groundSmash"){
+      if(t<2)return draw(8,3);
+      if(d<0)return draw(9,-6+6*ease((d+4)/4));
+      if(d<5)return draw(10,18,0,true);
+      if(d<11)return draw(11,14-6*ease((d-5)/6));
+      if(d<16&&images.has("vault"+id))return ["vault"+id,14,base*.84,.5,0,5];
+      return cel(0,.96,4*(1-ease((d-16)/8)));
+    }
   }
   function pose(g,p,i,images,atlas){
     if(g.scene||g.end||p.assistAge!==undefined||!p.hp||p.effects.hide)return;
@@ -63,12 +160,13 @@ const NightGrip=(()=>{
       const h=base*Math.min(.54*size+.46*scale,1.35*box[3]/box[2]);
       return [key,n,h,clamp(centre/100,.25,.75),lift,dx,live];
     };
-    if(p.captive){
+    const carried=grabs(p.reaction?.attack)&&pair(g,1-i);
+    if(p.captive||carried){
       if(grabs(p.reaction?.attack)&&!p.y&&g.clock-p.reaction.at>13&&images.has("recoil"+p.id)){
         const n=p.stun>6?12:13;
         return ["recoil"+p.id,n,base*(n===12?.47:.71),pins["recoil"+p.id][n][0]/100,0,0];
       }
-      const lock=pair(g,1-i);
+      const lock=carried;
       if(!lock)return;
       const {p:owner,t,pull,release,x,h}=lock;
       const u=ease(t/pull),v=ease((t-pull)/(release-pull)),w=ease((t-release)/5);
@@ -83,10 +181,14 @@ const NightGrip=(()=>{
       if(!p.y&&t>release+3)return;
       return f;
     }
+    const lock=pair(g,i);
+    if(!lock||lock.chase&&lock.t>lock.release){
+      const blend=follow(g,p,i,images,atlas,cel);
+      if(blend)return blend;
+    }
     if(p.stun||p.roll||p.guard)return;
     const a=p.attack,d=p.age-(B.moves[a]?.[1]||0);
-    const lock=pair(g,i);
-    if(lock){
+    if(lock&&(!lock.chase||lock.t<=lock.release)){
       const {t,pull,release}=lock;
       const n=t<2?2:t<pull?3:t<release-2?4:t<release?5:t<release+3?6:7;
       if(t>=release+6&&images.has("vault"+p.id)){
@@ -122,6 +224,15 @@ const NightGrip=(()=>{
   // Pixel coordinates of the transparent seams between overlapping bounds.
   // Clip before caching the rim light so stray neighbouring ink never glows.
   const gaps={
+    surge1:{"14":[[898,1124],[898,1139],[894,1143],[888,1156],[890,1157],[890,1162],[886,1170],[886,1173],[888,1174],[886,1192]]},
+    surge2:{"14":[[924,1123],[924,1165],[920,1169],[924,1172],[922,1176],[923,1182],[920,1188],[924,1190],[924,1204],[920,1208],[917,1218],[919,1221],[924,1223],[924,1230]]},
+    surge5:{"14":[[904,1124],[904,1176],[902,1179],[904,1181],[904,1238]]},
+    surge6:{"14":[[879,1115],[879,1145],[876,1148],[878,1159],[874,1161],[872,1165],[872,1171],[876,1172],[876,1179],[873,1182],[876,1193],[873,1197],[874,1200],[879,1204],[879,1233]]},
+    surge8:{"14":[[895,1123],[893,1129],[894,1139],[890,1150],[886,1175],[888,1192],[882,1193],[884,1201],[880,1206],[880,1213],[890,1214],[890,1230]]},
+    surge10:{"14":[[898,1113],[898,1180],[895,1190],[895,1191],[898,1192],[898,1207]]},
+    surge11:{"14":[[914,1120],[914,1154],[910,1157],[908,1165],[912,1168],[908,1171],[904,1181],[906,1203],[912,1205],[914,1207],[914,1232]]},
+    surge14:{"14":[[908,1117],[908,1217]]},
+    surge17:{"14":[[908,1115],[902,1121],[902,1151],[898,1158],[894,1175],[896,1206],[900,1210],[902,1217],[902,1229]]},
     grip5:{
       8:[[288,673],[288,716],[296,717],[296,723],[293,724],[300,727],[300,733],[294,734],[292,735],[298,740],[298,746],[290,747],[288,749],[288,836],[278,850],[276,861],[278,875],[279,876],[288,877],[288,913]]
     },
@@ -165,6 +276,6 @@ const NightGrip=(()=>{
     c.drawImage(sheet,x,y,w,h,x,y,w,h);c.restore();
     return true;
   }
-  return {pose,pair,power,stamp};
+  return {pose,pair,power,stamp,pitch};
 })();
 if(typeof module!=="undefined")module.exports=NightGrip;
