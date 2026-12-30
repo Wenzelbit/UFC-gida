@@ -189,6 +189,7 @@ const Effects = (() => {
     star(end+7,-7,7,snow);
   }
   function projectile(s) {
+    if(s.kind==="tracer"||s.kind==="rocket")return FlightArt.ammo(s);
     if(s.kind==="hook")return moustache(s);
     const t=g.tick-s.born, kind=s.kind, render=props[kind];
     if(!render && kind!=="milk")return;

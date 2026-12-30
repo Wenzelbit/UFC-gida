@@ -584,9 +584,9 @@ function roster(images, overrides, athlete) {
     o.drawImage(idle,(idle.width-size)/2,0,size,size,0,0,632,627);
 
     photos.push(shot);
-    if(id===19)heads[id]=cut(idle,Math.floor(idle.width*.23),0,Math.floor(idle.width*.54),Math.floor(idle.height*.34));
+    if(id>=19)heads[id]=cut(idle,Math.floor(idle.width*.23),0,Math.floor(idle.width*.54),Math.floor(idle.height*.34));
     const b=document.createElement("button");
-    b.dataset.id=id;b.title=id===17?"Сергей Моисеев":id===18?"Никита Кузин":id===19?"Владимир Лаврухин":name;
+    b.dataset.id=id;b.title=id===17?"Сергей Моисеев":id===18?"Никита Кузин":id===19?"Владимир Лаврухин":id===20?"Вячеслав Дронов":name;
     b.setAttribute("aria-label",name);
     const thumb=canvas(138,138), src=heads[id],w=Math.min(150,144*src.width/src.height);
     thumb.getContext("2d").drawImage(src,(138-w)/2,3,w,144);
@@ -643,8 +643,10 @@ function cycle(d) {
       ids[(ids.indexOf(side ? opponent : pick) + ids.length + d) % ids.length],
     );
 }
-Promise.all([...portraits, ...team, ride, artRoster, specialSheet,priestSheet,kuzinSheet,pazSheet,duoHeads,valyanikovSheet,makarovSheet,cowSheet,m5Sheet,lavSheet,...actionSheets].map(prepare)).then((images) => {
+Promise.all([...portraits, ...team, ride, artRoster, specialSheet,priestSheet,kuzinSheet,pazSheet,duoHeads,valyanikovSheet,makarovSheet,cowSheet,m5Sheet,lavSheet,dronovSheet,grabSheet,...actionSheets].map(prepare)).then((images) => {
   actions.push(...images.splice(-actionSheets.length).map((sheet,i)=>splitSheet(sheet,layouts[i])));
+  const grab=images.pop();
+  FlightArt.load(images.pop(),grab);
   Lav.load(images.pop());
   M5.load(images.pop());
   const cow=images.pop();
@@ -996,6 +998,7 @@ function splatter(s) {
   c.restore();
 }
 function fighter(p,i) {
+  if(p.effects.flight)return FlightArt.fly(p,i);
   if(p.id===19 && Lav.draw(p,i))return;
   if (p.id === 18 && g.intro > introTicks+84) return;
   if (p.buff === "ghost" && !g.end) {
@@ -1056,7 +1059,8 @@ function spriteBody(p, i) {
   const unique = fallen
     ? null
     : p.id===14 && p.attack==="fire" && p.age<m[1] ? sprites[14][4]
-    : low && p.id===19 ? sprites[19][4]
+    : p.attack==="check" ? sprites[20][5]
+    : low && p.id>=19 ? sprites[p.id][4]
     : low ? (p.id<16?actions[5][p.id]:actions[6][p.id-16])
     : p.id === 18
       ? g.end && g.winner === i
@@ -1333,7 +1337,7 @@ function hud() {
     const charged=passive?!!p.m5:Fight.ready(p);
     bar(106,7,charge,charged?"#40ffd9":"#c88cff");
     const bonus=p.m5?"  "+Math.ceil(p.m5/Fight.hz)+" с":charged?"  ["+k+"]":p.small?"  ✓":"  "+Math.floor(charge*100)+"%";
-    text((p.m5?"BMW M5  •  УРОН +50%":Fight.ult[p.id])+bonus,133,14,charged?"#73ffe9":"#edd6ff");
+    text((p.id===16&&g.players[1-i].hp<30?"КАБАН":p.m5?"BMW M5  •  УРОН +50%":Fight.ult[p.id])+bonus,133,14,charged?"#73ffe9":"#edd6ff");
     const cd=p.cooldown?Math.ceil(10*p.cooldown/Fight.hz)/10+" с":p.energy<Fight.cost(p)[0]?"НУЖНО "+Fight.cost(p)[0]:"ГОТОВ";
     label((i&&mode===1?"N3":"E")+"  "+cd,i?540:420,133,13,p.cooldown?"#ffbb86":"#ffe774",i?"left":"right");
     if (p.cooldown) {
@@ -1342,6 +1346,9 @@ function hud() {
       rect(i?540:420-span,138,span,3,"#ffc043");
     }
     const buffs=[];
+    if(p.effects.flight)buffs.push("ПОЛЁТ  "+Math.ceil(p.effects.flight/Fight.hz)+" С");
+    if(p.grove && p.hp<Balance.stats.baseHP)buffs.push("БЕРЁЗЫ  +3 HP/С");
+    if(p.effects.check)buffs.push("CHECK ENGINE  "+Math.ceil(p.effects.check/Fight.hz)+" С");
     if(p.roll)buffs.push("ШАР  ◀ ▶  "+Math.ceil(p.roll/Fight.hz)+" С");
     if(p.minis)buffs.push("ВОВЧИКИ • ТОЛЬКО НОГИ  "+Math.ceil(p.swarm/Fight.hz)+" С");
     if(p.attack==="energy")buffs.push(p.age<Fight.hz?"ЩИТ":"ЭНЕРГЕТИК + СТАМИНА И УЛЬТА");
@@ -1392,18 +1399,22 @@ function render() {
   gold=[]; FXAudio.update();
   c.clearRect(0, 0, 960, 540);
   c.save();
-  if (g.freeze) c.translate(Math.sin(g.tick * 4) * 4, Math.cos(g.tick * 3) * 3);
   drawScenery(c,g.arena,g.tick,g.end>0 || (g.fx?.heavy && g.tick-g.fx.tick<65));
   g.players.forEach((p,i)=>{if(p.m5)M5.draw(c,p.m5,i)});
   if (g.freeze) c.translate(Math.sin(g.tick * 4) * 4, Math.cos(g.tick * 3) * 3);
   const shake=Effects.shake();
   if (shake>0) c.translate(shake*Math.sin(g.tick*4),shake*Math.cos(g.tick*2));
   Effects.behind();
+  if(!g.scene)g.players.forEach(FlightArt.grove);
   if(g.intro<=introTicks)busPhase=0;
   if(g.intro>introTicks)g.players.forEach((p,i)=>{if(p.id===18)busArrival(p,i)});
-  g.players.forEach(fighter);
-  g.players.forEach(mist);
-  g.players.forEach(blessing);
+  if(g.scene?.kind==="trunk")FlightArt.trunk(g.scene);
+  else if(!g.departed){
+    g.players.forEach(fighter);
+    g.players.forEach(mist);
+    g.players.forEach(blessing);
+    g.players.forEach(p=>{if(p.effects.check)FlightArt.engine(p)});
+  }
   for (const car of g.cars) {
     if (car.wait>0) {
       if (car.wait<100) label("↤  ЗАДНИЙ ХОД",824,235,19,"#ffd677");
@@ -1559,7 +1570,7 @@ function render() {
     if (g.end && g.winner >= 0) {
       label("ПОБЕДА • " + Fight.names[g.ids[g.winner]], 480, 292, 26);
       if (
-        g.wins[g.winner] === 2 &&
+        !g.departed && g.wins[g.winner] === 2 &&
         g.end > 65 &&
         (!online ? mode || !g.winner : seat === g.winner)
       )

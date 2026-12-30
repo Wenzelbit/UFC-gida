@@ -266,6 +266,12 @@ const FXAudio = (() => {
         hiss(960,4450,0.69,0.23,0.38,0.54);break;
       case "burst": pluck(311,988,0.32,0.18);break;
       case "chip": pluck(1040,151,0.093,0.18);hiss(1600,8400,0.043,0.16);break;
+      case "engine": seq([960,680,960],.12,.1);break;
+      case "pickup": buzz(70,43,.85,.08);break;
+      case "trunkClose": boom();hiss(240,70,.15,.18);break;
+      case "driveOff": buzz(44,173,.93,.12);hiss(1200,480,.46,.12);break;
+      case "tracer": hiss(2400,480,.09,.13);pluck(172,68,.08,.13);break;
+      case "rocket": hiss(420,2650,.4,.14);break;
       case "monster": speak("monster.wav");break;
       case "split": hiss(2400,190,.19,.3);speak("minis.wav");break;
       case "merge": pluck(150,460,.27,.11);break;

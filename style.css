@@ -517,7 +517,7 @@ footer {
 #popup.dock::backdrop {
   background: transparent;
 }
-/* Four staggered rows (5 / 5 / 5 / 4) keep the roster inside the arena. */
+/* Four staggered rows (6 / 6 / 6 / 3) keep the roster inside the arena. */
 #grid {
   display:flex;
   flex-wrap:wrap;
@@ -581,7 +581,7 @@ footer {
 #grid {gap:.28cqw;margin:0 auto 1.15cqw;width:38cqw;padding:.42cqw;
   background:#240602;border:.36cqw double #f9cc7b;
   box-shadow:0 0 0 .19cqw #6e331c,0 0 0 .27cqw #b07a39,0 .6cqw 2cqw #000}
-#grid button {flex:0 0 6.85cqw;height:6.42cqw;border:.17cqw outset #b88e64;
+#grid button {flex:0 0 5.78cqw;height:6.42cqw;border:.17cqw outset #b88e64;
   background:radial-gradient(ellipse at 48% 62%,#84432b,#210809 76%);overflow:hidden}
 #grid button canvas {image-rendering:pixelated;filter:drop-shadow(.15cqw .15cqw .1cqw black)}
 #grid .first,#grid .second {outline:.23cqw solid var(--sel);background:radial-gradient(#ffce74,#631307);box-shadow:0 0 .75cqw var(--sel)}

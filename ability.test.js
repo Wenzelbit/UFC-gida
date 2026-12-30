@@ -37,8 +37,8 @@ function checkState(g) {
   }
 }
 
-test("all arrow attacks, E and R for 20 slots, with passive anger instead of R",()=>{
-  assert.equal(F.names.length,20);
+test("all arrow attacks, E and R for 21 slots, with passive anger instead of R",()=>{
+  assert.equal(F.names.length,21);
   for (let id=0;id<F.names.length;id++) {
     for (const [key,attack] of [[16,"jab"],[32,"body"],[64,"kick"],[128,"low"]]) {
       const g=match(id);
@@ -402,7 +402,7 @@ test("Соколов chip barrage terminates, cannot stun-lock or fund its own m
   assert.ok(!p.effects.burst && g.shots.length===0);
 });
 
-test("all 400 pairs of simultaneous R commands stay deterministic after snapshot transfer",()=>{
+test("all 441 pairs of simultaneous R commands stay deterministic after snapshot transfer",()=>{
   for(let i=0;i<F.names.length;i++) for(let j=0;j<F.names.length;j++) {
     const g=match(i,j,130,i*61+j);
     tick(g,1,R,R);
@@ -433,7 +433,7 @@ test("all 400 pairs of simultaneous R commands stay deterministic after snapshot
 });
 
 test("Sokolov, Moiseev and Kuzin occupy separate slots, only Kuzin triggers the opening bus",()=>{
-  assert.deepEqual(F.names.slice(16),["СОКОЛОВ","МОИСЕЕВ","КУЗИН","ЛАВРУХИН"]);
+  assert.deepEqual(F.names.slice(16),["СОКОЛОВ","МОИСЕЕВ","КУЗИН","ЛАВРУХИН","ДРОНОВ"]);
   assert.equal(F.create(16,17).intro,155);
   const g=F.create(17,18,5);
   assert.equal(g.intro,335);
@@ -533,4 +533,66 @@ test("Лаврухин rolls through guard then splits into six kickable attacke
   assert.ok(p.hp<100 && p.minis.some(v=>v.down));
   tick(g,p.swarm);
   assert.ok(!p.minis && !p.roll);
+});
+
+test("Check Engine allows only retreat, follows side switches and recharges in four seconds",()=>{
+  const g=match(20,0,320),[p,q]=g.players;
+  tick(g,1,E);
+  const x=q.x;
+  tick(g,20,0,LEFT|JUMP|8|LIGHT|BLOCK|R|E);
+  assert.equal(q.x,x);
+  assert.ok(!q.attack && !q.guard && !q.duck && !q.y && !g.used[1]);
+  tick(g,1,0,RIGHT);
+  assert.ok(q.x>x);
+  p.x=800;
+  tick(g,1,0,LEFT);
+  assert.equal(q.x,x);
+  tick(g,2*F.hz-23);
+  assert.equal(q.effects.check,1);
+  tick(g,1,0,LIGHT);
+  assert.ok(!q.effects.check && q.attack==="jab");
+  tick(g,2*F.hz-1);
+  assert.equal(p.cooldown,1);
+  tick(g,1,E);
+  assert.equal(q.effects.check,2*F.hz);
+});
+
+test("Dronov grows birches after two quiet seconds, movement and hits reset recovery",()=>{
+  const g=match(20),[p]=g.players;
+  p.hp=70;
+  tick(g,2*F.hz);
+  assert.equal(p.hp,70);
+  tick(g,F.hz);
+  assert.ok(p.grove && Math.abs(p.hp-73)<.001);
+  tick(g,1,LEFT);
+  assert.ok(!p.grove);
+  tick(g,2*F.hz+2);
+  tick(g,6,0,LIGHT);
+  assert.ok(!p.grove && p.stun);
+});
+
+test("Glider moves vertically and fires bursts and rockets for ten seconds",()=>{
+  const g=match(20,0,420),[p,q]=g.players;
+  tick(g,1,R);
+  tick(g,25,RIGHT|JUMP);
+  assert.ok(p.y>100 && p.x>240 && g.shots.some(s=>s.kind==="tracer"));
+  tick(g,40);
+  assert.ok(g.shots.some(s=>s.kind==="rocket"));
+  tick(g,10*F.hz-66);
+  assert.equal(p.effects.flight,1);
+  tick(g);
+  assert.ok(!p.effects.flight && q.hp<60);
+});
+
+test("Sokolov keeps chips at 30 HP and captures below 30 through a competing ultimate",()=>{
+  const normal=match(16);
+  normal.players[1].hp=30;
+  tick(normal,1,R);
+  assert.ok(normal.players[0].effects.burst && !normal.scene);
+  const g=match(20,16,500);
+  g.players[0].hp=29;
+  tick(g,1,R,R);
+  assert.equal(g.scene.kind,"trunk");
+  tick(g,D.trunk,BLOCK|JUMP|R);
+  assert.ok(g.departed && g.end && g.winner===1 && g.players[0].hp===0);
 });
