@@ -70,6 +70,11 @@ const NightArt=(()=>{
   function prepare(ids,arena){
     const files=Object.keys(atlas).filter(k=>ids.some(i=>k.match(/\d+$/)?.[0]===String(i)));
     files.push("place"+arena);
+    for(const id of ids){
+      for(const k of new Set([id,NightCinema.index(id,true)])){
+        if(NightGuides.cinema.includes(k))files.push("cinema"+k);
+      }
+    }
     NightSignature.panels.forEach((row,n)=>{if(row.some(id=>ids.includes(id)))files.push("cut"+n);});
     strips.forEach((row,n)=>{if(row.some(id=>ids.includes(id)))files.push("focus"+n);});
     if(arena===4&&ids.includes(8))files.push("scene8");
@@ -139,7 +144,7 @@ const NightArt=(()=>{
       (!morph&&NightStyle.pose(g,p,images))||
       NightFlow.bridge(g,p,i,images)||
       (!morph&&NightSignature.pose(g,p,i,images))||NightMotion.pose(g,p,i,images);
-    if(drawing)return drawing;
+    if(drawing)return NightTiming.sample(g,p,drawing,images,atlas);
     const key="arc"+p.id;
     if(p.id===12&&p.small&&images.has("tiny12")){
       const mini=(n,h,anchor=.5)=>["tiny12",n,h,anchor,0,0];

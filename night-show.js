@@ -104,6 +104,7 @@ const NightShow=(()=>{
     for(const [i,p] of g.players.entries()){
       if(p.effects.hide||p.buff==="ghost"||!p.hp)continue;
       const cut=shot(g,i),id=p.id,ink=palette[id],s=g.scene;
+      if(cut)NightCinema.release(c,p,cut,...timing(g,i,cut));
       if(s?.kind==="dance"&&s.owner===i){
         const beat=s.age%15;
         c.save();c.translate(p.x,470);
@@ -236,6 +237,7 @@ const NightShow=(()=>{
       live.push({...cut,i,image,d:cut.direction,t,duration});
     }
     if(!live.length)return false;
+    if(NightCinema.play(c,g,live,NightArt.images))return true;
     if(live.length===1&&NightSpotlight.cut(c,g,live[0]))return true;
     for(const {i,image,id,d,t,row,name,duration} of live){
       const pair=live.length>1,full=!!g.scene,ink=palette[id];

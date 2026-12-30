@@ -6,7 +6,7 @@ const NightMotion=(()=>{
   const {moves,duration:D,stats:S}=B;
   const cels=typeof module!=="undefined"?require("./night-cels"):NightCels;
   const signature=typeof module!=="undefined"?require("./night-signature"):NightSignature;
-  const ink=k=>k==="pulse15"?148:/^(brave|star|shift|chain|burst|pulse|clinch|drive|hero|wild|plume|titan|visitor|reel|pocket|mount|cannon|morph)\d+$/.test(k)?53:0;
+  const ink=k=>k==="pulse15"?148:/^(turn|brave|star|shift|chain|burst|pulse|clinch|drive|hero|wild|plume|titan|visitor|reel|pocket|mount|cannon|morph)\d+$/.test(k)?53:0;
   // Rest choreography: drawing order, durations in ticks, height per drawing,
   // stride in world units, running heights and the two airborne beats.
   const actors=[
@@ -313,7 +313,7 @@ const NightMotion=(()=>{
     upper:{5:84,8:89,9:94,14:80},throw:{2:89,5:93,6:95,9:90,13:92,15:94}};
   function contact(g,p,i,frame,bounds){
     const [set,n,h,pivot,lift,dx]=frame,a=p.attack,id=p.id;
-    if(set==="brave"+id||set==="chain"+id||set==="burst"+id)return cels.contact(g,p,i,frame,bounds);
+    if(set==="turn"+id||set==="brave"+id||set==="chain"+id||set==="burst"+id)return cels.contact(g,p,i,frame,bounds);
     if(set==="hero"+id&&((a==="body"&&n===2)||(a==="kick"&&n===6))){
       return signature.contact(g,p,i,frame,bounds);
     }

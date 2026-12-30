@@ -174,18 +174,22 @@ const NightSpotlight=(()=>{
   ];
   function sweep(c,p,f,left,top,w,h){
     const [key,n]=f,id=p.id;
-    if(key!=="brave"+id&&!(key==="star"+id&&n>=12))return;
+    const middle=key==="turn"+id;
+    if(middle&&![1,2,5,6,9,10,12,13,15].includes(n))return;
+    if(!middle&&key!=="brave"+id&&!(key==="star"+id&&n>=12))return;
     if(!p.attack||p.assistAge!==undefined)return;
     const t=p.age-B.moves[p.attack][1];
     if(t< -3||t>7||n%4===0&&n<12)return;
     const lift=p.route==="HHHH"||p.attack==="upper",spike=p.attack==="spike";
     const [r,flat,pitch]=paths[id],u=clamp((t+3)/8);
-    const hue=Sig.palette[id],tip=NightAtlas[key][n][4]*.01;
+    const hue=Sig.palette[id];
+    const raw=NightAtlas[key][n][4]*.01;
+    const tip=middle?lift?.83:clamp(raw,.36,.78):raw;
     const angle=lift?-1.17:spike?1.13:pitch;
     const radius=r*(p.attack==="jab"?.74:1);
     c.save();c.translate(left+w*.94,top+h*(1-tip));c.rotate(angle);
     c.translate(-radius*.88,0);c.scale(1,lift||spike?.48:flat);
-    c.globalAlpha*=Math.min(1,(t+4)/4,(8-t)/5)*.81;
+    c.globalAlpha*=Math.min(1,(t+4)/4,(8-t)/5)*(middle?.52:.81);
     const flip=[6,11,13,18].includes(id)?-1:1;
     c.scale(1,flip);
     const end=-.54+u*1.1;

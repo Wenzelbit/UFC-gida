@@ -20,7 +20,7 @@ for(const [key,cells] of Object.entries(sheets)){
 for(const id of require("./night-reel").forms){
   if(sheets["morph"+id]?.length!==16)throw Error("Incomplete transformation "+id);
 }
-for(const id of B.names.keys())for(const kind of ["chain","burst","star","brave",...([3,4,5,8,10,12,13,14].includes(id)?["shift"]:[])]){
+for(const id of B.names.keys())for(const kind of ["chain","burst","star","brave","turn",...([3,4,5,8,10,12,13,14].includes(id)?["shift"]:[])]){
   const frames=sheets[kind+id];
   if(frames?.length!==16||frames.some(row=>row.length!==6||!row.slice(4).every(n=>Number.isInteger(n)&&n>=0&&n<=100)))
     throw Error("Incomplete combat drawings "+kind+id);
@@ -59,6 +59,10 @@ for(let id=0;id<B.names.length;id++){
 for(const key of ["saddle8","hinge11","tiny12","palm7","swing6","robe5",
   "visitor10","wild3","plume4","cannon13","titan14","reel5","pocket12","mount8"])
   if(sheets[key]?.length!==16)throw Error("Incomplete alternate poses "+key);
+for(const [id] of require("./night-cinema").films.entries()){
+  checkAsset("night-cinema"+id+".png");
+  if(!require("./night-guides").cinema.includes(id))throw Error("Missing portrait registration "+id);
+}
 for(let n=0;n<7;n++){
   checkAsset("night-place"+n+".png");
   checkAsset("night-cut"+n+".png");

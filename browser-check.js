@@ -75,7 +75,7 @@ async function check() {
           Fight.step(preview,NightReel.commands(preview,slot));
           const p=preview.players[0];
           if(!p.attack)continue;
-          if(!/^(brave|chain|burst)5 /.test(NightArt.frameName(preview,p,0)))throw Error("Fallback drawing "+slot+" / "+t);
+          if(!/^(turn|brave|chain|burst)5 /.test(NightArt.frameName(preview,p,0)))throw Error("Fallback drawing "+slot+" / "+t);
         }
       }
       for(let t=0;t<152;t++){

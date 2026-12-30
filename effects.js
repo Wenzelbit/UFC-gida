@@ -398,6 +398,23 @@ const Effects = (() => {
       shards(t,tint,16);
     }
     if(!e.blocked && ["anime","slap","saber","moustache","hook"].includes(k)){
+      // Leave space for the next wind-up. The classic renderer keeps its
+      // comic lettering, while the animated set has a brief ink accent.
+      if(!NightLab.settings.classic){
+        if(t>9||NightStage.minimal()||NightLab.settings.bare)return;
+        c.globalAlpha*=1-t/10;
+        c.scale(d,1);c.rotate(k==="saber"?-.68:k==="slap"?.32:-.21);
+        const length=k==="saber"?91:k==="moustache"?64:51;
+        const fade=1-t/11;
+        for(let i=0;i<5;i++){
+          c.save();
+          c.rotate((i-2)*(k==="saber"?.19:.51));
+          const x=6+t*(5+i%2*4),w=length*(i===2?1:.49)*fade;
+          poly(i%2?tint:"#fffad8",[x,0,x+w*.24,-2.8*fade,x+w,0,x+w*.22,1.8*fade],null);
+          c.restore();
+        }
+        return;
+      }
       const radius=k==="slap"?min(28,9+4*t):min(50,14+7*t);
       c.rotate(-0.15*d);
       const pts=[];

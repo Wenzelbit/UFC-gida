@@ -37,7 +37,18 @@ const NightLens=(()=>{
         const slide=gate(t,-2,9,22,39);
         lead+=d*pan[id]*slide*(1-2*ease((t-9)/21));
         dy+=rise[id]*slide;
-        zoom+=.11*gate(t,20,29,31,39);
+        // Begin a short pull-back as the close-up opens, then track the
+        // painted release into the battlefield on this fighter's last cut.
+        const cut=NightSignature.shot(g,ult.owner);
+        if(cut){
+          const k=NightCinema.index(id,cut.alt);
+          const duration=NightShow.timing(g,ult.owner,cut)[1];
+          const {burst}=NightCinema.shot(k,t,duration);
+          const charge=gate(burst,-14,-8,-4,1),reveal=gate(burst,-1,5,9,19);
+          zoom+=.13*reveal-.044*charge;
+          lead+=d*19*(charge-reveal);
+          dy+=(rise[id]<0?-1:1)*6*reveal;
+        }
       }
       // Pull up with the launcher, then travel across the line of action
       // when the chase changes sides. The stage still clamps the framing.
