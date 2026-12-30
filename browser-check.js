@@ -27,6 +27,30 @@ async function check() {
     const a=await player();
     await a.keyboard.press("t");
     assert.equal(await a.locator("#comboList tr").count(),4);
+    // Real keyboard, real 72 Hz playbacks. Check what got rendered even if
+    // the browser happens to skip the one-tick contact pose between polls.
+    await a.evaluate(()=>{
+      window.seenMoves=new Set();
+      const original=NightArt.body;
+      NightArt.body=(c,game,p,i)=>{
+        const drawn=original(c,game,p,i);
+        if(drawn&&i===0)seenMoves.add(NightArt.frameName(game,p,i));
+        return drawn;
+      };
+      window.restoreBody=()=>{NightArt.body=original;};
+    });
+    for(const [j,expected] of ["body","land","rebound","body","low","upper"].entries()){
+      await a.keyboard.press("o");
+      await a.waitForFunction(({j,expected})=>NightLab.presenting()&&g.events.some(e=>
+        e.kind===expected||e.kind==="hit"&&e.attack===expected&&e.blocked===(j===4)),{j,expected});
+      await a.waitForFunction(j=>g.tick===NightDrills.runs[j][1],j);
+    }
+    await a.evaluate(()=>{
+      if(!NightArt.images.has("vault5")||!NightArt.images.has("recoil5")||
+        !["vault5 / ","recoil5 / "].every(prefix=>[...seenMoves].some(name=>name.startsWith(prefix))))
+        throw Error("missing movement drawings");
+      restoreBody();delete window.restoreBody;delete window.seenMoves;
+    });
     for(const path of ["LLLL","HHHH","LLHH","LLLLHH"]){
       await a.keyboard.press("Digit8");
       await a.waitForFunction(path=>NightLab.presenting()&&g.events.some(e=>

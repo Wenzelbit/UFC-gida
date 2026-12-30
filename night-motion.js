@@ -6,7 +6,7 @@ const NightMotion=(()=>{
   const {moves,duration:D,stats:S}=B;
   const cels=typeof module!=="undefined"?require("./night-cels"):NightCels;
   const signature=typeof module!=="undefined"?require("./night-signature"):NightSignature;
-  const ink=k=>k==="pulse15"?148:/^(turn|brave|star|shift|chain|burst|pulse|clinch|drive|hero|wild|plume|titan|visitor|reel|pocket|mount|cannon|morph)\d+$/.test(k)?53:0;
+  const ink=k=>k==="pulse15"?148:/^(vault|recoil|turn|brave|star|shift|chain|burst|pulse|clinch|drive|hero|wild|plume|titan|visitor|reel|pocket|mount|cannon|morph)\d+$/.test(k)?53:0;
   // Rest choreography: drawing order, durations in ticks, height per drawing,
   // stride in world units, running heights and the two airborne beats.
   const actors=[

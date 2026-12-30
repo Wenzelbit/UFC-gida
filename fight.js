@@ -1048,6 +1048,11 @@ const Fight = (() => {
       if (p.effects.foldPush) p.x=inside(p.x+Math.sign(p.dx)*S.foldSpeed);
       act(g,i,keys[i]);
       if (p.y || p.dy) {
+        // Visual timestamps travel with the fighter in a replay or snapshot.
+        // Do not infer the start of a jump from whichever frames got drawn.
+        if(!p.y || p.flyUsed && p.dy>0 && g.events.some(e=>e.time===g.clock&&e.kind==="rebound"&&e.owner===i)){
+          p.takeoff={at:g.clock,x:p.x,y:p.y,speed:p.dy,struck:!!p.stun&&!p.blocked};
+        }
         if (!p.stun) p.x+=p.dx;
         p.y=Math.max(0,p.y+p.dy);p.dy-=S.gravity;
         if(p.wallFlight && (p.x<=S.left || p.x>=S.right)){
@@ -1059,6 +1064,9 @@ const Fight = (() => {
           p.wallFlight=false;
         }else if(p.wallFlight)p.dx*=.89;
         if (!p.y) {
+          p.touchdown={at:g.clock,x:p.x,speed:S.gravity-p.dy,
+            crash:!!(p.spiked||p.knocked||p.stun&&!p.blocked||p.takeoff?.struck||p.reaction?.at>=p.takeoff?.at)};
+          p.takeoff=null;
           Duel.ground(g,i,p);
           p.dy=p.dx=p.airStage=p.chase=p.finishWindow=p.buffer=0;p.wallFlight=false;
           if (p.spiked) {
@@ -1087,12 +1095,19 @@ const Fight = (() => {
     ps.forEach((p,i)=>{
       if(Math.abs(speed[i])>5&&!p.walk&&!p.stun&&!p.y)p.brake=5;
       p.rest=!p.walk&&!p.y&&!p.stun&&!p.guard&&!p.duck&&!p.attack&&!p.landing&&!p.effects.toast?(p.rest||0)+1:0;
+      // Resolve wall clamping and body separation before anchoring the dust.
+      if(p.touchdown?.at===g.clock)p.touchdown.x=p.x;
+      if(p.touchdown&&g.clock-p.touchdown.at>=10&&!p.stun&&!p.slide)p.touchdown=null;
       // Sprint input survives speed modifiers. Never cycle feet against a wall.
+      if(p.approach&&(p.stun||p.guard||p.y||p.dir!==p.approach.dir||p.walk*p.dir<0||g.clock-p.approach.at>14))p.approach=null;
       if(!p.sprint||p.walk*p.dir<=0||p.y||p.stun)p.runTravel=0;
       if (!p.walk || p.y || p.stun) return;
       const travel=Math.sign(p.walk)*clamp((p.x-before[i])*Math.sign(p.walk),0,Math.abs(p.walk));
       if (Math.abs(travel)<.01) {p.walk=p.runTravel=0;return;}
-      if(p.sprint&&travel*p.dir>0)p.runTravel=(p.runTravel||0)+Math.abs(travel);
+      if(p.sprint&&travel*p.dir>0){
+        p.runTravel=(p.runTravel||0)+Math.abs(travel);
+        p.approach={at:g.clock,dir:p.dir,distance:p.runTravel};
+      }
       if(p.horse){p.stride+=Math.abs(travel);return;}
       // Signed distance also runs the walk cycle backwards on retreat.
       p.gait=(p.gait+travel*p.dir/(Math.abs(p.walk)>5 && p.walk*p.dir>0?116:176)+1)%1;

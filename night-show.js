@@ -99,11 +99,64 @@ const NightShow=(()=>{
     }
     c.restore();
   }
+  // Paint from the point of contact. The ring must stay on the ground
+  // if the fighter takes a step or cancels directly into another action.
+  function footwork(c,g,p,ink){
+    if(!NightLocomotion.normal(g,p))return;
+    const jump=p.takeoff,land=p.touchdown,run=NightLocomotion.entry(g,p);
+    if(run){
+      c.save();c.translate(p.x,469);c.scale(p.dir,1);
+      const u=run.u;
+      c.globalAlpha=.76*(1-u)*Math.min(1,p.approach.distance/46);
+      for(let j=0;j<5;j++){
+        const d=(j*31+g.clock*19)%89;
+        blade(c,-d-38,-7-j*j*6,-46-d*.7,j*3-5,2.4-j*.29,j%2?ink:"#fff7d6");
+      }
+      blade(c,48,-2,-128-89*u,-4,4,ink);
+      blade(c,31,-1,-104-117*u,-3,1.9,"#fff");
+      c.restore();
+    }
+    const age=g.clock-jump?.at;
+    if(jump&&!jump.struck&&age>=0&&age<11&&!p.stun&&!p.attack){
+      const u=age/11;
+      c.save();c.translate(jump.x,470-jump.y);
+      c.globalAlpha=.79*(1-u);
+      if(!jump.y){
+        slash(c,0,0,33+90*u,-.15,3.54,ink,7,.13);
+        slash(c,0,0,26+83*u,3.13,3.39,"#fff5d9",5,.13);
+      }
+      for(let j=0;j<6;j++){
+        const side=j%2?1:-1,z=j%3;
+        const x=side*(21+z*13+u*(8+j*4));
+        const y=-u*(26+z*29);
+        blade(c,x,y,side*(3+u*19),-(19+z*14)*(.44+u),1.9,j%3?ink:"#fff");
+      }
+      c.restore();
+    }
+    const t=g.clock-land?.at;
+    if(!land||t<0||t>=10)return;
+    const u=t/10;
+    const force=Math.min(1.48,(land.crash?1.15:0)+land.speed/23);
+    const r=(34+129*(1-(1-u)*(1-u)))*force;
+    c.save();c.translate(land.x,469);
+    c.globalAlpha=(1-u)*.74;
+    slash(c,0,0,r,.12,2.78,ink,9-5*u,.13);
+    slash(c,0,0,r*.89,3.07,3.44,"#fff6db",6-4*u,.12);
+    if(land.crash||p.id===10||p.id===13){
+      for(let j=0;j<12;j++){
+        const sign=j%2?1:-1;
+        blade(c,sign*r*(.4+j%3/5),-(20+j*17%43)*4*u*(1-u),
+          sign*(8+j*23%16),6*u-4,2.2,j%2?"#fff0c2":ink);
+      }
+    }
+    c.restore();
+  }
   function behind(c,g){
     if(off()||g.end)return;
     for(const [i,p] of g.players.entries()){
       if(p.effects.hide||p.buff==="ghost"||!p.hp)continue;
       const cut=shot(g,i),id=p.id,ink=palette[id],s=g.scene;
+      footwork(c,g,p,ink);
       if(cut)NightCinema.release(c,p,cut,...timing(g,i,cut));
       if(s?.kind==="dance"&&s.owner===i){
         const beat=s.age%15;

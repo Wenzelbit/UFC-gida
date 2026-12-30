@@ -139,6 +139,8 @@ const NightArt=(()=>{
     return frame(set,cell,h,anchor,["flight","robe"].includes(set)?9:0);
   }
   function extended(g,p,i) {
+    const movement=NightLocomotion.pose(g,p,i,images,atlas);
+    if(movement)return movement;
     const morph=images.has("morph"+p.id)&&NightFlow.phase(g,p,i);
     const drawing=NightSpotlight.pose(g,p,i,images)||NightFlow.change(g,p,i,images)||(!morph&&NightCels.pose(g,p,i,images,atlas))||
       (!morph&&NightStyle.pose(g,p,images))||
@@ -451,13 +453,28 @@ const NightArt=(()=>{
   // from decoded sheets and from the collision model. No input or clock here.
   const relit=new Map();
   const rim=["#ffb167","#a1dcff","#cfa0ff","#ffe19e","#7dcaff","#ffcd79","#fffbd0"];
+  function copyCel(c,k,n,left,top,dw,dh){
+    const [x,y,w,h]=atlas[k][n],sheet=images.get(k);
+    if(k!=="recoil11"||(n!==12&&n!==13)){
+      c.drawImage(sheet,x,y,w,h,left,top,dw,dh);
+      return;
+    }
+    // Polekhina's curls and the boot in the previous drawing share a
+    // 14 px strip. Split it in the transparent gap between the two outlines.
+    c.save();c.translate(left,top);c.scale(dw/w,dh/h);
+    c.beginPath();c.rect(0,0,w,h);
+    const seam=1135-y;
+    c.rect(329-x,n===12?0:seam,14,n===12?seam:h-seam);
+    c.clip("evenodd");
+    c.drawImage(sheet,x,y,w,h,0,0,w,h);c.restore();
+  }
   function costume(k,n,arena,mirror,dir){
     const tag=[k,n,arena,mirror,dir].join(".");
     if(relit.has(tag))return relit.get(tag);
     const [x,y,w,h]=atlas[k][n];
     const cv=document.createElement("canvas");cv.width=w;cv.height=h;
     const o=cv.getContext("2d");
-    o.drawImage(images.get(k),x,y,w,h,0,0,w,h);
+    copyCel(o,k,n,0,0,w,h);
     if(mirror){
       let pixels;
       try{pixels=o.getImageData(0,0,w,h);}catch{}
@@ -516,7 +533,7 @@ const NightArt=(()=>{
       c.drawImage(images.get(k),x+a,y,step,sh,left+a*dw/w-.5,top,length+step*dw/w+1,h);
       c.drawImage(images.get(k),x+a+step,y,w-a-step,sh,left+(a+step)*dw/w+length,top,(w-a-step)*dw/w,h);
     }else {
-      if(NightLab.settings.bare&&!mirror)c.drawImage(images.get(k),x,y,w,sh,left,top,dw,h);
+      if(NightLab.settings.bare&&!mirror)copyCel(c,k,n,left,top,dw,h);
       else {
         const cel=costume(k,n,g.arena,mirror,p.dir);
         if(!p.y&&p.assistAge===undefined&&!NightLab.settings.bare&&[0,1,2,5].includes(g.arena)){
