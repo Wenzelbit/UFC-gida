@@ -37,7 +37,7 @@ const NightLab=(()=>{
         b.onclick=()=>{b.textContent="Нажми клавишу";b.onkeydown=e=>{
           e.preventDefault();e.stopPropagation();
           if(e.code==="Escape")return paint();
-          if(maps.flat().includes(e.code)||/^(Key[TPYBHVUMGN]|Digit[1234]|Period|BracketLeft|BracketRight|Enter|Tab)$/.test(e.code)){
+          if(maps.flat().includes(e.code)||/^(Key[TPYBHVUMGN]|Digit[123456]|Period|BracketLeft|BracketRight|Enter|Tab)$/.test(e.code)){
             hint.textContent="Клавиша занята игроком или тренировкой";return;
           }
           hint.textContent="";map[n]=e.code;save();paint();
@@ -135,11 +135,31 @@ const NightLab=(()=>{
     label.append(text,control);controls.append(label);
   }
   apply();
+  // The demo owns a separate fixture. T rebuilds the user's training setup,
+  // and a late asset load cannot start playback in the next fixture.
+  let reel=null;
+  function show(slot){
+    clearKeys();FXAudio.reset();reset();
+    g=NightReel.create(slot,opponent,arena);g.training=g.lab=true;
+    const fixture=g;
+    reel={slot,loading:true};drill=-1;playing=null;attempt=[];fault=-1;insight="";
+    tracks.forEach(row=>row.length=0);
+    NightArt.prepare(g.ids,arena).catch(console.warn).finally(()=>{
+      if(g===fixture&&reel)reel.loading=false;
+    });
+  }
   function reset(){
+    reel=null;
     held=one=capture=turn=mirrored=false;position=0;inputLog=[];backdrop=-1;
   }
   function handle(code){
     if(online||!g?.training)return false;
+    if(code==="Digit5"||code==="Digit6"){
+      if(maps.some(row=>row.includes(code)))return false;
+      const slot=reel?.slot??pick;
+      show(code==="Digit6"?NightReel.next(slot):slot);return true;
+    }
+    if(reel&&!["KeyP","Period","KeyH","KeyM","Digit4","KeyY"].includes(code))return false;
     switch(code){
       case "Digit4":
       case "KeyY":{
@@ -181,11 +201,13 @@ const NightLab=(()=>{
     return true;
   }
   function permit(){
+    if(reel&&(reel.loading||g.tick>=NightReel.duration(reel.slot)))return false;
     if(!held)return true;
     if(!one)return false;
     one=false;return true;
   }
   function commands(pair){
+    if(reel)return NightReel.commands(g,reel.slot);
     const p=g.players[1],t=g.tick;
     if(playing?.length)pair=playing.shift();
     if(drill>=0){
@@ -236,9 +258,15 @@ const NightLab=(()=>{
     return pair;
   }
   function status(){
+    if(reel){
+      const {slot,loading}=reel,done=g.tick>=NightReel.duration(slot);
+      label(loading?"ЗАГРУЗКА":done?"ПОКАЗ ЗАВЕРШЁН":NightReel.caption(slot,g.tick),480,505,13,"#fff1c8");
+      label(held&&!done?"ПАУЗА    "+g.tick+"    •    P   ПРОДОЛЖИТЬ":"5   ЕЩЁ РАЗ      6   ДАЛЬШЕ      T   ВЫХОД",480,524,12,"#a4efff");
+      return;
+    }
     const state=drill>=0?"УРОК  "+(lesson+1)+" / "+lessons.length:(capture?"ЗАПИСЬ "+repeat.length:modes[dummy])+"    №"+(slot+1)+" "+["↻","1×","?"][loop];
     label((drill>=0?"":"B   ")+state+"    •    "+(held?"ПАУЗА    "+g.tick:"T   СБРОС"),480,505,13,"#fff1c8");
-    const tip="4   УРОК     Y   "+lessons[lesson][0].toUpperCase();
+    const tip=drill<0?"4   УРОК     Y   ПОВТОР     5   ПРИЁМЫ":"4   УРОК     Y   "+lessons[lesson][0].toUpperCase();
     label(inputLog.length&&drill<0?inputLog.join("   ").slice(-30):tip,480,524,12,"#a4efff");
   }
   function guides(c,g){
@@ -297,5 +325,5 @@ const NightLab=(()=>{
     tracks.forEach((row,i)=>row.forEach((v,j)=>rect(641-(row.length-j)*3,136+i*13,3,10,["#fff","#57ddda","#ff525d","#465976","#ffb547","#92ff64","#ab88d9"][v])));
     label("замах  •  удар  •  возврат  •  стан  •  щит  •  пауза",480,178,11,"#f4f0e7");
   }
-  return {settings,reset,handle,permit,commands,status,guides,stage,overlay,bind,setup,config,analyze};
+  return {presenting:()=>!!reel,settings,reset,handle,permit,commands,status,guides,stage,overlay,bind,setup,config,analyze};
 })();

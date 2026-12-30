@@ -130,6 +130,7 @@ const FXAudio = (() => {
     if(e.kind==="hit"){
       if(e.precise){chime(1470);tone(2150,2040,.09,.08);return;}
       if(e.shattered)return;
+      if(e.charged&&!e.blocked){tone(148,35,.28,.21);clap(.053);}
       if(e.attack==="lightning"){sound(65,.78,true);sound(72,.64);}
       if(Fight.moves[e.attack] && !["fire","fold","ice","laugh","hook"].includes(e.attack)){
         const n=e.blocked?9:e.attack==="whip"?8:e.launch?7:Fight.kicks.includes(e.attack)?5:6;
@@ -286,7 +287,29 @@ const FXAudio = (() => {
         hiss(960,4450,0.69,0.23,0.38,0.54);break;
       case "burst": pluck(311,988,0.32,0.18);break;
       case "chip": pluck(1040,151,0.093,0.18);hiss(1600,8400,0.043,0.16);break;
-      case "ultimate": tone(320,48,0.33,0.22);hiss(3500,990,0.28,0.17);break;
+      case "ultimate":{
+        tone(320,48,.33,.2);hiss(3500,990,.28,.13);
+        const id=e.actor;
+        if(id===0){chime(1340);chime(1340,.115);}
+        if(id===1)seq([880,440,880,440,1760],.073,.056,.11);
+        if(id===2){pluck(155,62,.32,.28);hiss(865,4510,.22,.21,.08);}
+        if(id===3)buzz(186,47,.49,.11);
+        if(id===4)seq([466,311,659,740,1175],.053,.14);
+        if(id===5)chime(2490,.11);
+        if(id===6){clap(.02);clap(.22);}
+        if(id===8)seq(e.name==="Конь"?[131,98,131,98]:[247,294,370],.114,.18);
+        if(id===9)seq([1320,988,1320,988],.044,.105);
+        if(id===10){tone(1370,2240,.12,.19);tone(2120,1190,.19,.16,.13);}
+        if(id===11)pluck(630,1880,.13,.19);
+        if(id===12)tone(235,2580,.25,.18);
+        if(id===13){buzz(135,313,.2,.08);hiss(640,1630,.34,.18);}
+        if(id===14&&e.name==="Гигант")tone(92,30,.7,.33);
+        if(id===15)buzz(96,47,.43,.075);
+        if(id===16)seq([1010,2020,1510,2520],.038,.106);
+        if(id===17){chime(392);chime(587,.23);chime(784,.45);}
+        if(id===18)seq([659,831,988,1319],.096,.32,.081);
+        break;
+      }
       case "mini": seq([1976,1318,988,659],0.064,0.16);break;
       case "whip": hiss(930,9400,0.19,0.28);break;
       case "drone": buzz(115,262,0.43,0.073);buzz(119,268,0.47,0.059);break;

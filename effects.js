@@ -288,7 +288,7 @@ const Effects = (() => {
       const f=clamp((t-e.tick)/33);
       if(e.kind==="ultimate"||e.kind==="demon")shade=max(shade,sin(Math.PI*f));
     }
-    if(shade>0.001||g.scene)rect(0,0,960,540,"rgba(7,4,25,"+max(g.scene?0.21:0,shade*0.43)+")");
+    if(shade>0.001||g.scene)NightStage.wash(c,"rgba(7,4,25,"+max(g.scene?0.21:0,shade*0.43)+")");
     for(const s of g.shots){
       if(falls.includes(s.kind)||s.mode==="bomb"||s.mode==="pulse"){
         const age=t-s.born;

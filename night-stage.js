@@ -36,6 +36,11 @@ const NightStage=(()=>{
       c.drawImage(img,0,y/s,img.width,h/s,f*(delta-21),y,960+42*f,h);
     }
   }
+  // A zoom below one exposes the space outside the logical 960 x 540 stage.
+  function wash(c,color){
+    c.save();c.resetTransform();c.fillStyle=color;
+    c.fillRect(0,0,c.canvas.width,c.canvas.height);c.restore();
+  }
   function place(c,g,img){
     const quiet=minimal(),t=quiet?0:g.tick,a=g.arena,m=c.getTransform(),z=m.a*960/c.canvas.width;
     const plate=NightArt.images.get("place"+a);
@@ -132,8 +137,7 @@ const NightStage=(()=>{
       }
     }
     c.restore();c.save();
-    c.fillStyle=g.scene?.kind==="dance"?"#100a32bf":a===4?"#16203426":a===6?"#171d450b":"#21102b30";
-    c.fillRect(0,0,960,540);
+    wash(c,g.scene?.kind==="dance"?"#100a32bf":a===4?"#16203426":a===6?"#171d450b":"#21102b30");
     if([0,2,5].includes(a)&&hit?.launch){
       c.globalAlpha=clamp(1-dt/36);c.strokeStyle="#ffe5c7";c.lineWidth=1.5;
       c.beginPath();c.ellipse(hit.x,471,21+dt*4,2+dt*.54,0,0,Math.PI*2);c.stroke();
@@ -169,7 +173,20 @@ const NightStage=(()=>{
     const close=smash ? .29*clamp(1-(t-smash.tick)/21) : clash ? .12*clamp(1-(t-clash.tick)/13) : 0;
     const aim=secret||quiet?1:1+.15*clamp((790-Math.abs(a.x-b.x))/615)+.27*drama+.045*power+close;
     const cap=g.players.some(p=>p.effects.toast)?125:93;
-    const z=Math.min(aim,(472-cap)/high,960/(right-left));
+    // Ease back while a live portrait occupies the top of the stage.
+    // Hide and ghost never influence framing through their world position.
+    let room=0;
+    if(!s&&!quiet&&!secret&&!NightLab.settings.classic&&!NightLab.settings.bare){
+      for(const i of [0,1]){
+        const u=NightSignature.shot(g,i);
+        if(!u||!NightArt.images.has("cut"+u.panel))continue;
+        const end=u.id===7||u.id===2?18:25;
+        const f=clamp(Math.min((u.age+1)/6,(end+5-u.age)/10));
+        room=Math.max(room,f*f*(3-2*f));
+      }
+    }
+    const safeZoom=Math.max(.71,(g.teams?188:227)/high);
+    const z=Math.min(aim+room*(safeZoom-aim),(472-cap)/high,960/(right-left));
     const mid=secret?480:(left+right)/2;
     const x=z<=1?(1-z)*480:clamp(480-z*mid+drift*(1-vertical),Math.max(960-z*960,-left*z),Math.min(0,960-right*z));
     const floor=clamp(470+(z-1)*25+drift*vertical,cap+z*high,485);
@@ -189,14 +206,14 @@ const NightStage=(()=>{
     c.save();
     const fast=s?.kind==="handshake"&&s.age>=95||s?.kind==="dance"&&s.age>209;
     if(!minimal()&&(fast||last(g,"ultimate",21)||last(g,"pursuit",10))){
-      c.fillStyle="#10072f52";c.fillRect(0,0,960,540);
+      wash(c,"#10072f52");
       for(let j=0;j<125;j++){
         const a=j*2.4,r=170+(j*83+t*19)%308;
         streak(c,480+r*1.72*Math.cos(a),287+r*Math.sin(a),550*Math.cos(a),330*Math.sin(a),1+j%7,j%4?"#faffff8f":"#81c5ff57");
       }
     }
     if(!minimal() && g.fx?.heavy && t-g.fx.tick<12){
-      c.globalAlpha=clamp(1-(t-g.fx.tick)/12);c.fillStyle="#170e309e";c.fillRect(0,0,960,540);c.globalAlpha=1;
+      c.globalAlpha=clamp(1-(t-g.fx.tick)/12);wash(c,"#170e309e");c.globalAlpha=1;
     }
     g.players.forEach(p=>{
       if(p.effects.hide||p.buff==="ghost")return;
@@ -314,7 +331,7 @@ const NightStage=(()=>{
   }
   function cinema(c,g){
     const s=g.scene;
-    if(minimal()||NightLab.settings.bare||NightForce.cinema(c,g))return;
+    if(minimal()||NightLab.settings.bare||NightShow.cinema(c,g)||NightForce.cinema(c,g))return;
     const u=last(g,"ultimate",19);
     if(!s&&u&&!g.end&&!g.shots.length&&!g.cars.length&&!g.players[u.owner].effects.hide){
       const dt=g.tick-u.tick,d=u.owner?1:-1;
@@ -368,5 +385,5 @@ const NightStage=(()=>{
     }
     c.restore();
   }
-  return {camera,behind,point,impact,cinema,spark,glow,intro,place,minimal,assist};
+  return {camera,wash,behind,point,impact,cinema,spark,glow,intro,place,minimal,assist};
 })();

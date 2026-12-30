@@ -342,7 +342,7 @@ const Fight = (() => {
     const name=alt?(p.id===8?"Конь":"Гигант"):ult[p.id];
     p.inputs=[];p.intent=null;p.attackId++;p.contact=null;p.meter=0;g.used[i]=true;apply(p,"ultLock",M.lock);
     p.dir=q.x>=p.x?1:-1; p.smoking=false; p.guard=p.duck=false;p.buffer=0;
-    notice(g,i,name,true,p.id===11?D.hide:86); emit(g,"ultimate",i,{name});
+    notice(g,i,name,true,p.id===11?D.hide:86); emit(g,"ultimate",i,{name,direction:p.dir});
     if (alt) {
       if (p.id===8) p.horse=S.horseHP;
       else p.big=D.giant;
@@ -375,7 +375,7 @@ const Fight = (() => {
         p.helper={x:inside(p.x+115*p.dir),dir:p.dir};
         apply(p,"summon"); emit(g,"summon",i); break;
       case 11:
-        apply(p,"hide");p.walk=0;emit(g,"sms",i);break;
+        apply(p,"hide");p.walk=0;emit(g,"sms",i,{direction:p.dir});break;
       case 12:p.small=true;emit(g,"mini",i);break;
       case 13:apply(p,"cow");emit(g,"cow",i);break;
       case 14: {

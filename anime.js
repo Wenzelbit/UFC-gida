@@ -490,7 +490,7 @@ const Anime = (() => {
   }
   function cutIn(c,g){
     const s=g.scene;
-    if(s?.kind!=="dance" || s.age>41)return;
+    if(s?.kind!=="dance" || s.age>41 || NightStage.minimal() || NightLab.settings.bare)return;
     const a=reduce.matches?1:clamp(Math.min(s.age/6,(41-s.age)/7));
     const h=136*a;
     c.save();

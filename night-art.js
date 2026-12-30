@@ -48,6 +48,7 @@ const NightArt=(()=>{
   function prepare(ids,arena){
     const files=Object.keys(atlas).filter(k=>ids.some(i=>k.match(/\d+$/)?.[0]===String(i)));
     files.push("place"+arena);
+    NightSignature.panels.forEach((row,n)=>{if(row.some(id=>ids.includes(id)))files.push("cut"+n);});
     strips.forEach((row,n)=>{if(row.some(id=>ids.includes(id)))files.push("focus"+n);});
     if(arena===4&&ids.includes(8))files.push("scene8");
     for(const [name,owners] of Object.entries({extraa:[4,10,13],extrab:[2,7,10,11,13,16],extrac:[3,9,16]}))
@@ -108,7 +109,7 @@ const NightArt=(()=>{
     return frame(set,cell,h,anchor,["flight","robe"].includes(set)?9:0);
   }
   function extended(g,p,i) {
-    const drawing=NightMotion.pose(g,p,i,images);
+    const drawing=NightSignature.pose(g,p,i,images)||NightMotion.pose(g,p,i,images);
     if(drawing)return drawing;
     const key="arc"+p.id;
     if(p.id===12&&p.small&&images.has("tiny12")){
@@ -455,6 +456,8 @@ const NightArt=(()=>{
   }
   function body(c,g,p,i) {
     const extra=extended(g,p,i);
+    // Hand the rest of the choreography to the dedicated cartwheel sheet.
+    if(!extra&&p.id===6&&(p.spin||g.scene?.kind==="dance"&&g.scene.owner===i))return false;
     if(!has(p.id)&&!extra)return false;
     const drawing=extra||pose(g,p,i);
     const [k,n,h,pivot,lift=0,dx=0]=drawing;
@@ -529,12 +532,12 @@ const NightArt=(()=>{
   function point(g,e){
     const i=e.owner,p=g.players[i];
     if(!p||p.attack!==e.attack||p.attackId!==e.instance||NightLab.settings.classic)return;
-    const f=NightMotion.pose(g,p,i,images);
+    const f=NightSignature.pose(g,p,i,images)||NightMotion.pose(g,p,i,images);
     if(!f)return;
     const tip=NightMotion.contact(g,p,i,f,atlas[f[0]][f[1]]);
     if(!tip)return;
     const d=e.direction??p.dir;
-    return [e.x+d*clip(d*(tip.x-e.x),-42,7),clip(tip.y,470-e.y-73,470-e.y+54)];
+    return [e.x+d*clip(d*(tip.x-e.x),-42,7),clip(tip.y,470-e.y-73,470-e.y+(p.id===7&&e.attack==="kick"?109:54))];
   }
   function helper(c,g,p,t){
     if(!images.has("extraa")||NightLab.settings.classic)return false;
@@ -552,7 +555,9 @@ const NightArt=(()=>{
     return true;
   }
   function frameName(g,p,i){
-    const sample=extended(g,p,i)||(has(p.id)?pose(g,p,i):null);
+    const extra=extended(g,p,i);
+    if(!extra&&g.scene?.kind==="dance"&&g.scene.owner===i)return "dance / "+(Anime.choose(g,p,i)%16);
+    const sample=extra||(has(p.id)?pose(g,p,i):null);
     return sample?sample.slice(0,2).join(" / "):"cel "+Anime.choose(g,p,i);
   }
   return {ready,prepare,has,portrait,body,pose:(g,p,i)=>extended(g,p,i)||pose(g,p,i),images,helper,keys,frameName,point,focus};

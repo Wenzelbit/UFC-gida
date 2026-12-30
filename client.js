@@ -442,7 +442,7 @@ function mist(p, i) {
   c.restore();
 }
 function scentCard(p, i) {
-  if (!p.buffTime) return;
+  if (!p.buffTime||NightShow.visible(g,i)) return;
   const scent = Fight.scents[p.scent];
   const x =
     g.players[1 - i].buffTime || p.buff === "ghost"
@@ -785,6 +785,7 @@ function reviewStep(){
   }
 }
 function reset() {
+  if(NightLab.presenting()){NightLab.reset();NightArt.prepare([pick,opponent],arena).catch(console.warn);}
   if(!review && !playback && g && !g.training)saveTape();
   review=null;accent.hidden=true;synth?.cancel();praying=false;
   playback=false;
@@ -1468,7 +1469,7 @@ function shoutEffect() {
   if(NightLab.settings.subtitles)label(
     captions[p.line][p.roar > 125 ? 0 : 1],
     480,
-    210 + Math.sin(g.tick) * 5,
+    (NightShow.visible(g,g.players.indexOf(p))?458:210) + Math.sin(g.tick) * 5,
     39,
     "#ffda48",
   );
@@ -1551,7 +1552,7 @@ function hud() {
     for (let j=0;j<Math.min(4,buffs.length);j+=2)
       text(buffs.slice(j,j+2).join("   •   "),155+j*8,13,"#fff2a1");
     const n=g.notices[i];
-    if (!p.buffTime && n && !g.end && g.tick-n.tick<n.ticks && !g.intro && !g.scene) {
+    if (!p.buffTime && n && !NightShow.visible(g,i) && !g.end && g.tick-n.tick<n.ticks && !g.intro && !g.scene) {
       const dy=Math.max(0,10-(g.tick-n.tick));
       c.save();c.globalAlpha=Math.min(1,(n.ticks-g.tick+n.tick)/12);
       const sms=p.effects.hide;
@@ -1567,7 +1568,7 @@ function hud() {
     }
     if (NightLab.settings.subtitles && (p.effects.toast || (p.id===5 && g.players[1-i].effects.drunk>3*Fight.hz && p.line!==undefined))) {
       const toast=Balance.toasts[p.line];
-      const y=114+(i&&g.players[0].effects.toast?34:0);
+      const y=(NightShow.visible(g,i)?454:114)+(i&&g.players[0].effects.toast?34:0);
       rect(82,y-21,796,30,"#1d1027f0");
       label(toast,480,y,16,"#ffdf82");
     }
@@ -1582,7 +1583,7 @@ function hud() {
   else if(Fight.canFollow(p))cue=(second?"I":"W")+"   ПОГОНЯ";
   else if(p.chase || p.airStage===1)cue=(second?"NUM 1":"←")+"   УДАР В ВОЗДУХЕ";
   else if(p.airStage===2)cue=p.attack==="airLight"?(second?"N2    /    N4":"↑    /    →")+"   ДАЛЬШЕ":(second?"NUM 4":"→")+"   ВНИЗ   /   ВПЕРЁД";
-  if(cue && !g.end && NightLab.settings.hints && !(online&&seat===2)){
+  if(cue && !g.end && !NightLab.presenting() && NightLab.settings.hints && !(online&&seat===2)){
     const floor=g.training?498:461;
     rect(337,floor,286,32,"#110820e8");
     label(cue,480,floor+21,16,"#ffdf67");
@@ -1615,6 +1616,7 @@ function render() {
   Effects.behind();
   NightStage.behind(c,g);
   NightForce.behind(c,g);
+  NightShow.behind(c,g);
   if(g.intro<=90)busPhase=0;
   if(g.intro>90)g.players.forEach((p,i)=>{if(p.id===18)busArrival(p,i)});
   if(g.teams)g.teams.forEach((team,i)=>showAssist(g,team,i,false));
@@ -1631,7 +1633,7 @@ function render() {
       continue;
     }
     c.drawImage(extras[2],car.x-305,359,305,120);
-    if (!car.hit) label(car.back?"ЗАДНИЙ ХОД!":"МАШИНА VOYAH FREE",480,220,22,"#ffe066");
+    if (!car.hit && !NightShow.visible(g,car.owner)) label(car.back?"ЗАДНИЙ ХОД!":"МАШИНА VOYAH FREE",480,220,22,"#ffe066");
     if (car.back) rect(car.x-305,410,9,7,"#ffefce");
   }
   for (const s of g.shots) {
@@ -1678,6 +1680,7 @@ function render() {
   }
   Effects.front();
   NightForce.front(c,g);
+  NightShow.front(c,g);
   lastFx=g.fx;
   NightStage.impact(c,g);
   if(!NightLab.settings.bare)Anime.impacts(c,g);
@@ -1786,7 +1789,7 @@ function loop(now) {
       if(g.training)NightLab.analyze(g);
       else if(!playback&&tape)NightReplay.push(tape,g,raw,releaseMask);
       releaseMask=0;
-      if(g.training && !g.end){
+      if(g.training && !g.end && !NightLab.presenting()){
         g.time=Balance.stats.round;
         g.players.forEach((p,i)=>{
           if(!p.stun && !p.y && !g.players[1-i].chain && !p.loan && !p.poison) p.hp=NightLab.config["hp"+i];

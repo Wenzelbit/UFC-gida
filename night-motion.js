@@ -4,7 +4,8 @@
 const NightMotion=(()=>{
   const B=typeof module!=="undefined"?require("./balance"):Balance;
   const {moves,duration:D,stats:S}=B;
-  const ink=k=>k==="pulse15"?148:/^(pulse|clinch|drive|wild|plume|titan|visitor|reel|pocket|mount|cannon)\d+$/.test(k)?53:0;
+  const signature=typeof module!=="undefined"?require("./night-signature"):NightSignature;
+  const ink=k=>k==="pulse15"?148:/^(pulse|clinch|drive|hero|wild|plume|titan|visitor|reel|pocket|mount|cannon)\d+$/.test(k)?53:0;
   // Rest choreography: drawing order, durations in ticks, height per drawing,
   // stride in world units, running heights and the two airborne beats.
   const actors=[
@@ -302,6 +303,9 @@ const NightMotion=(()=>{
     upper:{5:84,8:89,9:94,14:80},throw:{2:89,5:93,6:95,9:90,13:92,15:94}};
   function contact(g,p,i,frame,bounds){
     const [set,n,h,pivot,lift,dx]=frame,a=p.attack,id=p.id;
+    if(set==="hero"+id&&((a==="body"&&n===2)||(a==="kick"&&n===6))){
+      return signature.contact(g,p,i,frame,bounds);
+    }
     if(p.assistAge!==undefined||!landmarks[a]||!['pulse'+id,'clinch'+id].includes(set))return;
     if(n!==({jab:11,body:14,upper:6,kick:2,throw:9})[a])return;
     const [,,w,sh]=bounds;
