@@ -241,42 +241,6 @@ const Effects = (() => {
           rect(j*240+l*60,488,58,4,col+((l+j+Math.floor(t/18))%3?"5b":"c6"));
       }
     }
-    if(g.arena===6){
-      for(let j=0;j<32;j++){
-        const u=((t+17*j)%42)/42;
-        const x=(j%2?493:462)+(j%9-4)*9*u;
-        const y=375-(48+j%7*4)*4*u*(1-u);
-        rect(Math.round(x),Math.round(y),2,3,"#dcffffbb");
-      }
-    } else if(g.arena===7){
-      for(const x of [205,304,432,736,885]){
-        for(let j=0;j<10;j++){
-          const phase=j*39+x+t*.043;
-          rect(Math.round(x+sin(phase)*15),416+10*j,5+Math.round(4*cos(phase)),2,
-            sin(phase*2)>.35?"#ffec9e9a":"#ff95612d");
-        }
-      }
-    } else if(g.arena===4) {
-      for(let j=0;j<12;j++)
-        star((59+j*451)%932,132+(73*j)%124,1.8+1.6*cos(j*85+t*0.044),"#d9f6ffd4");
-    } else if(g.arena===3) {
-      for(let j=0;j<20;j++){
-        const x=(t*(2+j%3)+j*83)%1020-30;
-        rect(x,385+(j*59)%101+7*sin(j+t*0.08),6+(j%8),1,"#ffe2a37d");
-      }
-    } else if(g.arena===2){
-      for(let j=0;j<3;j++){
-        c.save();
-        const u=(t+j*148)%460;
-        c.translate(100+320*j+65*sin(u*0.042),120+u*0.79);
-        c.rotate(u*0.038);
-        c.scale(1,cos(u*0.05));
-        c.globalAlpha=0.25;
-        box(-6,-9,12,18,"#ffe6c1");
-        rect(-3,-4,7,2,ink);
-        c.restore();
-      }
-    }
   }
   function behind() {
     c.save();

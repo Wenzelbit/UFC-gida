@@ -293,6 +293,17 @@ const FXAudio = (() => {
     }
     if (lastTick === g.tick) return;
     init();
+    // Short, quiet field sounds, triggered once even on sparse LAN snapshots.
+    if(!g.intro&&!g.end&&!g.scene&&!speaking.size&&lastTick>=0){
+      const crossed=period=>Math.floor(g.tick/period)>Math.floor(lastTick/period);
+      pan=.45*Math.sin(g.tick*.006);
+      if((g.arena===5||g.arena===7)&&crossed(263)){
+        for(let chirp=0;chirp<3;chirp++)
+          for(let n=0;n<4;n++)tone(3810,4140,.024,.009,chirp*.21+n*.032,.005);
+      }
+      if([0,1,3].includes(g.arena)&&crossed(372))hiss(340,740,.94,.037,0,.36);
+      pan=0;
+    }
     for(const e of g.events){
       if(e.id<=lastEvent)continue;
       lastEvent=e.id;

@@ -433,21 +433,21 @@ footer {
   margin-left: 5.2cqw;
   margin-right: 5.2cqw;
 }
-main[data-arena="4"] {
+:is(main,.arenaArt)[data-arena="4"] {
   background-image: url(moon.png);
 }
-main:is([data-arena="1"], [data-arena="2"], [data-arena="3"]) {
+:is(main,.arenaArt):is([data-arena="1"], [data-arena="2"], [data-arena="3"]) {
   background-image: url(arenas.png);
   background-size: 100% 301%;
   background-repeat: no-repeat;
 }
-main[data-arena="1"] {
+:is(main,.arenaArt)[data-arena="1"] {
   background-position: center top;
 }
-main[data-arena="2"] {
+:is(main,.arenaArt)[data-arena="2"] {
   background-position: center center;
 }
-main[data-arena="3"] {
+:is(main,.arenaArt)[data-arena="3"] {
   background-position: center bottom;
 }
 footer {
@@ -529,7 +529,7 @@ footer {
   flex:0 0 6.85cqw;
   height:6.42cqw;
 }
-main[data-arena="5"] { background-image:url(terrace.png) }
+:is(main,.arenaArt)[data-arena="5"] { background-image:url(terrace.png) }
 #grid button:focus-visible {outline:.25cqw solid white;z-index:2}
 .hero em {font-size:1.04cqw;line-height:1.55;min-height:3.3cqw}
 .hero span {font-size:2.45cqw;bottom:-4%}
@@ -612,5 +612,47 @@ main[data-arena="5"] { background-image:url(terrace.png) }
 #arenas [aria-live] {flex:1}
 #menu #arenas button {width:3.6cqw}
 #arenas small {font-size:.92cqw;margin-bottom:.22cqw}
-main[data-arena="6"] {background-image:url(theatre.png)}
-main[data-arena="7"] {background-image:url(mist.png)}
+:is(main,.arenaArt)[data-arena="6"] {background-image:url(theatre.png)}
+:is(main,.arenaArt)[data-arena="7"] {background-image:url(mist.png)}
+
+/* The menu thumbnail, full preview and combat stage share the same atlas. */
+#menu #arenas #arenaOpen {
+  display:flex;align-items:center;gap:.8cqw;flex:1;height:100%;
+  color:#fff4db;font:1.26cqw Russo;
+}
+#arenaOpen>span:last-child {color:#ffd27f}
+#arenaOpen:hover #arenaPreview {border-color:#ffefb7}
+.arenaArt {background:center/cover no-repeat url(roof.png)}
+#arenaPicker {
+  position:absolute;inset:auto 0 6cqw;margin:0 auto;
+  width:82cqw;max-width:none;max-height:none;padding:1.1cqw 1.4cqw;
+  border:.33cqw double #dca457;box-shadow:0 0 0 .23cqw #451709,0 1cqw 3cqw #000;
+  background:radial-gradient(ellipse at top,#531208,#1a0503 62%,#090203);
+  color:#f8d49b;font:1.22cqw Russo;
+}
+#arenaPicker::backdrop {background:#080101cf}
+#arenaPicker button {margin:0;padding:0;background:none;color:inherit;box-shadow:none;border:0;font:inherit}
+.arenaHead,.arenaFoot {display:flex;align-items:center;justify-content:space-between}
+#arenaHeading {margin:0;font:bold 2.1cqw Georgia,serif;color:#ffe5a0;letter-spacing:.08em}
+#arenaPicker #arenaCancel {width:3cqw;font:2.6cqw/1 Georgia,serif}
+.arenaBody {display:grid;grid-template-columns:24cqw 1fr;gap:1.1cqw;margin:1cqw 0}
+#arenaList {display:grid;grid-template-rows:repeat(8,1fr);gap:.19cqw}
+#arenaPicker #arenaList button {
+  position:relative;display:flex;gap:.85cqw;align-items:center;text-align:left;
+  color:#e7c499;background:#0e0404b3;border:.1cqw solid #744126;padding:.15cqw;
+}
+#arenaList .arenaArt {width:5.48cqw;aspect-ratio:16/9;flex:none}
+#arenaPicker #arenaList .highlight {color:#fff3c9;border-color:#ffc663;background:linear-gradient(90deg,#a53716,#511104)}
+#arenaList button[aria-pressed=true]:after {content:"◆";color:#ffc35f;margin-left:auto;margin-right:.45cqw;font-size:.86cqw}
+#arenaLarge {position:relative;aspect-ratio:16/9;align-self:center;box-shadow:0 0 0 .14cqw #c18a48}
+#arenaCaption {
+  position:absolute;inset:auto 0 0;text-align:left;padding:4cqw 1.6cqw 1.4cqw;
+  background:linear-gradient(transparent,#0b0101ee);font:bold 2.15cqw Georgia,serif;
+  text-shadow:0 .14cqw .15cqw #190500;color:#fff0c1
+}
+#arenaIndex {color:#ffc061;margin-bottom:.3cqw}
+.arenaFoot {font-size:1.1cqw;color:#d2af80}
+#arenaPicker #arenaConfirm {
+  background:linear-gradient(#952610,#4a0602);border:.22cqw ridge #e5a84e;
+  padding:.55cqw 2.3cqw;color:#ffebaf;font:bold 1.45cqw Georgia,serif
+}

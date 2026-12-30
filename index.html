@@ -35,8 +35,11 @@
         <button id="choose"><kbd>Tab</kbd> СМЕНИТЬ СТОРОНУ</button>
         <div id="arenas">
           <button id="prior" aria-label="Предыдущая арена">❮</button>
-          <div id="arenaPreview" aria-hidden="true"></div>
-          <div aria-live="polite"><small>АРЕНА <span id="arenaCount"></span> · A / D</small><span id="arenaName"></span></div>
+          <button id="arenaOpen" aria-haspopup="dialog" aria-controls="arenaPicker" aria-expanded="false">
+            <span id="arenaPreview" aria-hidden="true"></span>
+            <span aria-live="polite"><small>АРЕНА <span id="arenaCount"></span> · A / D</small><span id="arenaName"></span></span>
+            <span aria-hidden="true">▴</span>
+          </button>
           <button id="after" aria-label="Следующая арена">❯</button>
         </div>
         <button id="help"><kbd>?</kbd> УПРАВЛЕНИЕ</button>
@@ -58,6 +61,19 @@
         </button>
       </div>
     </header>
+    <dialog id="arenaPicker" aria-labelledby="arenaHeading">
+      <div class="arenaHead"><h2 id="arenaHeading">ВЫБОР АРЕНЫ</h2>
+        <button id="arenaCancel" aria-label="Закрыть без выбора">×</button></div>
+      <div class="arenaBody">
+        <div id="arenaList"></div>
+        <div id="arenaLarge" class="arenaArt">
+          <canvas id="arenaMotion" width="960" height="540" aria-hidden="true"></canvas>
+          <div id="arenaCaption"><small id="arenaIndex"></small><span id="arenaTitle" aria-live="polite"></span></div>
+        </div>
+      </div>
+      <div class="arenaFoot"><span>↑ ↓ &nbsp; Листать　 Esc &nbsp; Назад</span>
+        <button id="arenaConfirm">ВЫБРАТЬ　↵</button></div>
+    </dialog>
     <dialog id="guide">
       <button class="close" onclick="guide.close()">×</button>
       <h2>УПРАВЛЕНИЕ</h2>
@@ -125,6 +141,7 @@
   <script src="balance.js"></script>
   <script src="fight.js"></script>
   <script src="cast.js"></script>
+  <script src="scenery.js"></script>
   <script src="effects.js"></script>
   <script src="sound.js"></script>
   <script src="music.js"></script>

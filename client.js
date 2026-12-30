@@ -47,6 +47,65 @@ function selectArena(delta = 0) {
 $("#prior").onclick = () => selectArena(-1);
 $("#after").onclick = () => selectArena(1);
 selectArena();
+const picker=$("#arenaPicker"), gallery=$("#arenaList"), previewCanvas=$("#arenaMotion");
+const previewContext=previewCanvas.getContext("2d");
+let candidate=0, previewFrame=0;
+function previewArena(id){
+  candidate=(id+arenaNames.length)%arenaNames.length;
+  $("#arenaLarge").dataset.arena=candidate;
+  $("#arenaTitle").textContent=arenaNames[candidate];
+  $("#arenaIndex").textContent=String(candidate+1).padStart(2,"0")+" / "+arenaNames.length;
+  for(const [index,b] of [...gallery.children].entries()){
+    b.classList.toggle("highlight",index===candidate);
+    b.setAttribute("aria-pressed",index===arena);
+  }
+  previewContext.clearRect(0,0,960,540);
+  previewFrame=0;
+}
+function acceptArena(id){
+  selectArena(id-arena);
+  picker.close();
+  $("#start").focus({preventScroll:true});
+}
+for(const [id,title] of Balance.arenas.entries()){
+  const b=document.createElement("button");
+  b.innerHTML='<span class="arenaArt" data-arena="'+id+'"></span><span>'+title+'</span>';
+  b.onfocus=()=>previewArena(id);
+  b.onpointerenter=()=>previewArena(id);
+  b.onclick=()=>acceptArena(id);
+  gallery.append(b);
+}
+function openArenas(){
+  if(g||picker.open)return;
+  picker.showModal();
+  $("#arenaOpen").setAttribute("aria-expanded","true");
+  gallery.children[arena].focus();
+  previewArena(arena);
+}
+$("#arenaOpen").onclick=openArenas;
+$("#arenaCancel").onclick=()=>picker.close();
+$("#arenaConfirm").onclick=()=>acceptArena(candidate);
+picker.onclose=()=>$("#arenaOpen").setAttribute("aria-expanded","false");
+picker.onclick=e=>{
+  const r=picker.getBoundingClientRect();
+  if(e.target===picker&&(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom))picker.close();
+};
+picker.onkeydown=e=>{
+  const d=({ArrowUp:-1,ArrowDown:1,ArrowLeft:-1,ArrowRight:1,KeyA:-1,KeyD:1})[e.code];
+  if(d){
+    e.preventDefault();
+    gallery.children[(candidate+d+arenaNames.length)%arenaNames.length].focus();
+  }else if(e.code==="Enter"&&e.target!==$("#arenaCancel")){
+    e.preventDefault();acceptArena(candidate);
+  }
+  e.stopPropagation();
+};
+function animateArena(now){
+  if(now-previewFrame<33)return;
+  previewFrame=now;
+  previewContext.clearRect(0,0,960,540);
+  drawScenery(previewContext,candidate,Math.floor(now*Fight.hz/1000));
+}
 function sound(f = 310, d = 0.09, noise = false) {
   if (!enabled || !window.AudioContext) return;
   audio ??= new AudioContext();
@@ -787,10 +846,13 @@ const maps = [
   "KeyJ KeyL KeyI KeyK Numpad1 Numpad2 Numpad4 Numpad5 Numpad0 NumpadEnter Numpad6 Numpad3 Numpad9 Numpad8",
 ].map((m) => m.split(" "));
 function input(e) {
-  if (window.Lobby?.active || guide.open || popup.open || e.altKey || e.ctrlKey || e.metaKey) return;
+  if (picker.open || window.Lobby?.active || guide.open || popup.open || e.altKey || e.ctrlKey || e.metaKey) return;
   let down = e.type === "keydown";
   if (!g) {
     if (down && !e.repeat) {
+      if(e.code==="KeyM" || (e.code==="Enter" && e.target===$("#arenaOpen"))){
+        e.preventDefault();openArenas();return;
+      }
       if (e.code === "ArrowLeft" || e.code === "ArrowRight")
         cycle(e.code === "ArrowRight" ? 1 : -1);
       if (e.code === "KeyA" || e.code === "KeyD")
@@ -1360,19 +1422,7 @@ function render() {
   c.clearRect(0, 0, 960, 540);
   c.save();
   if (g.freeze) c.translate(Math.sin(g.tick * 4) * 4, Math.cos(g.tick * 3) * 3);
-  for (let i = 1; i <= (g.arena < 2 ? 53 : 0); i++) {
-    const y =
-      g.arena === 1
-        ? (g.tick * 1.6 + i * 177) % 480
-        : 480 - ((g.tick * (1 + (i % 3)) * 0.65 + i * 177) % 450);
-    rect(
-      ((i * 691) % 960) + 15 * Math.sin(i + g.tick * 0.03),
-      y,
-      2,
-      3,
-      g.arena === 1 ? "#ffffffdc" : "#ffb438bb",
-    );
-  }
+  drawScenery(c,g.arena,g.tick,g.end>0 || (g.fx?.heavy && g.tick-g.fx.tick<65));
   const shake=Effects.shake();
   if (shake>0) c.translate(shake*Math.sin(g.tick*4),shake*Math.cos(g.tick*2));
   Effects.behind();
@@ -1555,6 +1605,7 @@ function render() {
 let then = performance.now(),
   acc = 0;
 function loop(now) {
+  if(picker.open)animateArena(now);
   Music.update();
   acc += Math.min(100, now - then);
   then = now;
