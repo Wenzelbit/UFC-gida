@@ -26,6 +26,19 @@ async function check() {
     }
     const a=await player();
     await a.keyboard.press("t");
+    for(const id of [5,8,3,4,12,13,14]){
+      await a.keyboard.press("Digit7");
+      await a.waitForFunction(hero=>NightLab.presenting()&&g.ids[0]===hero&&
+        NightArt.images.has("morph"+hero)&&g.tick>1,id);
+      await a.keyboard.press("p");
+      await a.evaluate(()=>{
+        const state=JSON.stringify(g);
+        render();
+        if(state!==JSON.stringify(g))throw Error("Drawing altered a transformation");
+      });
+    }
+    await a.keyboard.press("t");
+    await a.waitForFunction(()=>g?.training&&!NightLab.presenting()&&g.ids[0]===5);
     await a.keyboard.press("p");
     await a.keyboard.press("m");
     await a.keyboard.press("BracketLeft");
@@ -198,7 +211,7 @@ async function check() {
     await a.locator("#home").click();
     await b.waitForFunction(()=>!g && document.querySelector("#popup").open);
     assert.deepEqual(errors,[]);
-    console.log("19 fighters, 4 viewports, Moon handshake, arrows, F/Num8, both alt ultimates, quick match, synchronized hit and disconnect OK");
+    console.log("19 fighters, 7 transformations, 4 viewports, Moon handshake, arrows, F/Num8, both alt ultimates, quick match, synchronized hit and disconnect OK");
   } finally {
     await browser?.close();
     host.close();

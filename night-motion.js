@@ -5,7 +5,7 @@ const NightMotion=(()=>{
   const B=typeof module!=="undefined"?require("./balance"):Balance;
   const {moves,duration:D,stats:S}=B;
   const signature=typeof module!=="undefined"?require("./night-signature"):NightSignature;
-  const ink=k=>k==="pulse15"?148:/^(pulse|clinch|drive|hero|wild|plume|titan|visitor|reel|pocket|mount|cannon)\d+$/.test(k)?53:0;
+  const ink=k=>k==="pulse15"?148:/^(pulse|clinch|drive|hero|wild|plume|titan|visitor|reel|pocket|mount|cannon|morph)\d+$/.test(k)?53:0;
   // Rest choreography: drawing order, durations in ticks, height per drawing,
   // stride in world units, running heights and the two airborne beats.
   const actors=[
@@ -29,24 +29,33 @@ const NightMotion=(()=>{
     ["012321",[31,22,14,28,21,19],[223,217,220,218],192,[215,206,195,184,191,204],8], // Моисеев
     ["01210132",[9,5,4,6,7,5,6,8],[225,219,216,210],168,[189,184,178,157,182,189],11] // Кузин
   ];
-  function beat(seq,times,t){
-    t%=times.reduce((a,b)=>a+b,0);
-    for(let i=0;i<times.length;i++)if((t-=times[i])<0)return +seq[i];
-    return 0;
+  // Phase-align the weight transfer to the change of drawing. Neighbouring
+  // poses share the same height and center at the changeover. No crossfade.
+  function sample(values,i,u){
+    const len=values.length,n=values[i];
+    const other=values[(i+(u<.5?-1:1)+len)%len];
+    const v=Math.abs(u-.5)*2;
+    return n+.5*(other-n)*v*v*(3-2*v);
   }
+  const rhythms=actors.map(([seq,times,h])=>{
+    const ids=Array.from(seq,Number);
+    return {ids,period:times.reduce((a,b)=>a+b),heights:ids.map(n=>h[n])};
+  });
   function idle(p){
-    const [seq,times,h]=actors[p.id],n=beat(seq,times,p.rest||0);
+    const {ids,period,heights}=rhythms[p.id],times=actors[p.id][1];
+    let t=(p.rest||0)%period,i=0;
+    while(t>=times[i])t-=times[i++];
+    const n=ids[i],u=t/times[i];
     const pivot={3:[.48,.5,.5,.49],6:[.48,.48,.52,.52],7:[.52,.52,.52,.37],
       11:[.5,.5,.5,.4],13:[.54,.56,.47,.46],15:[.51,.5,.29,.47]}[p.id]?.[n]??.5;
-    return ["pulse"+p.id,n,h[n],pivot,0,0];
+    return ["pulse"+p.id,n,sample(heights,i,u),pivot,0,0];
   }
   function sprint(p,travel){
     const [,,,stride,h,bounce]=actors[p.id];
-    const cycle=(travel%stride)/stride;
-    const step=Math.floor(6*cycle);
+    const cycle=(travel%stride)/stride,step=Math.floor(6*cycle),u=cycle*6-step;
     const lift=bounce*Math.max(0,Math.sin(cycle*4*Math.PI-Math.PI*.59));
     const pivot=p.id===8||p.id===13?.55:p.id===15?.38:p.id===9?.57:.5;
-    return ["pulse"+p.id,4+step,h[step],pivot,lift,0];
+    return ["pulse"+p.id,4+step,sample(h,step,u),pivot,lift,3*Math.sin(cycle*4*Math.PI)];
   }
   function scale(id){
     return id===10?1.19:id===8?1.054:id===11?.97:1;
@@ -305,6 +314,15 @@ const NightMotion=(()=>{
     const [set,n,h,pivot,lift,dx]=frame,a=p.attack,id=p.id;
     if(set==="hero"+id&&((a==="body"&&n===2)||(a==="kick"&&n===6))){
       return signature.contact(g,p,i,frame,bounds);
+    }
+    if(set==="morph"+id&&a==="body"&&n===(id===5?10:9)){
+      // The rooster strikes feet first, the giant's fist is at head level.
+      const [edge,level]={3:[.96,.55],4:[.96,.26],5:[.97,.78],14:[.955,.66]}[id];
+      const tip=dx+(edge-pivot)*h*bounds[2]/bounds[3];
+      const event=g.events.findLast(e=>e.kind==="hit"&&e.owner===i&&e.instance===p.attackId&&e.attack===a);
+      const reach=((event?.x??g.players[1-i].x)-p.x)*p.dir;
+      const offset=Math.max(-28,Math.min(16,reach-tip-8));
+      return {offset,x:p.x+p.dir*(tip+offset),y:470-lift-h*level};
     }
     if(p.assistAge!==undefined||!landmarks[a]||!['pulse'+id,'clinch'+id].includes(set))return;
     if(n!==({jab:11,body:14,upper:6,kick:2,throw:9})[a])return;

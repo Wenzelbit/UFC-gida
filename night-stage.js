@@ -151,7 +151,11 @@ const NightStage=(()=>{
     const bounds=actors.map(p=>{
       const head=Math.max(height(p),p.attack==="upper"?268:0);
       const apex=Math.max(0,Math.min(7,p.dy/Balance.stats.gravity));
-      const extra=(p.dy*apex-Balance.stats.gravity*apex*(apex-1)/2);
+      // Do not jump the lens back in when an aerial dash clamps velocity.
+      const dash=g.events.findLast(e=>e.kind==="airDash"&&e.actor===p.id&&e.owner===g.players.indexOf(p)&&g.tick-e.tick<7);
+      const reserve=dash?.lead||0;
+      const extra=Math.max(reserve*NightFlow.ease(1-(t-(dash?.tick??t))/7),
+        p.dy*apex-Balance.stats.gravity*apex*(apex-1)/2);
       const lead=clamp((p.y?p.dx:p.walk)*5,-52,52);
       const margin=p.big||p.horse?148:106;
       return [p.x-margin+Math.min(0,lead),p.x+margin+Math.max(0,lead),head+p.y+extra];
@@ -170,8 +174,11 @@ const NightStage=(()=>{
     const power=pulse&&safe&&!s?Math.sin((t-pulse.tick+1)*Math.PI/17):0;
     const drama=s?clamp(s.age/16)*clamp((s.duration-s.age)/26):0;
     const smash=last(g,"smash",21),clash=last(g,"clash",13);
-    const close=smash ? .29*clamp(1-(t-smash.tick)/21) : clash ? .12*clamp(1-(t-clash.tick)/13) : 0;
-    const aim=secret||quiet?1:1+.15*clamp((790-Math.abs(a.x-b.x))/615)+.27*drama+.045*power+close;
+    const close=smash ? .21*NightFlow.ease((t-smash.tick+1)/6)*NightFlow.ease(1-(t-smash.tick)/21) :
+      clash ? .12*clamp(1-(t-clash.tick)/13) : 0;
+    const lens=secret||quiet||NightLab.settings.classic||NightLab.settings.bare?
+      {lead:0,zoom:0,dy:0}:NightLens.track(g);
+    const aim=secret||quiet?1:1+.15*clamp((790-Math.abs(a.x-b.x))/615)+.27*drama+.045*power+close+lens.zoom;
     const cap=g.players.some(p=>p.effects.toast)?125:93;
     // Ease back while a live portrait occupies the top of the stage.
     // Hide and ghost never influence framing through their world position.
@@ -180,16 +187,16 @@ const NightStage=(()=>{
       for(const i of [0,1]){
         const u=NightSignature.shot(g,i);
         if(!u||!NightArt.images.has("cut"+u.panel))continue;
-        const end=u.id===7||u.id===2?18:25;
-        const f=clamp(Math.min((u.age+1)/6,(end+5-u.age)/10));
+        const end=NightShow.timing(g,i,u)[1];
+        const f=clamp(Math.min((u.age+1)/9,(end+7-u.age)/13));
         room=Math.max(room,f*f*(3-2*f));
       }
     }
     const safeZoom=Math.max(.71,(g.teams?188:227)/high);
     const z=Math.min(aim+room*(safeZoom-aim),(472-cap)/high,960/(right-left));
-    const mid=secret?480:(left+right)/2;
-    const x=z<=1?(1-z)*480:clamp(480-z*mid+drift*(1-vertical),Math.max(960-z*960,-left*z),Math.min(0,960-right*z));
-    const floor=clamp(470+(z-1)*25+drift*vertical,cap+z*high,485);
+    const mid=secret?480:(left+right)/2+lens.lead;
+    const x=z<=1?clamp((1-z)*480-lens.lead*room,0,(1-z)*960):clamp(480-z*mid+drift*(1-vertical),Math.max(960-z*960,-left*z),Math.min(0,960-right*z));
+    const floor=clamp(470+(z-1)*25+drift*vertical+lens.dy,cap+z*high,485);
     c.translate(x,floor-z*470);c.scale(z,z);
   }
   function streak(c,x,y,dx,dy,w,ink){
@@ -207,10 +214,6 @@ const NightStage=(()=>{
     const fast=s?.kind==="handshake"&&s.age>=95||s?.kind==="dance"&&s.age>209;
     if(!minimal()&&(fast||last(g,"ultimate",21)||last(g,"pursuit",10))){
       wash(c,"#10072f52");
-      for(let j=0;j<125;j++){
-        const a=j*2.4,r=170+(j*83+t*19)%308;
-        streak(c,480+r*1.72*Math.cos(a),287+r*Math.sin(a),550*Math.cos(a),330*Math.sin(a),1+j%7,j%4?"#faffff8f":"#81c5ff57");
-      }
     }
     if(!minimal() && g.fx?.heavy && t-g.fx.tick<12){
       c.globalAlpha=clamp(1-(t-g.fx.tick)/12);wash(c,"#170e309e");c.globalAlpha=1;
@@ -221,8 +224,8 @@ const NightStage=(()=>{
       const h=height(p);
       if(!minimal() && (p.dashLeft||p.chase||p.fly||p.attack==="dash")){
         const d=p.dashLeft?p.dashDir*p.dir:p.fly?p.flyDir*p.dir:1;
-        for(let j=0;j<27;j++){
-          streak(c,d*(30-(j*41+t*28)%109),-10-(j*71)%178,-d*(64+j*83%173),p.chase?119:0,j%4+.4,j%3?"#d8ffffbd":"#518cff7c");
+        for(let j=0;j<7;j++){
+          streak(c,d*(29-(j*41+t*28)%109),-10-(j*71)%178,-d*(57+j*83%122),p.chase?119:0,j%3+.45,j%3?"#d8ffffbd":"#518cff7c");
         }
       }
       if(spark(p)){

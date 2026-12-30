@@ -109,7 +109,9 @@ const NightArt=(()=>{
     return frame(set,cell,h,anchor,["flight","robe"].includes(set)?9:0);
   }
   function extended(g,p,i) {
-    const drawing=NightSignature.pose(g,p,i,images)||NightMotion.pose(g,p,i,images);
+    const morph=images.has("morph"+p.id)&&NightFlow.phase(g,p,i);
+    const drawing=NightFlow.change(g,p,i,images)||NightFlow.bridge(g,p,i,images)||
+      (!morph&&NightSignature.pose(g,p,i,images))||NightMotion.pose(g,p,i,images);
     if(drawing)return drawing;
     const key="arc"+p.id;
     if(p.id===12&&p.small&&images.has("tiny12")){
@@ -495,7 +497,10 @@ const NightArt=(()=>{
           }
           c.restore();
         }
+        const flash=NightLens.flash(g);
+        if(flash)c.filter=flash===1?"brightness(1.44) contrast(1.65) saturate(1.6)":"brightness(.46) contrast(1.5)";
         c.drawImage(cel,left,top,dw,h);
+        if(flash)c.filter="none";
       }
     }
     c.shadowBlur=0;
@@ -532,10 +537,11 @@ const NightArt=(()=>{
   function point(g,e){
     const i=e.owner,p=g.players[i];
     if(!p||p.attack!==e.attack||p.attackId!==e.instance||NightLab.settings.classic)return;
-    const f=NightSignature.pose(g,p,i,images)||NightMotion.pose(g,p,i,images);
+    const f=extended(g,p,i);
     if(!f)return;
     const tip=NightMotion.contact(g,p,i,f,atlas[f[0]][f[1]]);
     if(!tip)return;
+    if(f[0]==="morph"+p.id)return [tip.x,tip.y];
     const d=e.direction??p.dir;
     return [e.x+d*clip(d*(tip.x-e.x),-42,7),clip(tip.y,470-e.y-73,470-e.y+(p.id===7&&e.attack==="kick"?109:54))];
   }

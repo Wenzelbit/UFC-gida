@@ -131,6 +131,14 @@ const FXAudio = (() => {
       if(e.precise){chime(1470);tone(2150,2040,.09,.08);return;}
       if(e.shattered)return;
       if(e.charged&&!e.blocked){tone(148,35,.28,.21);clap(.053);}
+      if(!e.rapid&&!e.blocked){
+        if(e.attack==="body"||e.attack==="kick"){
+          const leg=e.attack==="kick";
+          tone(leg?164:118,leg?54:39,.138,.145);
+          hiss(leg?3750:2030,670,.066,.094,.022);
+        }
+        if(e.launch){pluck(127,41,.19,.19);hiss(2560,105,.17,.12,.045);}
+      }
       if(e.attack==="lightning"){sound(65,.78,true);sound(72,.64);}
       if(Fight.moves[e.attack] && !["fire","fold","ice","laugh","hook"].includes(e.attack)){
         const n=e.blocked?9:e.attack==="whip"?8:e.launch?7:Fight.kicks.includes(e.attack)?5:6;

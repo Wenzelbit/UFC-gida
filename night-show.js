@@ -196,11 +196,31 @@ const NightShow=(()=>{
   }
   // Pair supers have a protected scene. For live actions the horizontal
   // strip is confined to the upper area, away from feet and projectiles.
+  function timing(g,i,cut){
+    const id=cut.id,hand=id===8&&!cut.alt&&g.scene?.kind==="handshake";
+    const moon=hand&&g.arena===4&&g.players[1-i].id===5;
+    if(moon)return [46,18];
+    if(hand)return [0,36];
+    if(id===6)return [181,24];
+    if(id===7||id===2)return [0,20];
+    return [0,cut.alt?28:30];
+  }
   function visible(g,i){
     if(off())return false;
     const s=shot(g,i);
     if(!s||!NightArt.images.has("cut"+s.panel))return false;
-    return s.age<(s.id===7||s.id===2?18:25);
+    const [start,duration]=timing(g,i,s);
+    return s.age>=start&&s.age<start+duration;
+  }
+  // Screen-side occupancy can differ from the player number after a cross-up.
+  function occupied(g){
+    let mask=0;
+    for(const i of [0,1]){
+      if(!visible(g,i))continue;
+      if(g.scene||mask)return 3;
+      mask=shot(g,i).direction>0?1:2;
+    }
+    return mask;
   }
   function cinema(c,g){
     if(off()||g.end)return false;
@@ -208,12 +228,8 @@ const NightShow=(()=>{
     for(const [i,p] of g.players.entries()){
       const cut=shot(g,i);
       if(!cut)continue;
-      const {id,age,alt}=cut;
-      const hand=id===8&&!alt&&g.scene?.kind==="handshake";
-      const moon=hand&&g.arena===4&&g.players[1-i].id===5;
-      const start=moon?46:id===6?181:0;
-      const duration=moon?18:hand?36:id===6?24:id===7?18:id===2?18:25;
-      const t=age-start;
+      const [start,duration]=timing(g,i,cut);
+      const t=cut.age-start;
       if(t<0||t>=duration)continue;
       const image=NightArt.images.get("cut"+cut.panel);
       if(!image)continue;
@@ -223,6 +239,8 @@ const NightShow=(()=>{
     for(const {i,image,id,d,t,row,name,duration} of live){
       const pair=live.length>1,full=!!g.scene,ink=palette[id];
       const u=t/duration;
+      const push=NightFlow.ease((u-.22)/.58);
+      const zoom=full?.106:id===12?-.053:id===0||id===2||id===14?.09:.048;
       const wide=full?914:pair?432:552;
       const h=full?253:g.training?114:pair?117:g.teams?123:138;
       const x=full?480:pair?(i?723:237):d>0?352:608;
@@ -232,18 +250,32 @@ const NightShow=(()=>{
       const strip=Math.floor(image.height/3);
       const sh=strip-14;
       const sw=image.width;
-      const tilt=(id%3-1)*.013-.025;
+      const tilt=(id%3-1)*.013-.025+.012*(push-.5);
+      if(full){
+        c.save();c.fillStyle="#09082191";c.globalAlpha=.77*f;
+        c.fillRect(0,0,960,540);
+        for(let j=0;j<28;j++){
+          const side=j%2?1:-1;
+          blade(c,480+side*502,(j*71+t*17)%540,-side*(131+j%7*38),-13,2+j%3,j%3?"#fff1c58f":ink);
+        }
+        c.restore();
+      }
       c.save();c.translate(x-d*64*(1-inTime)**2+d*81*(1-outTime)**2,y);
       c.scale(d,1);
       const side=wide*.5,edge=h*f*.5;
+      for(let j=0;j<9;j++){
+        const sideY=j%2?1:-1,x=-side+(j*149+t*28)%(wide*.66);
+        const y=sideY*(edge+j%4*3+5)+tilt*x;
+        blade(c,x,y,97+j*11,(97+j*11)*tilt,1.4+j%3,j%3?ink:"#fffceb");
+      }
       c.beginPath();c.moveTo(-side+24,-edge-tilt*side);
       c.lineTo(side,-edge+tilt*side);
       c.lineTo(side-25,edge+tilt*side);c.lineTo(-side,edge-tilt*side);c.closePath();
       c.lineJoin="round";c.lineWidth=10;c.strokeStyle="#100b22";c.stroke();
       c.lineWidth=4;c.strokeStyle=ink;c.stroke();c.clip();
-      const w=Math.max(wide+22,(h+Math.abs(tilt)*wide+5)*sw/sh)*(1+.035*u);
+      const w=Math.max(wide+42,(h+Math.abs(tilt)*wide+7)*sw/sh)*(1+Math.max(0,zoom)*push+Math.max(0,-zoom)*(1-push));
       const hh=sh*w/sw;
-      const drift=(id%2?1:-1)*14*(u-.5);
+      const drift=(id%2?1:-1)*29*(push-.5);
       const eyes=[.41,.4,.32,.5,.32,.4,.5,.48,.42,.45,.3,.46,.3,.36,.33,.32,.37,.45,.34][id];
       const cy=Math.max(.5*(h+Math.abs(tilt)*wide)+2,hh*eyes);
       c.imageSmoothingEnabled=true;
@@ -268,5 +300,5 @@ const NightShow=(()=>{
     }
     return true;
   }
-  return {behind,front,cinema,visible};
+  return {behind,front,cinema,visible,occupied,timing};
 })();

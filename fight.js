@@ -614,9 +614,11 @@ const Fight = (() => {
     if(press&512 && k&3 && p.y>f.height && !p.attack && !p.flyUsed && !p.chase && !p.airStage &&
         !p.big && !p.horse && p.id!==10 && funded(p,f.cost)){
       p.flyUsed=true;p.fly=f.travel.length;p.flyDir=k&2?1:-1;
+      const apex=clamp(p.dy/S.gravity,0,7);
+      const lead=Math.max(0,p.dy*apex-S.gravity*apex*(apex-1)/2);
       p.dy=clamp(p.dy,-f.limit,f.limit);
       const price=spend(p,f.cost);
-      emit(g,"airDash",i,{direction:p.flyDir,price});explain(g,p,"Рывок","",price);
+      emit(g,"airDash",i,{direction:p.flyDir,price,lead});explain(g,p,"Рывок","",price);
     }
     if(p.fly)p.dx=p.flyDir*f.travel[f.travel.length-p.fly];
     else if(p.flyUsed && !p.chased && !p.attack)p.dx=clamp(p.dx,-S.sprint,S.sprint)*.8+((k&2?1:0)-(k&1?1:0))*S.speed*.2;

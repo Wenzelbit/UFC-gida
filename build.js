@@ -17,6 +17,9 @@ for(const [key,cells] of Object.entries(sheets)){
   if(!cells.length || cells.some(([x,y,a,b])=>x<0||y<0||a<2||b<2||x+a>w||y+b>h))
     throw Error("Atlas bounds "+key);
 }
+for(const id of require("./night-reel").forms){
+  if(sheets["morph"+id]?.length!==16)throw Error("Incomplete transformation "+id);
+}
 // Only jab has a guarded self-edge. Fight consumes that privilege on the second jab.
 const next=new Map();
 for(const routes of [B.links.clean,B.links.block])for(const [name,route] of Object.entries(routes)){

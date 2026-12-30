@@ -154,10 +154,12 @@ const NightLab=(()=>{
   }
   function handle(code){
     if(online||!g?.training)return false;
-    if(code==="Digit5"||code==="Digit6"){
+    if(code==="Digit5"||code==="Digit6"||code==="Digit7"){
       if(maps.some(row=>row.includes(code)))return false;
       const slot=reel?.slot??pick;
-      show(code==="Digit6"?NightReel.next(slot):slot);return true;
+      show(code==="Digit7"?NightReel.nextForm(slot):
+        code==="Digit6"?NightReel.next(slot>=NightReel.first?NightReel.hero(slot):slot):slot);
+      return true;
     }
     if(reel&&!["KeyP","Period","KeyH","KeyM","Digit4","KeyY"].includes(code))return false;
     switch(code){
@@ -261,12 +263,12 @@ const NightLab=(()=>{
     if(reel){
       const {slot,loading}=reel,done=g.tick>=NightReel.duration(slot);
       label(loading?"ЗАГРУЗКА":done?"ПОКАЗ ЗАВЕРШЁН":NightReel.caption(slot,g.tick),480,505,13,"#fff1c8");
-      label(held&&!done?"ПАУЗА    "+g.tick+"    •    P   ПРОДОЛЖИТЬ":"5   ЕЩЁ РАЗ      6   ДАЛЬШЕ      T   ВЫХОД",480,524,12,"#a4efff");
+      label(held&&!done?"ПАУЗА    "+g.tick+"    •    P   ПРОДОЛЖИТЬ":(slot>=NightReel.first?"5   ЕЩЁ РАЗ    7   ФОРМЫ    T   ВЫХОД":"5   ЕЩЁ РАЗ    6   ДАЛЬШЕ    T   ВЫХОД"),480,524,12,"#a4efff");
       return;
     }
     const state=drill>=0?"УРОК  "+(lesson+1)+" / "+lessons.length:(capture?"ЗАПИСЬ "+repeat.length:modes[dummy])+"    №"+(slot+1)+" "+["↻","1×","?"][loop];
     label((drill>=0?"":"B   ")+state+"    •    "+(held?"ПАУЗА    "+g.tick:"T   СБРОС"),480,505,13,"#fff1c8");
-    const tip=drill<0?"4   УРОК     Y   ПОВТОР     5   ПРИЁМЫ":"4   УРОК     Y   "+lessons[lesson][0].toUpperCase();
+    const tip=drill<0?"4   УРОК    5   ПРИЁМЫ    7   ФОРМЫ":"4   УРОК     Y   "+lessons[lesson][0].toUpperCase();
     label(inputLog.length&&drill<0?inputLog.join("   ").slice(-30):tip,480,524,12,"#a4efff");
   }
   function guides(c,g){

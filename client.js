@@ -1482,6 +1482,7 @@ const statusNames={
   chicken:"КУРИЦА", blink:"МИРАЖ", overtime:"УРОН +35%", breakFree:"ОТХОД",
 };
 function hud() {
+  const panels=NightShow.occupied(g);
   const shade=c.createLinearGradient(0,0,0,128);
   shade.addColorStop(0,"#060415ee");shade.addColorStop(.65,"#160d2bab");shade.addColorStop(1,"#17082000");
   c.fillStyle=shade;c.fillRect(0,0,960,128);
@@ -1549,10 +1550,11 @@ function hud() {
     if(p.stun&&!p.effects.guardBreak&&!p.effects.ice) buffs.push((p.blocked?"ЩИТ ":"СТАН ")+(p.stun/Fight.hz).toFixed(1));
     for(const [key,name] of Object.entries(statusNames))
       if (p.effects[key]) buffs.push(name+" "+(p.effects[key]/Fight.hz).toFixed(1));
+    const statusTop=panels&(1<<i)?(g.scene?398:g.teams?293:269):155;
     for (let j=0;j<Math.min(4,buffs.length);j+=2)
-      text(buffs.slice(j,j+2).join("   •   "),155+j*8,13,"#fff2a1");
+      text(buffs.slice(j,j+2).join("   •   "),statusTop+j*8,13,"#fff2a1");
     const n=g.notices[i];
-    if (!p.buffTime && n && !NightShow.visible(g,i) && !g.end && g.tick-n.tick<n.ticks && !g.intro && !g.scene) {
+    if (!p.buffTime && n && !panels && !g.end && g.tick-n.tick<n.ticks && !g.intro && !g.scene) {
       const dy=Math.max(0,10-(g.tick-n.tick));
       c.save();c.globalAlpha=Math.min(1,(n.ticks-g.tick+n.tick)/12);
       const sms=p.effects.hide;
@@ -1568,7 +1570,7 @@ function hud() {
     }
     if (NightLab.settings.subtitles && (p.effects.toast || (p.id===5 && g.players[1-i].effects.drunk>3*Fight.hz && p.line!==undefined))) {
       const toast=Balance.toasts[p.line];
-      const y=(NightShow.visible(g,i)?454:114)+(i&&g.players[0].effects.toast?34:0);
+      const y=(panels?454:114)+(i&&g.players[0].effects.toast?34:0);
       rect(82,y-21,796,30,"#1d1027f0");
       label(toast,480,y,16,"#ffdf82");
     }
@@ -1617,6 +1619,8 @@ function render() {
   NightStage.behind(c,g);
   NightForce.behind(c,g);
   NightShow.behind(c,g);
+  NightLens.backdrop(c,g);
+  for(const [i,p] of g.players.entries())NightLens.transform(c,g,p,i);
   if(g.intro<=90)busPhase=0;
   if(g.intro>90)g.players.forEach((p,i)=>{if(p.id===18)busArrival(p,i)});
   if(g.teams)g.teams.forEach((team,i)=>showAssist(g,team,i,false));
@@ -1683,6 +1687,8 @@ function render() {
   NightShow.front(c,g);
   lastFx=g.fx;
   NightStage.impact(c,g);
+  NightLens.strikes(c,g);
+  NightLens.shutter(c,g);
   if(!NightLab.settings.bare)Anime.impacts(c,g);
   for (const s of g.splats) splatter(s);
   NightLab.guides(c,g);

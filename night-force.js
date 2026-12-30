@@ -161,9 +161,9 @@ const NightForce=(()=>{
           oval(c,0,0,r,r,col,quiet()?2:5);
           oval(c,0,0,r*.91,r*.91,"#ffffed",2);
         }
-        if(!quiet())for(let j=0;j<(big?35:18);j++){
+        if(!quiet())for(let j=0;j<(k==="smash"?12:big?35:18);j++){
           const a=j*2.4,x=Math.cos(a),y=Math.sin(a),v=(32+j*17%74)*(big?1.9:1);
-          blade(c,x*r*.43,y*r*.43,x*v,y*v,2+j%5,j%3===0?"#fff":col);
+          blade(c,x*r*.43,y*r*.43,x*v,y*v,k==="smash"?2:2+j%5,j%3===0?"#fff":col);
         }
       }
       c.restore();
