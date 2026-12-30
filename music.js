@@ -1,6 +1,21 @@
 // Uploaded tracks play locally. Match selection never consumes combat RNG.
 const Music = (() => {
-  const bed=new Audio();
+  const bed=new Audio(), m5=new Audio("m5.mp3");
+  let driver=-1;
+  function stopM5(){m5.pause();driver=-1}
+  function soundtrack(quiet){
+    // Share one channel in mirror matches. Join the other car in sync.
+    const i=g.players[driver]?.m5?driver:g.players.findIndex(p=>p.m5);
+    if(i<0||quiet){stopM5();return false}
+    const elapsed=(Balance.stats.m5Ticks-g.players[i].m5)/Fight.hz;
+    if(driver!==i){
+      driver=i;
+      m5.currentTime=elapsed;
+      play(m5);
+    }
+    m5.volume=FXAudio.effectLevel()<1 ? .19 : .26;
+    return true;
+  }
   const calls=["round1","round2","round3","fight"].map(name=>new Audio(name+".mp3"));
   let unlocked=false, scene="", lastPick=0, round=0, phase=0, suspended=true, call=null;
   function play(a){a.play().catch(()=>{});}
@@ -35,7 +50,7 @@ const Music = (() => {
     if(quiet&&!suspended){bed.pause();call?.pause()}
     suspended=quiet;
     if(scene!==next){
-      scene=next;round=phase=0;stopCall();load();
+      stopM5();scene=next;round=phase=0;stopCall();load();
     }else if(resume){play(bed);if(call)play(call)}
     if(!g)return;
     if(round!==g.number){
@@ -51,8 +66,9 @@ const Music = (() => {
       if(g.intro>0&&!quiet)announce(calls[3]);
     }
     const dance=g.scene?.kind==="dance" || (g.end&&g.winner>=0&&g.ids[g.winner]===6&&!g.finish);
-    const target=.23*(dance ? .65 : call||FXAudio.effectLevel()<1 ? .92 : 1);
-    if(Math.abs(bed.volume-target)>.0001)bed.volume+=(target-bed.volume)*.18;
+    const active=soundtrack(quiet);
+    const target=active?0:.23*(dance ? .65 : call||FXAudio.effectLevel()<1 ? .92 : 1);
+    if(Math.abs(bed.volume-target)>.0001)bed.volume+=(target-bed.volume)*(active ? .13 : .055);
   }
   function unlock(){
     unlocked=true;

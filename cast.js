@@ -149,7 +149,7 @@ const Cast = (() => {
     else if(a==="toss"){img=p.age<9?sprites[id][0]:dance[6];anchor=p.age<9?.5:.33}
     else if(id===13&&hand){img=second[p.age<Fight.moves[a][1]?7:8];anchor=.33}
     else if(id===7&&hand){img=second[4];anchor=.36}
-    else if(id===7&&p.anger&&!a&&!p.duck){img=second[3]}
+    else if(id===7&&p.m5&&!a&&!p.duck){img=second[3]}
     else if(id===16&&a==="satellite"){img=actions[6][p.age<22?3:4]}
     else if(id===16&&g.end&&g.winner===i){img=actions[6][5]}
     else if(id===11&&hand){img=actions[6][6];anchor=.4}
@@ -254,7 +254,6 @@ const Cast = (() => {
       }
       if (p.id===3 && ["jab","body","upper"].includes(p.attack) && !e.quad && !fallen)
         c.rotate(-.17+.45*motion(p).hit);
-      if (p.id===7 && p.anger) c.translate(.36*p.anger*sin(g.tick*1.78),0);
       if (p.small && p.attack==="burp") c.rotate(-.14+.48*motion(p).hit);
     }
     // Defeat, hit-stun and guard pose rules mirror the ordinary sprite path.

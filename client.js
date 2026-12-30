@@ -514,7 +514,6 @@ function judgment() {
   c = accent.getContext("2d");
   c.clearRect(0, 0, 960, 540);
   c.save();
-  if (g.freeze) c.translate(Math.sin(g.tick * 4) * 4, Math.cos(g.tick * 3) * 3);
   fighter(g.players[1 - caster], 1 - caster);
   c.restore();
   c.save();
@@ -643,8 +642,9 @@ function cycle(d) {
       ids[(ids.indexOf(side ? opponent : pick) + ids.length + d) % ids.length],
     );
 }
-Promise.all([...portraits, ...team, ride, artRoster, specialSheet,priestSheet,kuzinSheet,pazSheet,duoHeads,valyanikovSheet,makarovSheet,cowSheet,...actionSheets].map(prepare)).then((images) => {
+Promise.all([...portraits, ...team, ride, artRoster, specialSheet,priestSheet,kuzinSheet,pazSheet,duoHeads,valyanikovSheet,makarovSheet,cowSheet,m5Sheet,...actionSheets].map(prepare)).then((images) => {
   actions.push(...images.splice(-actionSheets.length).map((sheet,i)=>splitSheet(sheet,layouts[i])));
+  M5.load(images.pop());
   const cow=images.pop();
   actions[0][8]=cut(cow,0,0,cow.width,cow.height);
   actions.push(splitSheet(images.pop(),[[0,313,627,940,1254],[0,307,620,945,1254]]));
@@ -1325,11 +1325,11 @@ function hud() {
     bar(90,10,p.energy/Balance.stats.maxEnergy,p.manaLock?"#ff553a":"#ffcf40");
     text(Math.floor(p.energy)+" / "+Balance.stats.maxEnergy,99,10,"#fff8d7",7);
     const passive=p.id===7, k=i&&mode===1?"NUM 9":"R";
-    const charge=passive?p.anger/Balance.stats.aggression:p.meter/Balance.meter.limit;
-    const charged=passive?charge>=1:Fight.ready(p);
+    const charge=p.m5?p.m5/Balance.stats.m5Ticks:passive?p.anger/Balance.stats.aggression:p.meter/Balance.meter.limit;
+    const charged=passive?!!p.m5:Fight.ready(p);
     bar(106,7,charge,charged?"#40ffd9":"#c88cff");
-    const bonus=passive?"  +"+p.anger*Balance.stats.angerBonus:charged?"  ["+k+"]":p.small?"  ✓":"  "+Math.floor(charge*100)+"%";
-    text(Fight.ult[p.id]+bonus,133,14,charged?"#73ffe9":"#edd6ff");
+    const bonus=p.m5?"  "+Math.ceil(p.m5/Fight.hz)+" с":charged?"  ["+k+"]":p.small?"  ✓":"  "+Math.floor(charge*100)+"%";
+    text((p.m5?"BMW M5  •  УРОН +50%":Fight.ult[p.id])+bonus,133,14,charged?"#73ffe9":"#edd6ff");
     const cd=p.cooldown?Math.ceil(10*p.cooldown/Fight.hz)/10+" с":p.energy<Fight.cost(p)[0]?"НУЖНО "+Fight.cost(p)[0]:"ГОТОВ";
     label((i&&mode===1?"N3":"E")+"  "+cd,i?540:420,133,13,p.cooldown?"#ffbb86":"#ffe774",i?"left":"right");
     if (p.cooldown) {
@@ -1387,6 +1387,8 @@ function render() {
   c.save();
   if (g.freeze) c.translate(Math.sin(g.tick * 4) * 4, Math.cos(g.tick * 3) * 3);
   drawScenery(c,g.arena,g.tick,g.end>0 || (g.fx?.heavy && g.tick-g.fx.tick<65));
+  g.players.forEach((p,i)=>{if(p.m5)M5.draw(c,p.m5,i)});
+  if (g.freeze) c.translate(Math.sin(g.tick * 4) * 4, Math.cos(g.tick * 3) * 3);
   const shake=Effects.shake();
   if (shake>0) c.translate(shake*Math.sin(g.tick*4),shake*Math.cos(g.tick*2));
   Effects.behind();

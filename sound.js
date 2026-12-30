@@ -301,6 +301,18 @@ const FXAudio = (() => {
         for(let chirp=0;chirp<3;chirp++)
           for(let n=0;n<4;n++)tone(3810,4140,.024,.009,chirp*.21+n*.032,.005);
       }
+      if(g.arena===6 && crossed(420)){
+        // Distant rhythmic calls and scattered claps on the theatre square.
+        for(let beat=0;beat<3;beat++){
+          for(let n=0;n<5;n++){
+            pan=(n-2)*.34;
+            const start=beat*.58+n*.019, pitch=130+17*n+beat*6;
+            voice("triangle",pitch,pitch*.78,.44,.014,start,.08);
+            hiss(630,430,.48,.032,start,.1);
+            hiss(1420,2540,.105,.037,start+.29);
+          }
+        }
+      }
       if([0,1,3].includes(g.arena)&&crossed(372))hiss(340,740,.94,.037,0,.36);
       pan=0;
     }

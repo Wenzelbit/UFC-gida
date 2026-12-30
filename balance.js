@@ -105,7 +105,7 @@ const Balance = (() => {
     drainHeal:2, drainCap:20, heavyHit:6, smokeInterrupt:4, hookStun:42, pull:21,
     foldPush:98, foldTravel:20, foldSpeed:55, carStun:53, satelliteStun:42,
     maxChain:5, maxStun:86, round:60*hz, baseHP:100, maxEnergy:100,
-    aggression:5, angerBonus:2, smokeHeal:4, smokeCap:30, smokeCost:18, absenceHeal:50,
+    aggression:15*hz, m5Ticks:10*hz, m5Power:1.5, smokeHeal:4, smokeCap:30, smokeCost:18, absenceHeal:50,
     demonHP:30, demonPower:1.5, resist:0.5, mortgage:12, rate:100, payments:6, paymentEvery:hz,
     handshakeRange:180, handshakeDamage:22, danceDamage:15, blinkEvery:43,
     reverseMin:5*hz, reverseMax:10*hz, carCap:25, carSpeed:25, carBack:7,

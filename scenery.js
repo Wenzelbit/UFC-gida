@@ -43,15 +43,15 @@ function drawScenery(c,id,t,cheer=false) {
   function crowd(x,y,n){
     const coats=["#843a28","#353051","#326266","#7e562f","#49537a","#783945"];
     for(let j=0;j<n;j++){
-      const a=x+j*14, f=t*.14+j*3, up=cheer||sin(j*3+t*.026)>.87;
-      const b=y-34-j%3*3-(cheer?abs(sin(f))*5:0);
+      const a=x+j*14, f=t*.064+j*.38, up=cheer||sin(j*.8+t*.045)>.12;
+      const b=y-34-j%3*3;
       const shirt=coats[j%coats.length],skin=j%3?"#d19565":"#a66a4e";
       pixel(a-5,b+16,4,y-b-16,"#211934");pixel(a+1,b+16,4,y-b-16,"#271d36");
       pixel(a-6,b+7,12,15,"#24192b");pixel(a-5,b+7,10,13,shirt);
       pixel(a-4,b,8,7,skin);pixel(a-4,b-2,8,4,"#291727");pixel(a-4,b+1,2,3,"#291727");
-      pixel(a-2,b+3,4,1,"#4a2d29");
+      pixel(a-2,b+4,4,sin(t*.15+j*.3)>.15?2:1,"#4a2d29");
       for(const d of [-1,1]){
-        const raise=up && (cheer||d===1);
+        const raise=up && (cheer||d===1||j%3===0);
         for(let k=0;k<6;k++){
           const dx=5+Math.min(k,2)+(raise?k*sin(f+d)*.9:0);
           pixel(a-1+d*dx,b+9+k*(raise?-2.6:1.9),3,4,k<3?shirt:skin);

@@ -31,7 +31,7 @@ const Fight = (() => {
       hp:S.baseHP, horse:0, small:false, big:0, stretch:0, flash:0, roar:0,
       energy:S.maxEnergy, cooldown:0, stride:0, footwork:0, stun:0, attack:"", age:0, hit:false,
       guard:false, duck:false, walk:0, prev:0, combo:0, chain:0, commands:[], jumpBuffer:0,
-      meter:id===7 ? 0 : saved?.[i].meter ?? M.start, idle:0, anger:0,
+      meter:id===7 ? 0 : saved?.[i].meter ?? M.start, anger:0, m5:0,
       effects:{}, trails:[], smoking:false, smokeLeft:S.smokeCap, demonUsed:false,
       manaLock:false, hurtTicks:0, repeats:0, lastChaos:saved?.[i].lastChaos ?? -1,
     }));
@@ -424,14 +424,6 @@ const Fight = (() => {
     const p=g.players[i],q=g.players[1-i],e=p.effects,press=k&~p.prev;
     p.prev=k;
     if (p.chain>0 && !--p.chain) p.combo=0;
-    if (p.id===7) {
-      if (!k && free(p) && !p.stun) {
-        if (++p.idle>=hz) {
-          if(p.anger<S.aggression && ++p.anger===S.aggression) emit(g,"anger",i);
-          p.idle=0;
-        }
-      } else p.idle=0;
-    }
     if (p.prayer && !p.stun) return;
     if (e.hide || e.summon || e.cow || e.burst) {p.walk=0;p.smoking=false;return;}
     if (p.stun) {
@@ -528,13 +520,13 @@ const Fight = (() => {
         p.repeats=p.lastMove===a?p.repeats+1:0;p.lastMove=a;
         if (p.repeats<M.repeatLimit) gain(p,p.repeats?M.repeated:M.hit+base*M.damage+M.combo*Math.min(M.comboBonusLimit,p.combo-1));
         damage=Math.max(2,Math.round(damage*Math.max(S.comboFloor,1-(p.combo-1)*S.comboFalloff)));
-        if (p.id===7) {damage+=p.anger*S.angerBonus;p.anger=0;}
       }
       if (!pool && !rapid && !o.ultimate && p.id===10) damage*=S.heavyPower;
       if (a==="perfume") {damage=base;q.poison=5*hz;}
       if (a==="lightning") q.bolt=26;
       else if (p.censer && !pool && !rapid) damage+=5;
       if (p.buff==="power") damage*=2;
+      if (p.m5) damage*=S.m5Power;
       if (p.effects.demon) damage*=S.demonPower;
       if (p.effects.weak) damage*=S.resist;
       if (p.effects.overtime || p.effects.chicken) damage*=S.buffPower;
@@ -666,7 +658,7 @@ const Fight = (() => {
       p.prayer=p.judgment=p.poison=p.tea=p.bolt=p.buffTime=0;p.buff="";
       p.effects={};p.trails=[];p.smoking=p.guard=p.duck=false;
       p.stun=p.walk=p.roar=p.stretch=p.big=p.chain=p.combo=0;
-      p.attack="";p.anger=0;p.flash=0;
+      p.attack="";p.m5=p.anger=0;p.flash=0;
       delete p.helper;delete p.loan;
     }
   }
@@ -685,6 +677,21 @@ const Fight = (() => {
       else {g.number++;round(g);}
     }
   }
+  // One clock for power, scenery and audio, including hit-stop and cinematics.
+  function aggression(g,i,key) {
+    const p=g.players[i];
+    if(p.id!==7)return;
+    if(p.m5){p.m5--;return;}
+    if(g.scene)return;
+    const calm=free(p) && (key===0 || (key===256 && !p.manaLock && p.energy>0));
+    p.anger+=calm?3:1;
+    if(p.anger>=S.aggression){
+      p.anger=0;
+      p.m5=S.m5Ticks;
+      g.used[i]=true;
+      emit(g,"anger",i);
+    }
+  }
   function step(g,raw) {
     if (g.done) return;
     g.tick++;
@@ -695,6 +702,7 @@ const Fight = (() => {
       g.intro--;return;
     }
     if (g.end) {afterRound(g,raw);return;}
+    for(let i=0;i<2;i++)aggression(g,i,raw[i]||0);
     if (g.scene) {
       sequence(g);
       if (g.players.some(p=>!p.hp)) endRound(g);

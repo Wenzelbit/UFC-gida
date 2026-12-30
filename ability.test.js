@@ -60,23 +60,29 @@ test("all arrow attacks, E and R for 19 slots, with passive anger instead of R",
   }
 });
 
-test("Максимов stores only full seconds of inactivity, consumes bonus only on clean contact",()=>{
-  const g=match(7);
-  const [p,q]=g.players;
-  tick(g,F.hz-1); assert.equal(p.anger,0);
-  tick(g); assert.equal(p.anger,1);
-  tick(g,F.hz,LEFT); assert.equal(p.anger,1);
-  tick(g,(S.aggression+1)*F.hz); assert.equal(p.anger,S.aggression);
-  tick(g,30,LIGHT); assert.equal(p.anger,S.aggression);
-  q.x=p.x+125;
-  tick(g,31,LIGHT,BLOCK);
-  assert.equal(p.anger,S.aggression);
-  assert.equal(q.hp,100);
-  tick(g,1);
-  q.x=p.x+125;
-  tick(g,10,LIGHT);
-  assert.equal(q.hp,100-F.moves.jab[4]-S.angerBonus*S.aggression);
-  assert.equal(p.anger,0); assert.equal(p.meter,0);
+test("Максимов retains partial charge and powers up automatically for ten seconds",()=>{
+  const g=match(7),[p]=g.players;
+  tick(g,F.hz/2);
+  assert.equal(p.anger,3*F.hz/2);
+  tick(g,F.hz,LEFT);
+  assert.equal(p.anger,5*F.hz/2);
+  tick(g,1,LIGHT);
+  assert.equal(p.anger,5*F.hz/2+1);
+  const h=match(7),[a,b]=h.players;
+  tick(h,5*F.hz-1,BLOCK);
+  assert.equal(a.m5,0);
+  tick(h);
+  assert.equal(a.m5,10*F.hz);
+  assert.equal(a.anger,0);
+  tick(h,10,LIGHT);
+  assert.equal(b.hp,100-F.moves.jab[4]*S.m5Power);
+  tick(h,10*F.hz-11);
+  assert.equal(a.m5,1);
+  tick(h);
+  assert.equal(a.m5,0);
+  assert.equal(a.anger,0);
+  tick(h,5*F.hz);
+  assert.equal(a.m5,S.m5Ticks);
 });
 
 test("Морозов must get close, handshake syncs both actors and slams once",()=>{
