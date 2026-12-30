@@ -37,18 +37,18 @@ button:focus-visible {
   filter: brightness(1.2);
 }
 canvas,
-section {
+#menu {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
 }
-section {
+#menu {
   background:
     linear-gradient(#05041166, transparent 30%, #10091c66 59%, #060513 96%),
     radial-gradient(ellipse, #0e0716aa, transparent 73%);
 }
-section:after {
+#menu:after {
   content: "";
   position: absolute;
   inset: 0;
@@ -656,3 +656,13 @@ footer {
   background:linear-gradient(#952610,#4a0602);border:.22cqw ridge #e5a84e;
   padding:.55cqw 2.3cqw;color:#ffebaf;font:bold 1.45cqw Georgia,serif
 }
+
+#leaders{width:auto;padding:0 1cqw;color:#ffdca3;font-size:1.2cqw}
+#stage:has(#menu[hidden]) #leaders{display:none}
+#rankings{max-height:85vh;background:linear-gradient(145deg,#36110e,#0b080b 55%);border-color:#b68041}
+#rankings table{width:100%;border-collapse:collapse}
+#rankings td,#rankings th{padding:.55em .2em;border-bottom:1px solid #91653655;text-align:center}
+#rankings tbody tr:first-child,#rankings button.on{color:#ffca73}
+#rankings button[data-sort]{font:inherit;padding:0;background:none;border:none}
+#rankings button.on:after{content:" ▾"}
+#rankings p{color:#e0be96;font-size:.8em}

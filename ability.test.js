@@ -408,7 +408,7 @@ test("all 441 pairs of simultaneous R commands stay deterministic after snapshot
     tick(g,1,R,R);
     // Two-person moves are exclusive. A competing non-cinematic super
     // takes priority and the skipped actor must keep the full meter.
-    const film=id=>id===6 || id===8;
+    const film=id=>id===18 || id===6 || id===8;
     if (film(i) && film(j)) {
       assert.equal(g.used.filter(Boolean).length,1);
       assert.equal(g.players[1-g.scene.owner].meter,M.limit);
@@ -421,7 +421,8 @@ test("all 441 pairs of simultaneous R commands stay deterministic after snapshot
       }
     }
     const copy=JSON.parse(JSON.stringify(g));
-    for(let n=0;n<280;n++) {
+    const duration=g.scene?.duration||0;
+    for(let n=0;n<Math.max(duration,280);n++) {
       const buttons=[n===75?E:0,n===117?HEAVY:0];
       F.step(g,buttons);
       F.step(copy,buttons);
@@ -480,12 +481,12 @@ test("Kuzin spray hits for 20 and five ticks of two, block and range protect",()
   }
 });
 
-test("All five perfumes use the match seed and expire after five seconds",()=>{
+test("Passive perfumes use the match seed and expire after five seconds",()=>{
   const seen=new Set();
   for(let seed=0;seed<40;seed++){
     const g=match(18,0,110,seed*739),[p,q]=g.players;
-    p.energy=42;p.hp=60;tick(g,1,R);
-    const copy=match(18,0,110,seed*739);tick(copy,1,R);
+    p.energy=42;p.hp=60;p.fragrance=719;tick(g);
+    const copy=match(18,0,110,seed*739);copy.players[0].fragrance=719;tick(copy);
     assert.equal(p.scent,copy.players[0].scent);
     assert.equal(p.buff,F.scents[p.scent].key);
     if(seen.has(p.buff))continue;
@@ -611,4 +612,31 @@ test("Макаров loses five percent only for a quick repeated strike",()=>{
   assert.equal(pair(6,LIGHT,75),2);
   assert.equal(pair(6,HEAVY,25),pair(0,HEAVY,25));
   assert.equal(pair(0,LIGHT,25),2);
+});
+
+test("Воротынск снимает 26 HP, добивание строго ниже 30, урон переходит между раундами",()=>{
+  for(const hp of [56,55]){
+    const g=match(18,0),[p,q]=g.players;
+    q.hp=hp;
+    tick(g,1,R,BLOCK);
+    tick(g,7*F.hz,0,LIGHT|JUMP);
+    assert.equal(q.hp,hp-26);
+    assert.equal(p.dealt,26);
+    if(hp===56){assert.equal(g.scene,null);continue;}
+    assert.ok(g.scene.finish);
+    tick(g,58);
+    assert.ok(g.ash);
+    assert.equal(q.hp,0);
+    tick(g,g.end);
+    assert.equal(g.players[0].dealt,hp);
+    assert.equal(g.ash,null);
+  }
+});
+
+test("Check Engine requires 60 stamina, slower regeneration for Dronov",()=>{
+  const g=match(20,0),[p,q]=g.players;
+  p.energy=59;tick(g,1,E);assert.ok(!q.effects.check);
+  tick(g,5);tick(g,1,E);
+  assert.ok(q.effects.check && p.energy<2);
+  q.energy=p.energy;tick(g,24);assert.ok(p.energy<q.energy);
 });

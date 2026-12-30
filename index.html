@@ -22,7 +22,7 @@
         <div id="grid"></div>
         <nav>
           <button class="on">ПРОТИВ ИИ</button><button>ВДВОЁМ</button
-          ><button>ПО СЕТИ</button>
+          ><button>ПО СЕТИ</button><button id="cup" disabled>ТУРНИР</button>
         </nav>
         <div id="option">
           <button id="prev">❮</button>
@@ -48,6 +48,7 @@
     <header>
       <button id="home"><i>///</i> UFC GIDA</button>
       <div>
+        <button id="leaders">ЛИДЕРЫ</button>
         <button id="sound" title="Звук" aria-label="Звук">
           <svg viewBox="0 0 24 24">
             <path d="M3 9h4l5-5v16l-5-5H3z" fill="currentColor" />
@@ -61,6 +62,12 @@
         </button>
       </div>
     </header>
+    <dialog id="rankings">
+      <form method="dialog"><button class="close" aria-label="Закрыть">×</button></form>
+      <h2>ТАБЛИЦА ЛИДЕРОВ</h2>
+      <table><thead><tr><th>№</th><th>Никнейм</th><th><button data-sort="wins">Победы онлайн</button></th><th><button data-sort="cups">Кубки</button></th><th><button data-sort="damage">Урон</button></th></tr></thead><tbody></tbody></table>
+      <p role="status"></p>
+    </dialog>
     <dialog id="arenaPicker" aria-labelledby="arenaHeading">
       <div class="arenaHead"><h2 id="arenaHeading">ВЫБОР АРЕНЫ</h2>
         <button id="arenaCancel" aria-label="Закрыть без выбора">×</button></div>
@@ -116,9 +123,10 @@
         <tr><td>Перекур Полехиной</td><td>Удерживать F</td><td>Num 8</td></tr>
       </table>
       <p>S + ↑ — апперкот. S + ↓ — подсечка. W + D или W + A, затем → на спуске — удар ногой в голову. Направление можно удерживать. Присед + блок защищает от низких ударов. Захват и атакующие ульты пробивают блок.</p>
+      <p>Серии рук — ← ← ← ←, ↑ ↑ ↑ ↑, ← ← ↑ ↑ или ← ← ← ← ↑ ↑. Нажимай в ритм попаданий. После апперкота жми W, затем ← ↑ → в воздухе. Двойное направление — рывок. Shift + E — подлёт, Shift + Q — исчезновение за одно оранжевое деление. Пробел + ↑ — заряд. Пробел + R при HP ≤ 30 — всплеск. Пробел перед ударом — точный блок.</p>
       <p>Жёлтая шкала — стамина. Бег, спецприёмы и удары по защите расходуют её. Отпусти блок для восстановления. После пробоя нужно 24 ед.</p>
       <p>Фиолетовая шкала — ульта. Чередуй разные удары в комбо. У Максимова BMW приезжает автоматически. В покое и блоке заряд растёт втрое быстрее. Урон +50% на 10 с. Морозов хватает вблизи, S + R — конь, который кусает вблизи (3 HP раз в 2 с). У Вальяникова S + R — гигант. На втором игроке это K + Num 9.</p>
-      <p>Полехина — Fold, СМС и перекур. Моисеев — чай, молния и кадило. Кузин — духи и случайное усиление на 5 с. Подосёнов зовёт Ромчика на 10 с.</p>
+      <p>Полехина — Fold, СМС и перекур. Моисеев — чай, молния и кадило. Кузин — случайные духи на 5 с каждые 10 с. Воротынск добивает при HP ниже 30. Дронов тратит 60 стамины на Check Engine. Подосёнов зовёт Ромчика на 10 с.</p>
       <p>После победы нажми E / Num 3 для добивания. Esc — пауза. По сети бой продолжается, пока открыто меню.</p>
     </dialog>
     <dialog id="popup">
@@ -137,6 +145,8 @@
   <script src="portraits.js"></script>
   <script src="art-roster.js"></script>
   <script src="art-makarov.js"></script>
+  <script src="art-steps.js"></script>
+  <script src="art-storm.js"></script>
   <script src="art-walk.js"></script>
   <script src="art-cow.js"></script>
   <script src="art-m5.js"></script>
@@ -144,6 +154,8 @@
   <script src="art-lav.js"></script>
   <script src="art-flight.js"></script>
   <script src="balance.js"></script>
+  <script src="night-strings.js"></script>
+  <script src="night-duel.js"></script>
   <script src="fight.js"></script>
   <script src="cast.js"></script>
   <script src="scenery.js"></script>

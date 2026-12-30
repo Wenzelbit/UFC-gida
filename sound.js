@@ -204,6 +204,8 @@ const FXAudio = (() => {
   }
   function play(e) {
     switch(e.kind) {
+      case "steel": boom();hiss(4900,750,.68,.24);pluck(780,190,.27,.2);break;
+      case "perfume": hiss(3200,8800,.42,.14);break;
       case "hit": case "impact": hit(e); break;
       case "break": shatter(); boom(0.07); break;
       case "slap": hiss(500,3500,0.14,0.34); break;

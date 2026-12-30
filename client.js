@@ -2,7 +2,7 @@ const $ = (s) => document.querySelector(s),
   all = (s) => [...document.querySelectorAll(s)];
 const ctx = $("#screen").getContext("2d");
 const heroes = all(".hero"),
-  tabs = all("nav button");
+  tabs = all("nav button:not(#cup)");
 const difficulty = ["ЛЁГКАЯ", "СРЕДНЯЯ", "СЛОЖНАЯ"];
 let mode = 0,
   level = 1,
@@ -671,8 +671,9 @@ function cycle(d) {
       ids[(ids.indexOf(side ? opponent : pick) + ids.length + d) % ids.length],
     );
 }
-Promise.all([...portraits, ...team, ride, artRoster, specialSheet,priestSheet,kuzinSheet,pazSheet,duoHeads,valyanikovSheet,makarovSheet,cowSheet,m5Sheet,duoCards,duoCombat,duoMoves,vehicleSheet,grabSheet,kwonSheet,stepSheet,...actionSheets].map(prepare)).then((images) => {
+Promise.all([...portraits, ...team, ride, artRoster, specialSheet,priestSheet,kuzinSheet,pazSheet,duoHeads,valyanikovSheet,makarovSheet,cowSheet,m5Sheet,duoCards,duoCombat,duoMoves,vehicleSheet,grabSheet,kwonSheet,stepSheet,...motionArt,...actionSheets].map(prepare)).then((images) => {
   actions.push(...images.splice(-actionSheets.length).map((sheet,i)=>splitSheet(sheet,layouts[i])));
+  const steps=images.splice(-motionArt.length);Storm.load(steps.shift());
   const cards=loadFighterArt(...images.splice(-7));
   M5.load(images.pop());
   const cow=images.pop();
@@ -688,10 +689,11 @@ Promise.all([...portraits, ...team, ride, artRoster, specialSheet,priestSheet,ku
   heads.push(...images.slice(0, 17),cut(faces,0,0,887,887),cut(faces,887,0,887,887));
   FXAudio.setKwon(Balance.toasts.map((_,i)=>`toast${i}.wav`));
   roster(images.slice(17),images.at(-1),athlete,cards);
+  walkFrame.load(steps);
   const atlas = images.at(-2);
   for (let j = 0; j < 4; j++)
     extras.push(cut(atlas, (j % 2) * 627, Math.floor(j / 2) * 627, 627, 627));
-  $("#start").disabled = false;
+  $("#cup").disabled = $("#start").disabled = false;
   update();
 }).catch((error) => {
   $("#start").textContent="ОШИБКА РЕСУРСОВ";
@@ -795,7 +797,7 @@ function pause() {
   paused = true;
   dialog(
     online ? "ВЫЙТИ ИЗ БОЯ?" : "ПАУЗА",
-    online
+    online?.cup ? "Выход засчитается как техническое поражение." : online
       ? "Сетевой матч продолжается. Выход игрока закроет комнату."
       : "Ночная смена",
     "ПРОДОЛЖИТЬ",
@@ -820,7 +822,7 @@ function send(again = false) {
     { method: "POST", headers: { "X-Player": token } },
   ).catch(() => {});
 }
-function network() {
+function network(tournament=false) {
   if (location.protocol === "file:")
     return dialog(
       "СЕТЕВАЯ ИГРА",
@@ -842,7 +844,13 @@ function network() {
   }
   token=null;
   window.Lobby.open({
-    pick,arena,
+    pick,arena,tournament,
+    onBracket(){
+      FXAudio.reset();popup.close();paused=false;
+      g=null;online=null;token=null;started=false;
+      keys=[0,0];taps=[0,0];menu.hidden=false;accent.hidden=true;
+      ctx.clearRect(0,0,960,540);
+    },
     onMatch({online: stream,seat: s,code: c,token: t,game}) {
       online=stream;seat=s;code=c;token=t;seq=0;
       taps=[0,0];keys=[0,0];
@@ -871,12 +879,16 @@ function start() {
   voice = (voice + 1) % 5;
 }
 $("#start").onclick = start;
+$("#cup").onclick=()=>{
+  mode=2;side=0;update();FXAudio.unlock();
+  network(true);
+};
 const maps = [
   "KeyA KeyD KeyW KeyS ArrowLeft ArrowUp ArrowRight ArrowDown Space ShiftLeft KeyQ KeyE KeyR KeyF",
   "KeyJ KeyL KeyI KeyK Numpad1 Numpad2 Numpad4 Numpad5 Numpad0 NumpadEnter Numpad6 Numpad3 Numpad9 Numpad8",
 ].map((m) => m.split(" "));
 function input(e) {
-  if (picker.open || window.Lobby?.active || guide.open || popup.open || e.altKey || e.ctrlKey || e.metaKey) return;
+  if ($("#rankings").open || picker.open || window.Lobby?.active || guide.open || popup.open || e.altKey || e.ctrlKey || e.metaKey) return;
   let down = e.type === "keydown";
   if (!g) {
     if (down && !e.repeat) {
@@ -1174,13 +1186,13 @@ function spriteBody(p, i) {
   c.scale(p.dir, 1);
   if(walk){
     if(g.ids[0]===g.ids[1] && i)c.filter="hue-rotate(135deg)";
-    const {frame,feet,x:stepX,y:stepY}=walkFrame(p);
+    const {frame,shoes,x:stepX,y:stepY}=walkFrame(p);
     c.imageSmoothingEnabled=false;
     const scale=p.big?1.52:1;
     c.scale(scale,scale);
     if(p.id===10)c.scale(1.24,1.18);
     c.drawImage(frame,-frame.width/2,-frame.height);
-    if(p.id===1)trainers(p,0,-w/2,-220,w,220,img,0,feet);
+    if(shoes)shoes.forEach(([x,y],j)=>{c.save();c.translate(x,y);c.scale(p.dir,1);label(j?"codex":"Claude",0,0,10);c.restore()});
     if(p.censer && c===ctx){
       c.translate(stepX,stepY);
       if(g.players.some(a=>a.judgment))gold.push([c.getTransform(),[p,img,-w/2,-220,w,220]]);
@@ -1201,7 +1213,7 @@ function spriteBody(p, i) {
   else if (p.walk && !p.y)
     c.translate(0, -Math.abs(Math.sin(g.tick * 0.33)) * 7);
   else if (!active && !p.effects.ice) c.translate(0, Math.sin(g.tick * 0.12) * 2);
-  if(p.attack==="air" && active && !p.horse && !p.small){
+  if(["spike","air"].includes(p.attack) && active && !p.horse && !p.small){
     c.translate(0,-106);
     c.rotate(p.dy<0 ? .74 : .53);
     c.translate(0,106);
@@ -1352,7 +1364,7 @@ function hud() {
       rect(i?x+381-w:x,y,w,Math.min(3,h*.3),"#fff5");
     }
     const who=online?(seat===i?"ВЫ":"P"+(i+1)):!mode&&i?"ИИ":"P"+(i+1);
-    text(Fight.names[p.id]+"  /  "+who,62,18);
+    text(Fight.names[p.id]+"  /  "+(online?.names?.[i]||who),62,online?.names?14:18);
     for(let j=0;j<2;j++)label("◆",(i?550:410)+(i?1:-1)*21*j,60,17,j<g.wins[i]?"#ffcd42":"#655b70");
     bar(67,18,p.hp/Balance.stats.baseHP,col);
     text(Math.ceil(p.hp)+" HP"+(p.horse?"   КОНЬ +"+Math.ceil(p.horse):""),81,13,"white",7);
@@ -1372,6 +1384,14 @@ function hud() {
       rect(i?540:420-span,138,span,3,"#ffc043");
     }
     const buffs=[];
+    for(let j=0;j<3;j++){
+      const left=i?916-(j+1)*28:44+j*28;
+      rect(left,138,25,3,"#463228");
+      const w=25*Math.max(0,Math.min(1,g.power[i]/100-j));
+      rect(i?left+25-w:left,138,w,3,"#ff9356");
+    }
+    if(g.spark[i])buffs.push("ВСПЛЕСК");
+    if(p.id===18 && !p.buffTime)buffs.push("ДУХИ ЧЕРЕЗ "+Math.ceil(10-p.fragrance/Fight.hz)+" С");
     if(p.effects.flight)buffs.push("ПОЛЁТ  "+Math.ceil(p.effects.flight/Fight.hz)+" С");
     if(p.grove && p.hp<Balance.stats.baseHP)buffs.push("БЕРЁЗЫ  +3 HP/С");
     if(p.effects.check)buffs.push("CHECK ENGINE  "+Math.ceil(p.effects.check/Fight.hz)+" С");
@@ -1393,7 +1413,7 @@ function hud() {
     for (let j=0;j<Math.min(4,buffs.length);j+=2)
       text(buffs.slice(j,j+2).join("   •   "),155+j*8,13,"#fff2a1");
     const n=g.notices[i];
-    if (!p.buffTime && n && !g.end && g.tick-n.tick<n.ticks && !g.intro) {
+    if (!p.buffTime && n && (n.tick!==g.banners[i]?.tick || p.effects.hide) && !g.end && g.tick-n.tick<n.ticks && !g.intro) {
       const dy=Math.max(0,10-(g.tick-n.tick));
       c.save();c.globalAlpha=Math.min(1,(n.ticks-g.tick+n.tick)/12);
       const sms=p.effects.hide;
@@ -1425,6 +1445,9 @@ function render() {
   gold=[]; FXAudio.update();
   c.clearRect(0, 0, 960, 540);
   c.save();
+  if(g.scene?.kind==="vorotynsk" || g.ash){
+    Storm.paint(g.scene||g.ash);c.restore();hud();Storm.banner();return;
+  }
   drawScenery(c,g.arena,g.tick,g.end>0 || (g.fx?.heavy && g.tick-g.fx.tick<65));
   g.players.forEach((p,i)=>{if(p.m5)M5.draw(c,p.m5,i)});
   if (g.freeze) c.translate(Math.sin(g.tick * 4) * 4, Math.cos(g.tick * 3) * 3);
@@ -1610,7 +1633,7 @@ function render() {
     }
   }
   g.players.forEach(scentCard);
-  judgment();
+  judgment();Storm.banner();
 }
 let then = performance.now(),
   acc = 0;
@@ -1650,3 +1673,28 @@ function loop(now) {
   requestAnimationFrame(loop);
 }
 requestAnimationFrame(loop);
+
+$("#leaders").onclick=async()=>{
+  if(g)return;
+  const panel=$("#rankings"),body=panel.querySelector("tbody"),note=panel.querySelector("p");
+  body.replaceChildren();
+  panel.showModal();
+  note.textContent="Загрузка…";
+  try{
+    const response=await fetch("/leaders",{cache:"no-store"});
+    const rows=await response.json();
+    note.textContent=rows.length?"Кубки — победы в турнирах. Сетевые бои включают турнирные.":"Пока нет завершённых матчей.";
+    const buttons=panel.querySelectorAll("[data-sort]");
+    for(const button of buttons)button.onclick=()=>{
+      for(const b of buttons)b.classList.toggle("on",b===button);
+      const key=button.dataset.sort;
+      rows.sort((a,b)=>b[key]-a[key]||a.nick.localeCompare(b.nick,"ru"));
+      body.replaceChildren();
+      rows.forEach((r,i)=>{
+        const tr=body.insertRow();
+        for(const v of [i+1,r.nick,r.wins,r.cups,Math.round(r.damage)])tr.insertCell().textContent=v;
+      });
+    };
+    buttons[0].click();
+  }catch{note.textContent="Открой игру через сервер UFC GIDA, чтобы увидеть рейтинг.";}
+};

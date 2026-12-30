@@ -333,3 +333,44 @@
 #lobby[data-arena="5"] #net-quick { background-image:url(terrace.png) }
 #lobby[data-arena="6"] #net-quick {background-image:url(theatre.png)}
 #lobby[data-arena="7"] #net-quick {background-image:url(mist.png)}
+
+#menu nav #cup {color:#ffd26e;background:linear-gradient(#662413,#37100b)}
+#menu nav #cup:hover {background:#91280f}
+#lobby.cup-mode {
+  --line:#774633;
+  width:min(94vw,990px);
+  background:radial-gradient(ellipse at 42% 0%,#501710,transparent 70%),#170706;
+  border:3px double #dc9a49;
+}
+#lobby.cup-mode .net-head {border-color:#834528;background:#140504bf}
+#lobby.cup-mode h2 {font: bold 1.65em Georgia,serif;color:#ffdc95;letter-spacing:.07em}
+#lobby.cup-mode button:not(.net-go) {background:#37120b;color:#ffdeaa}
+#net-cup,#net-board {padding:1.35em;display:grid;gap:1em}
+#net-cup h3,#net-board h3,#net-board strong {color:#ffce71}
+#net-cup p,#net-choice,#net-progress {color:#e0bfaa;font-size:.9em}
+#net-cup input {margin-left:.5em}
+#net-cup #net-pin {width:100%;margin:0;letter-spacing:.22em;text-align:center}
+.cup-forms {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,255px),1fr));gap:1em}
+.cup-forms section {display:grid;gap:1em;padding:1.25em;border:1px solid #99512e;background:#100707a6}
+#cup-sizes {display:flex;gap:.45em}
+#cup-sizes label {flex:1;cursor:pointer;text-align:center;padding:.5em;border:1px solid #784c37}
+#cup-sizes label:has(:checked) {background:#7d2413;color:#ffdd90;border-color:#ffc666}
+#cup-sizes input {accent-color:#ffc666;margin:0 .4em 0 0}
+#net-cups .net-row {border-top:1px solid #68331f;padding:.45em 0}
+#net-cups button,#net-exit,#net-choice {margin-left:auto}
+#net-key {letter-spacing:.12em;font-size:1.25em}
+#net-tree {display:flex;gap:1.55em;overflow:auto;max-height:62dvh;font-size:.86em}
+#net-tree section {flex:1;min-width:13em;display:flex;flex-direction:column}
+#net-tree h4 {text-transform:uppercase;letter-spacing:.09em;color:#e5b678;margin:0 0 .6em;text-align:center}
+#net-tree section>div {display:grid;grid-auto-rows:1fr;gap:.55em;flex:1}
+#net-tree article {align-self:center;position:relative;background:#1a0807;border:1px solid #855032}
+#net-tree article.fighting {border-color:#eeac55}
+#net-tree section+section article:before {content:"";position:absolute;top:50%;right:100%;width:1.55em;height:1px;background:#a45d33}
+#net-tree article>div,#net-tree .cup-roster>div {display:flex;justify-content:space-between;align-items:center;padding:.38em .6em;overflow-wrap:anywhere;gap:.3em}
+#net-tree article>div+div {border-top:1px solid #5b3325}
+#net-tree .mine {background:#632012;box-shadow:inset 3px 0 #ffc960}
+#net-tree .won,#net-tree b {color:#ffcb60}
+#net-tree section.cup-roster {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,245px),1fr));gap:.5em}
+#net-tree .cup-roster>div {border:1px solid #82442b;padding:.75em}
+#net-tree .cup-roster b {font-weight:normal;font-size:.88em}
+#lobby #net-cup {width:100%}

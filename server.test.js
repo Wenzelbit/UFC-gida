@@ -207,3 +207,60 @@ test("abandoned fight closes even if both tabs remain open; a spectator cannot k
     assert.match((await c.until(m => m.error)).error, /бездействия/);
   assert.deepEqual(await directory(), { rooms: [], queue: 0 });
 });
+
+for(const size of [4,8,16])test("LAN cup of "+size+" advances every winner to a single final",timeout,async t=>{
+  const fight={...Fight,step(g){g.wins=[0,2];g.winner=1;g.done=true;}};
+  const {stream,get,directory}=await fixture(t,{fight,cupDelay:20});
+  const first=await stream(0,"cup",{size,nick:"Player 0"});
+  const {cup}=await first.until(m=>m.cup);
+  const clients=[first];
+  assert.equal((await (await get("/cups")).json())[0].count,1);
+  for(let i=1;i<size;i++)clients.push(await stream(i,"cup",{code:cup.code,nick:"Player "+i}));
+  const board=(await first.until(m=>m.cup?.champion!=null)).cup;
+  assert.equal(board.rounds.length,Math.log2(size));
+  assert.equal(board.rounds.flat().length,size-1);
+  assert.equal(new Set(board.rounds[0].flatMap(m=>m.pair)).size,size);
+  for(const [j,round] of board.rounds.entries()){
+    if(j)assert.deepEqual(round.flatMap(m=>m.pair),board.rounds[j-1].map(m=>m.winner));
+    for(const m of round)assert.equal(m.winner,m.pair[1]);
+  }
+  assert.equal(board.champion,board.rounds.at(-1)[0].winner);
+  const scores=await (await get("/leaders")).json();
+  assert.equal(scores.find(r=>r.cups===1).nick,board.players[board.champion].name);
+  assert.equal(scores.reduce((n,r)=>n+r.wins,0),size-1);
+  assert.deepEqual((await directory()).rooms,[]);
+  assert.deepEqual(await (await get("/cups")).json(),[]);
+});
+test("cup rejects duplicates, releases vacancies and awards a walkover on disconnect",timeout,async t=>{
+  const {stream,post}=await fixture(t,{cupDelay:20});
+  const a=await stream(1,"cup",{size:4,nick:"Вадим"});
+  const {code}=(await a.until(m=>m.cup)).cup;
+  assert.match((await stream(2,"cup",{code,nick:"вадим"})).error,/занято/);
+  const b=await stream(2,"cup",{code,nick:"Б"});
+  await post("/leave",b.token);
+  const players=[a];
+  for(let n=3;n<=5;n++)players.push(await stream(n,"cup",{code,nick:"П"+n}));
+  const {cup}=await a.until(m=>m.cup?.rounds.length);
+  const pair=cup.rounds[0].find(m=>m.pair.includes(0)).pair;
+  const rival=players[pair.find(i=>i!==0)];
+  await a.nextGame();
+  await post("/leave",rival.token);
+  const status=await a.until(m=>m.cup?.rounds[0].some(b=>b.forfeit));
+  assert.equal(status.cup.rounds[0].find(b=>b.forfeit).winner,0);
+});
+
+test("LAN ranking stores only completed player results and survives restart",timeout,async t=>{
+  const fs=require("node:fs");
+  const dir=fs.mkdtempSync(require("node:os").tmpdir()+"/gida-");
+  const scoresFile=dir+"/scores.json";
+  t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
+  const fight={...Fight,step(g){g.players[1].dealt=99.5;g.winner=1;g.done=true;}};
+  const {stream}=await fixture(t,{fight,scoresFile});
+  const a=await stream(0,"create",{nick:"Ира"});
+  await stream(1,"join",{code:a.code,nick:"Вова"});
+  await a.nextGame(g=>g.done);
+  const {get}=await fixture(t,{scoresFile});
+  assert.deepEqual(await (await get("/leaders")).json(),[
+    {nick:"Ира",wins:0,cups:0,damage:0},{nick:"Вова",wins:1,cups:0,damage:99.5}
+  ]);
+});

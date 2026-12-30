@@ -68,6 +68,8 @@ test("energy follows damage, holding guard cannot restore it, then break and re-
 });
 test("full-second idle meter is small; whiffs do not grant hit credit",()=>{
   const a=setup(0,1,500),b=setup(0,1,500);
+  // The new jab advances a step. Keep the target beyond the last lunge.
+  for(const g of [a,b]){g.players[0].x=70;g.players[1].x=890;}
   tick(a,720);
   for(let i=0;i<24;i++) {tick(b,1,16);tick(b,29);}
   assert.equal(a.players[0].meter,b.players[0].meter);

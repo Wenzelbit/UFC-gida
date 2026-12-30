@@ -1,8 +1,13 @@
 // Same fixed-step simulation in the browser and the authoritative LAN host.
 const Fight = (() => {
   const B = typeof module !== "undefined" ? require("./balance") : Balance;
+  const Strings=typeof module!=="undefined"?require("./night-strings"):NightStrings;
+  const Duel=(typeof module!=="undefined"?require("./night-duel"):createDuel)(B,{
+    emit,notice,apply,heal,spend,funded,inside:x=>inside(x),explain,cancelMotion
+  });
   const {hz, names, skills, titles, ult, moves, costs, chaos, duration: D, stats: S, meter: M, guard: G} = B;
-  const jackson = 0, kicks = ["kick", "low", "sweep", "air", "dash"];
+  const jackson = 0, kicks = ["kick", "low", "sweep", "air", "spike", "dash"];
+  const aerial = ["air","airLight","airMedium","spike"], L=B.links;
   const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
   const inside = x => clamp(x, 66, 894);
   const close = (p, q) => Math.abs(q.x - p.x);
@@ -28,13 +33,21 @@ const Fight = (() => {
     g.players = g.ids.map((id,i) => ({
       id, x:i ? 701 : 259, y:0, dx:0, dy:0, dir:i ? -1 : 1,
       tea:0,prayer:0,judgment:0,bolt:0,censer:false,poison:0,buff:"",buffTime:0,scent:-1,
-      hp:S.baseHP, horse:0, small:false, big:0, stretch:0, flash:0, roar:0,
+      blue:0,wounded:-100,buffer:0,fragrance:0,dealt:saved?.[i].dealt??0,hp:S.baseHP, horse:0, small:false, big:0, stretch:0, flash:0, roar:0,
       energy:S.maxEnergy, cooldown:0, stride:0, footwork:0, stun:0, attack:"", age:0, hit:false,
       guard:false, duck:false, walk:0, prev:0, combo:0, chain:0, commands:[], jumpBuffer:0,
+      edges:[],inputs:[],physical:0,guardAt:-100,kickAt:-100,precise:-100,perfectAt:-100,
+      fly:0,flyUsed:false,lock:0,pushOff:0,pushLock:0,broken:false,control:0,series:null,
+      gait:0, sprint:false, runTravel:0, rest:0,
+      landing:0, follow:0, chase:0, airStage:0, spin:0, spiked:false,
+      dashLeft:0,dashDir:0,tapDir:0,tapTicks:0,tapSide:0,attackId:0,contact:null,
+      chased:false,bounced:false,wallFlight:false,finishWindow:0,wallAim:false,gap:false,
       meter:id===7 ? 0 : saved?.[i].meter ?? M.start, anger:0, m5:0,
       effects:{}, trails:[], smoking:false, smokeLeft:S.smokeCap, demonUsed:false,
       manaLock:false, hurtTicks:0, repeats:0, lastChaos:saved?.[i].lastChaos ?? -1,
     }));
+    Duel.reset(g);
+    g.clock=0;g.ash=null;g.banners=[];
     Object.assign(g,{cars:[], time:S.round, intro:S.introTicks+(g.number===1 && g.ids.includes(18)?S.busTicks:0), freeze:0, end:0,
       shots:[], splats:[], fx:null, events:[], notices:[null,null], scene:null,
       departed:false, finish:false, winner:-1, used:[false,false]});
@@ -61,7 +74,7 @@ const Fight = (() => {
     if (ready(p) && free(p) && !(p.prev&4096) && (!enemy.effects.hide || (p.id===16 && enemy.hp<30))
       && (p.id!==8 || d<=S.handshakeRange) && (p.id!==11 || p.hp<=60)
       && (![6,8].includes(p.id) || canPair(enemy))) return 4096;
-    if (p.id===20 && !p.cooldown && p.energy>=20 && free(p))return 2048;
+    if (p.id===20 && !p.cooldown && p.energy>=cost(p)[0] && free(p))return 2048;
     if (p.id===19 && !p.cooldown && d>325 && free(p)) return 2048;
     if (p.id===11 && p.hp<48 && p.energy>30 && d>370 && !g.shots.length && p.smokeLeft>0) return 8192;
     if (brain.wait>0 && brain.wait--) return brain.keys & (1|2|8|256|512);
@@ -101,6 +114,7 @@ const Fight = (() => {
   function pay(g,i) {
     const p=g.players[i], l=p.loan;
     const amount=l.remaining===1?l.debt:l.installment;
+    g.players[1-i].dealt+=Math.min(p.hp,amount);
     p.hp=Math.max(0,p.hp-amount);
     l.debt-=amount; l.remaining--;
     emit(g,"payment",i);
@@ -128,6 +142,13 @@ const Fight = (() => {
     if (p.bolt) p.bolt--;
     if (p.judgment) p.judgment--;
     if (p.buffTime && !--p.buffTime) p.buff="";
+    if(p.id===18 && ++p.fragrance===10*hz){
+      p.fragrance=0;
+      p.scent=rnd(g,B.scents.length);
+      p.buff=B.scents[p.scent].key;p.buffTime=5*hz;
+      if(p.buff==="energy")p.energy=S.maxEnergy;
+      emit(g,"perfume",i);
+    }
     if (p.tea && --p.tea%(hz/2)===0 && p.hp) heal(p,1);
     if (p.poison && --p.poison%hz===0 && !e.hide && !p.small)
       loseHP(q,p,2*(q.effects.weak?S.resist:1)*(e.demon?S.resist:1));
@@ -300,7 +321,7 @@ const Fight = (() => {
     return !car.back || car.x>=-30;
   }
   const height = p => p.small?101:p.duck||p.effects.quad?138:p.big?323:p.id===10?263:222;
-  function free(p) {return !p.roll && !p.minis && !p.prayer && !p.stun && !p.attack && !p.y && !p.effects.hide && !p.effects.summon && !p.effects.burst && !p.effects.cow;}
+  function free(p) {return !p.lock && !p.dashLeft && !p.evadeRoll && !p.spin && !p.roll && !p.minis && !p.prayer && !p.stun && !p.attack && !p.y && !p.effects.hide && !p.effects.summon && !p.effects.burst && !p.effects.cow;}
   function canPair(q) {return !q.roll && !q.minis && !q.prayer && !q.y && !q.effects.breakFree && !q.effects.summon && !q.effects.cow && !q.effects.burst;}
   function superMove(g,i,k,hits) {
     const p=g.players[i],q=g.players[1-i];
@@ -317,6 +338,7 @@ const Fight = (() => {
     const name=trunk?"КАБАН":alt?(p.id===8?"Конь":"Гигант"):ult[p.id];
     p.meter=0;g.used[i]=true;apply(p,"ultLock",M.lock);
     p.dir=q.x>=p.x?1:-1; p.smoking=false; p.guard=p.duck=false;p.commands.length=p.jumpBuffer=0;
+    forget(p);g.banners[i]={tick:g.tick,name};
     notice(g,i,name,true,p.id===11?D.hide:86); emit(g,"ultimate",i,{name});
     if(trunk){
       g.scene={kind:"trunk",owner:i,age:0,duration:D.trunk};
@@ -379,8 +401,13 @@ const Fight = (() => {
       case 17:
         p.prayer=hz; p.judgment=3*hz; p.walk=p.commands.length=p.jumpBuffer=0; p.duck=p.guard=false; break;
       case 18:
-        p.scent=rnd(g,B.scents.length); p.buff=B.scents[p.scent].key; p.buffTime=5*hz;
-        if (p.buff==="energy") p.energy=S.maxEnergy;
+        g.scene={kind:"vorotynsk",owner:i,age:0,duration:2*hz+5*hz};
+        g.shots=[];g.cars=[];g.fx=null;
+        if(q.guard)breakGuard(g,1-i);
+        for(const v of g.players){
+          forget(v);cancelMotion(v);v.attack="";v.y=v.dy=v.dx=v.walk=0;v.guard=false;
+        }
+        p.x=i?635:325;q.x=i?470:490;p.dir=i?-1:1;q.dir=-p.dir;
         break;
       case 16:apply(p,"burst");emit(g,"burst",i);break;
     }
@@ -388,11 +415,32 @@ const Fight = (() => {
   function sequence(g) {
     const s=g.scene,i=s.owner,p=g.players[i],q=g.players[1-i];
     s.age++;
+    if(s.kind==="vorotynsk"){
+      if(s.age===52)emit(g,"steel",i);
+      const t=s.age-2*hz;
+      if(s.finish){
+        if(s.age-s.finish===58){
+          p.dealt+=q.hp+q.horse;q.hp=q.horse=0;g.ash=s;g.departed=true;g.scene=null;
+        }
+        return;
+      }
+      const meteor=t===120||t===300;
+      const damage=t===-36?6:meteor?5:t>=0 && t<5*hz && t%36===0?1:0;
+      if(damage){
+        loseHP(p,q,Math.min(damage,Math.max(0,q.hp+q.horse-1)));
+        emit(g,"hit",i,{attack:meteor?"meteor":"kick",damage,x:q.x,y:80,blocked:false});
+      }
+      if(t>=5*hz){
+        if(q.hp<30){s.finish=s.age;emit(g,"perfume",i);}
+        else g.scene=null;
+      }
+      return;
+    }
     if(s.kind==="trunk"){
       if(s.age===148)emit(g,"trunkClose",i);
       if(s.age===212)emit(g,"driveOff",i);
       if(s.age===s.duration){
-        q.hp=q.horse=0;g.departed=true;g.scene=null;
+        p.dealt+=q.hp+q.horse;q.hp=q.horse=0;g.departed=true;g.scene=null;
       }
       return;
     }
@@ -411,76 +459,285 @@ const Fight = (() => {
     if (dance) apply(q,"confused");
     else emit(g,"slam",i,{x:q.x,y:20});
   }
+  // Match edges are sampled even while actors are frozen. Store modifiers with
+  // each edge so a released down key cannot turn an uppercut into a punch.
+  function forget(p) {
+    p.string=p.route="";p.transfer=null;p.airQueue=0;
+    p.edges=[];p.inputs=[];p.intent=null;
+    p.motion=p.forward=p.tapTicks=p.buffer=p.cmd=0;
+    p.precise=p.kickAt=p.guardAt=-100;
+    p.reserveHold=null;
+  }
+  function release(g,i) {
+    const p=g.players[i];forget(p);p.prev=p.physical=p.pressed=p.released=0;
+  }
+  function controls(g,p,value) {
+    const raw=value&16383, last=p.physical||0;
+    p.physical=raw;p.released=last&~raw;
+    let k=remap(p,raw),edge=remap(p,raw&~last);
+    if((k&3)===3){k&=~3;edge&=~3;p.tapTicks=0;}
+    if(edge) {
+      p.edges.push([edge,k,g.tick,g.clock]);
+      if(p.edges.length>L.edgeCap)p.edges.shift();
+    }
+    if(g.freeze)return k;
+    const event=p.edges.shift();
+    p.pressed=event?.[0]||0;
+    p.edgeTick=event?.[2]??g.tick;
+    p.edgeTime=event?.[3]??g.clock;
+    p.prev=k;
+    return event?event[1]:k;
+  }
+  function explain(g,p,name,reason="",price=0) {
+    if(g.lab)p.trace={tick:g.tick,time:g.clock,name,reason,price,edge:p.edgeTick};
+  }
+  const grounded=["jab","body","upper","kick","low","sweep"];
+  function decode(p,cmd) {
+    if(p.y||p.dy){
+      if(cmd&16){
+        if(p.airStage===2&&p.attack==="airMedium")return "spike";
+        if(p.airStage===2&&p.attack==="airLight")return "airMedium";
+        return "airLight";
+      }
+      if(cmd&32)return "airMedium";
+      return (cmd&64)&&p.airStage===2?"spike":"air";
+    }
+    return cmd&2048?"special":cmd&1024?"throw":cmd&48?(cmd&8?"upper":cmd&16?"jab":"body"):cmd&64?"kick":cmd&8?"sweep":"low";
+  }
+  function windows(p) {
+    const c=p.contact;
+    if(!p.attack || !c || c.id!==p.attackId || !["block","clean"].includes(c.outcome))return {};
+    return L[c.outcome][p.attack]||{};
+  }
+  function buffer(g,p,k,press) {
+    if(p.motionSide!==p.dir || p.y || p.dy || press&4)p.motion=p.forward=0;
+    if(press&8 && !p.y && !p.dy){p.motion=18;p.motionSide=p.dir;}
+    if(p.motion>0){
+      p.motion--;
+      if(press&(p.dir===1?2:1)){p.forward=12;p.motion=0;}
+    }
+    if(p.forward>0)p.forward--;
+    const button=p.forward && press&48 && !p.y && !p.dy?2048:press&(16|32|64|128|1024|2048);
+    if(button) {
+      p.motion=p.forward=0;
+      const cmd=button|(k&11);
+      p.inputs.push({cmd,time:g.clock,tick:p.edgeTick});
+      if(p.inputs.length>L.buffer)p.inputs.shift();
+      explain(g,p,decode(p,cmd),"В буфере");
+    }
+    while(p.inputs.length && g.clock-p.inputs[0].time>=L.buffer) {
+      // A repeated tap during wind-up can wait for this specific hit.
+      if(p.inputs[0].cmd&64 && ["jab","body"].includes(p.attack) && p.age<=moves[p.attack][1]+3)break;
+      if(Strings.pending(p,p.inputs[0].cmd)&&p.age<=B.motion(p.attack).last+4)break;
+      if(p.airStage&&p.inputs[0].cmd&16&&["airLight","airMedium"].includes(p.attack)&&p.age<=10)break;
+      const entry=p.inputs.shift();explain(g,p,decode(p,entry.cmd),"Окно закрыто");
+    }
+  }
   function inputAttack(g,i,k,press) {
     const p=g.players[i],q=g.players[1-i];
-    // Down, forward, light/strong punch also activates a special.
-    if (press&8) p.motion=18;
-    if (p.motion>0) {
-      p.motion--;
-      if (press&(p.dir===1?2:1)) {p.forward=12;p.motion=0;}
+    if(p.attack && ++p.age>=moves[p.attack][2]){
+      p.attack="";p.route=p.string="";p.contact=null;p.transfer=null;p.airQueue=0;p.advance=null;p.finishWindow=p.airStage=0;
     }
-    if (p.forward>0) p.forward--;
-    // Keep distinct attacks pressed during recovery, including a chord
-    // sampled in one network tick. A held key alone never repeats a move.
-    const queue=p.commands;
-    while(queue.length && queue[0].until<g.tick)queue.shift();
-    const specialPressed=(p.forward && (press&48)) || (press&2048);
-    if(specialPressed)p.forward=0;
-    for(const bit of specialPressed?[2048]:[1024,16,32,64,128]){
-      if(!specialPressed && !(press&bit))continue;
-      if(queue.length<3)queue.push({cmd:bit|(k&8),until:g.tick+16+queue.length*12});
+    if(p.airStage&&p.airQueue){
+      while(p.airQueue>0){p.inputs.push({cmd:16,time:g.clock,tick:g.tick});p.airQueue--;}
     }
-    if (p.attack) {
-      p.age++;
-      if (p.age>=moves[p.attack][2] || (p.hit && queue.length && p.age>=moves[p.attack][1]+3
-        && ["jab","body"].includes(p.attack) && p.combo<4)) p.attack="";
-    }
-    if (p.attack || p.guard || !queue.length) return;
-    const {cmd}=queue.shift();
-    if (p.y || p.dy) p.attack="air";
-    else if (cmd&2048) {
-      const [price,cooldown]=cost(p);
-      if (p.energy<price || p.cooldown) {
-        if (!p.cooldown) notice(g,i,"Нужно "+price+" энергии",false,42);
-        return;
+    buffer(g,p,k,press);
+    if(!p.inputs.length || p.guard || p.lock || p.fly>L.fly.travel.length-L.fly.cancel)return;
+    const entry=p.inputs[0],cmd=entry.cmd, from=p.attack;
+    let name=decode(p,cmd), auto=false;
+    const confirmed=p.contact?.id===p.attackId && p.contact.outcome==="clean";
+    const dt=p.age-(p.contact?.age??p.age),simple=g.simple?.[i];
+    const path=Strings.pending(p,cmd);
+    if(path){
+      // Misses and blocks may continue choreography, never the damage count.
+      // Let the entire live hitbox finish before cancelling a whiff.
+      const beat=p.age-(p.contact?.age??B.motion(from).last);
+      if(beat<(confirmed?3:p.contact?5:1))return;
+      if(beat>11){p.inputs.shift();return;}
+      name=Strings.next(p.id,path,simple);
+      auto=!!simple || (path!=="LL" && path!=="LLH");
+    }else if(p.series?.stringEnd)return;
+    else if(g.simple?.[i] && cmd&16 && !(cmd&8) && !p.y && from) {
+      if(!confirmed || !["jab","body"].includes(from)){
+        if(p.hit)p.inputs.shift();return;
       }
+      name=from==="jab"?"body":"kick";
+      if(close(p,q)>moves[name][3]+(name==="body"?16:0)){p.inputs.shift();return;}
+      auto=true;
+    }
+    let route=windows(p)[name];
+    if(p.series?.route&&route&&p.airStage)route=[3,12];
+    if(from && !path) {
+      const landingKick=name==="kick"&&p.wallReady&&!p.y;
+      if(!landingKick && (!route || dt<route[0] || dt>route[1]))return;
+      if((name==="jab" && p.repeatedJab) || (p.y && (!p.airStage || !q.stun)) ||
+          (name==="special" && !L.offensive.includes(special(p)))) {
+        p.inputs.shift();explain(g,p,name,"Переход закрыт");return;
+      }
+    }
+    p.inputs.shift();
+    let price=0;
+    if(name==="special") {
+      const [fee,cooldown]=cost(p);
+      if(!funded(p,fee)||p.cooldown) {
+        if(!p.cooldown)notice(g,i,"Нужно "+fee+" энергии",false,42);
+        explain(g,p,special(p),p.cooldown?"Перезарядка":"Энергия "+Math.floor(p.energy)+" / "+fee);return;
+      }
+      price=spend(p,fee);
       const skill=p.skill=special(p);
-      p.attack=skill==="random"?"toss":moves[skill]?skill:"fire";
+      name=skill==="random"?"toss":moves[skill]?skill:"fire";
       if (skill==="check"){
-        apply(q,"check");
+        apply(q,"check");forget(q);cancelMotion(q);q.pressed=0;
         q.attack="";q.commands.length=q.motion=q.forward=q.prayer=0;
         q.guard=q.smoking=false;
         emit(g,"engine",1-i);
       }
-      if (skill==="stretch") {p.stretch=D.stretch;emit(g,"stretch",i);}
-      if (skill==="teleport") {
+      if(skill==="stretch"){p.stretch=D.stretch;emit(g,"stretch",i);}
+      if(skill==="teleport"){
         const behind=-q.dir;
         p.origin=p.x;p.flash=24;q.turnDelay=18;
-        q.x=clamp(q.x,behind<0?166:66,behind>0?794:894);
+        q.x=clamp(q.x,S.left+(behind<0?100:0),S.right-(behind>0?100:0));
         p.x=q.x+behind*100;p.dir=-behind;emit(g,"teleport",i);
       }
-      if (skill==="whip" || skill==="laugh" || skill==="fold") emit(g,skill,i);
-      if(p.buff!=="energy") p.energy-=price;p.cooldown=p.cooldownFull=cooldown;
-      if (!g.notices[i]?.big || g.tick-g.notices[i].tick>60) notice(g,i,titles[skill],false,54);
-    } else {
-      p.attack=cmd&1024?"throw":cmd&16?(cmd&8?"upper":"jab"):cmd&32?(cmd&8?"upper":"body"):cmd&64?"kick":cmd&8?"sweep":"low";
-      if (p.id===6 && p.attack!=="throw") emit(g,"capoeira",i);
-      if (["jab","body","upper"].includes(p.attack)) {
+      if(["whip","laugh","fold"].includes(skill))emit(g,skill,i);
+      p.cooldown=p.cooldownFull=cooldown;
+      if(!g.notices[i]?.big || g.tick-g.notices[i].tick>60)notice(g,i,titles[skill],false,54);
+    }else{
+      p.skill="";
+      if(p.id===6 && name!=="throw")emit(g,"capoeira",i);
+      if(["jab","body","upper"].includes(name)){
         const signature={2:"moustache",3:"anime",7:"slap",13:"saber"}[p.id];
-        if (signature) emit(g,signature,i);
+        if(signature)emit(g,signature,i);
       }
     }
-    p.age=0;p.hit=false;p.walk=0;p.duck=p.attack==="sweep";
+    p.repeatedJab=from==="jab" && name==="jab";
+    p.wallAim=name==="spike" && !!(cmd&(p.dir===1?2:1));
+    p.advance=route?.[2]&&!path&&!auto?from:null;
+    p.assisted=auto;p.command=entry.tick;p.intent=null;p.linked=!!from;
+    p.attack=name;p.age=0;p.hit=false;p.walk=p.landing=p.tapTicks=p.fly=p.wallReady=0;p.duck=name==="sweep";
+    p.attackId++;p.contact=null;p.follow=p.finishWindow=0;
+    p.route=path||(!from&&!p.series&&!p.y&&!p.dy?Strings.button(cmd):"");
+    p.string=p.route;
+    p.stringId=p.attackId;
+    // Keep this cel track through recovery even if a block, release or miss
+    // invalidates the logical string. No hit permission is read from it.
+    p.strikeBeat=p.string.length||(from&&grounded.includes(name)?2:0);
+    if(aerial.includes(name))p.chase=0;
+    if(name==="spike")p.airStage=0;
+    explain(g,p,name,auto?"Простая серия":"",price);
+    if(auto)emit(g,"simple",i,{attack:name});
+  }
+  function funded(p,cost) {return p.buff==="energy" || p.energy>=cost;}
+  function spend(p,cost) {if(p.buff==="energy")return 0;p.energy-=cost;return cost;}
+  function cancelMotion(p) {
+    p.evadeRoll=p.clash=p.slide=0;
+    p.follow=p.chase=p.airStage=p.finishWindow=p.dashLeft=p.tapTicks=0;
+    p.softLand=p.wallFlight=p.spiked=false;p.lock=p.fly=p.wallReady=p.pushOff=0;p.advance=null;forget(p);
+    p.motion=p.forward=p.buffer=p.cmd=0;
+  }
+  function linked(p,link) {
+    return p.attack===link.from && p.contact?.id===p.attackId && p.contact.outcome===link.outcome;
+  }
+  function canFollow(p) {
+    return !!p.follow && linked(p,L.follow) && !p.chased && !p.horse && !p.big &&
+      p.id!==10 && !p.effects.ice && !p.stun && (p.energy>=L.follow.cost || p.buff==="energy");
+  }
+  function pursue(g,i,press) {
+    const p=g.players[i],q=g.players[1-i];
+    if (press&4 && canFollow(p) && q.stun && !q.effects.breakFree && q.hp) {
+      if(p.buff!=="energy")p.energy-=L.follow.cost;
+      const queued=p.edges;
+      cancelMotion(p);p.edges=queued;p.walk=0;p.chase=6;p.airStage=1;p.chased=p.flyUsed=true;
+      if(p.series)p.series.pursuit=true;
+      explain(g,p,"Подхват","",p.buff==="energy"?0:L.follow.cost);
+      p.attack="";p.dy=L.follow.dy;p.dx=L.follow.dx*p.dir;
+      emit(g,L.follow.next,i,{y:0,direction:p.dir});
+      return true;
+    }
+    if(press&4)explain(g,p,"Подхват",!funded(p,L.follow.cost)?"Энергия "+Math.floor(p.energy)+" / "+L.follow.cost:"Окно закрыто");
+    p.follow--;
+    return false;
+  }
+  function quickStep(g,i,k,press){
+    const p=g.players[i],q=g.players[1-i],dir=k&3;
+    if(p.tapTicks && (!--p.tapTicks || p.tapSide!==p.dir))p.tapDir=0;
+    if(dir===3 || k&512 || p.y || p.guard || p.attack || p.duck || (q.x-p.x)*p.dir<0)p.tapTicks=0;
+    if(!p.dashLeft && (press&3) && dir && free(p) && !(k&~3) && !p.motion && !p.forward && !p.guard){
+      const sign=dir===2?1:-1,s=sign===p.dir?L.step:L.back;
+      if(p.tapTicks && p.tapDir===dir && p.tapSide===p.dir && funded(p,s.cost)){
+        p.dashDir=sign;p.dashSide=p.dir;
+        p.dashLeft=s.travel.length;p.tapTicks=0;
+        const price=spend(p,s.cost);explain(g,p,"Шаг","",price);
+        emit(g,"quick",i,{direction:sign,y:0,price});
+      }else{p.tapDir=dir;p.tapTicks=L.step.double+1;p.tapSide=p.dir;}
+    }
+    if(!p.dashLeft)return false;
+    const s=p.dashDir===p.dashSide?L.step:L.back,age=s.travel.length-p.dashLeft;
+    if((age>=s.cancel && press&(240|1024|2048)) || (age>=s.block && k&256)){
+      p.dashLeft=0;return false;
+    }
+    const distance=s.travel[age],space=(q.x-p.x)*p.dashDir;
+    const real=space>0 && q.y<S.crossHeight && !q.effects.hide?Math.min(distance,Math.max(0,space-S.spacing)):distance;
+    p.walk=p.dashDir*real;p.guard=p.duck=p.smoking=false;p.x=inside(p.x+p.walk);
+    if(!(--p.dashLeft) || real<distance || p.x===S.left || p.x===S.right){
+      p.dashLeft=0;p.brake=5;emit(g,"brakeStep",i,{y:0,direction:p.dashDir});
+    }
+    return true;
+  }
+  function flight(g,i,k,press) {
+    const p=g.players[i],f=L.fly;
+    if(press&512 && k&3 && p.y>f.height && !p.attack && !p.flyUsed && !p.chase && !p.airStage &&
+        !p.big && !p.horse && p.id!==10 && funded(p,f.cost)){
+      p.flyUsed=true;p.fly=f.travel.length;p.flyDir=k&2?1:-1;
+      const apex=clamp(p.dy/S.gravity,0,7);
+      const lead=Math.max(0,p.dy*apex-S.gravity*apex*(apex-1)/2);
+      p.dy=clamp(p.dy,-f.limit,f.limit);
+      const price=spend(p,f.cost);
+      emit(g,"airDash",i,{direction:p.flyDir,price,lead});explain(g,p,"Рывок","",price);
+    }
+    if(p.fly)p.dx=p.flyDir*f.travel[f.travel.length-p.fly];
+    else if(p.flyUsed && !p.chased && !p.attack)p.dx=clamp(p.dx,-S.sprint,S.sprint)*.8+((k&2?1:0)-(k&1?1:0))*S.speed*.2;
+  }
+  function escape(p,q){
+    delete p.effects.stun;delete p.effects.ice;delete p.effects.pull;delete p.effects.tether;
+    p.stun=p.hurtTicks=p.dx=p.control=0;p.guard=p.knocked=false;
+    apply(p,"breakFree");cancelMotion(p);
+    q.series=null;q.follow=q.airStage=q.finishWindow=0;q.contact=null;q.inputs=[];
+    q.combo=q.chain=0;
+  }
+  function defense(g,i,k,press){
+    const p=g.players[i],q=g.players[1-i],e=p.effects,t=g.clock;
+    if(press&256){p.guardAt=p.edgeTime;p.precise=t;}
+    if(press&64)p.kickAt=p.edgeTime;
+    const burst=L.burst,c=L.push;
+    if(p.stun && press&320 && Math.abs(p.guardAt-p.kickAt)<=burst.tolerance &&
+        t-Math.min(p.guardAt,p.kickAt)<=burst.tolerance+1){
+      p.guardAt=p.kickAt=-100;
+      if(p.hp && !p.broken && !e.breakFree && !e.guardBreak && !p.blocked && !p.captive &&
+         p.control>=burst.after && funded(p,burst.cost)){
+        const price=spend(p,burst.cost);p.broken=true;
+        escape(p,q);p.pushOff=1;p.spin=4;
+        emit(g,"release",i,{price});explain(g,p,"Разрыв","",price);return true;
+      }
+      explain(g,p,"Разрыв",p.energy<burst.cost?"Нужно 60 энергии":"Выход закрыт");
+    }
+    if(press&1024 && k&256 && !(k&512) && p.stun && p.blocked) {
+      if(p.pushUntil>=t && p.guard && !e.guardBreak && !p.pushLock && close(p,q)<=c.range && funded(p,c.cost+1)){
+        const price=spend(p,c.cost);p.pushLock=c.lock;p.pushOff=1;p.dx=0;
+        emit(g,"repel",i,{price});explain(g,p,"Оттеснение","",price);
+      }else explain(g,p,"Оттеснение","Нет дистанции, окна или ресурса");
+    }
+    return false;
+  }
+  function separate(p,q) {
+    if(!p.pushOff)return;
+    const d=p.x<q.x?-1:1,step=L.push.travel[p.pushOff-1],px=p.x,qx=q.x;
+    p.x=inside(px+d*step/2);q.x=inside(qx-d*(step-Math.abs(p.x-px)));
+    p.x=inside(px+d*(step-Math.abs(q.x-qx)));
+    if(++p.pushOff>L.push.travel.length)p.pushOff=0;
   }
   function act(g,i,k) {
-    const p=g.players[i],q=g.players[1-i],e=p.effects,press=k&~p.prev;
-    p.prev=k;
-    if (p.chain>0 && !--p.chain) p.combo=0;
-    if(e.check){
-      const away=p.x<q.x?1:2;
-      k&=away;
-      p.jumpBuffer=0;
-    }
+    const p=g.players[i],q=g.players[1-i],e=p.effects,press=p.pressed;
     if(e.flight){
       if(!p.stun){
         p.x=inside(p.x+((k&2?1:0)-(k&1?1:0))*6);
@@ -499,22 +756,42 @@ const Fight = (() => {
       }
       return;
     }
+    p.sprint=false;
+    if(p.clash)p.clash--;
+    if(!p.y&&!p.attack&&!p.stun){p.vanished=p.rushed=false;}
+    for(const key of ["brake","pushLock","wallReady","turn","lock"])if(p[key])p[key]--;
+    if(!p.stun){
+      if(g.lab && (p.control || p.blocked)){p.freeAt=g.tick;p.freeTime=g.clock;}
+      p.control=0;p.captive=p.blocked=false;
+    }
+    if(!q.stun && p.series){p.lastSeries=p.series.count;p.series=null;p.chased=p.bounced=false;}
+    if(defense(g,i,k,press))return;
+    if (p.chain>0 && !--p.chain) {
+      p.combo=0;p.gap=false;if(!p.series)p.chased=p.bounced=false;p.finishWindow=p.airStage=p.follow=0;
+    }
     if (p.prayer && !p.stun) return;
-    if (e.hide || (!e.check && (e.summon || e.cow || e.burst))) {p.walk=0;p.smoking=false;return;}
+    if (e.hide || e.summon || e.cow || e.burst) {p.walk=0;p.smoking=false;return;}
+    if(Duel.recover(g,i,k))return;
+    if(Duel.command(g,i,k))return;
     if (p.stun) {
-      p.x+=p.dx;p.dx*=.89;p.smoking=false;
+      p.x+=p.dx;if(!p.wallFlight)p.dx*=.89;p.smoking=false;
       if (e.pull) p.x+=(q.x+q.dir*96-p.x)*.24;
+      if(e.tether)p.x+=Math.sign(q.x-p.x)*Math.min(13,Math.max(0,close(p,q)-S.spacing));
       return;
     }
-    if(press&4)p.jumpBuffer=9;
-    else if(p.jumpBuffer)p.jumpBuffer--;
-    // Allow a jump to join a just-started strike even in reverse key order.
-    if(p.jumpBuffer && !p.y && p.age<=3 && ["jab","body","kick","low"].includes(p.attack)){
-      p.commands.unshift({cmd:64,until:g.tick+4});
-      p.attack="";
-    }
-    if (!p.attack) {
-      if (!p.turnDelay) p.dir=q.x>=p.x?1:-1;
+    if (p.spin) {p.spin--;return;}
+    if(Duel.advance(g,i,k))return;
+    if (p.landing) p.landing--;
+    if(p.follow && pursue(g,i,press))return;
+    if(press&4 && p.attack==="upper" && !p.contact)explain(g,p,"Прыжок","Нажми снова при попадании");
+    flight(g,i,k,press);
+    if (p.chase)p.chase--;
+    if (p.airStage && (!q.stun || q.effects.breakFree))p.airQueue=p.airStage=p.finishWindow=0;
+    if((press&4) && !p.y && p.attack==="kick" && p.age<=3){p.attack="";p.pressed|=64;}
+    if (quickStep(g,i,k,press))return;
+    if(!p.attack && p.lock && p.softLand)p.guard=!!(k&256) && !p.manaLock && !e.guardBreak && p.energy>0;
+    if(!p.attack && !p.lock){
+      if(!p.turnDelay && !p.airStage) p.dir=q.x>=p.x?1:-1;
       p.guard=!!(k&256) && !p.y && !p.manaLock && !e.guardBreak && p.energy>0;
       p.duck=!!(k&8) && !p.y;p.walk=0;
       if (p.id===11 && k===8192 && !p.y && !e.smokeLock && !p.exhausted && p.smokeLeft>0 && p.hp<S.baseHP) {
@@ -533,20 +810,20 @@ const Fight = (() => {
         let speed=running?S.sprint:S.speed;
         if (p.buff==="speed") speed*=1.6;
         speed*=p.id===10?S.heavySpeed:p.id===16?S.sokolovSpeed:1;
-        speed*=e.slow?S.miniSlow:1;
+        speed*=e.slow?S.miniSlow:e.assistSlow?p.slowFactor:1;
         speed*=e.quad?S.quadSpeed:e.blink?S.blinkSpeed:e.demon?S.demonSpeed+S.demonSway*Math.sin(g.tick*.37):e.chicken?S.chickenSpeed:1;
         p.walk=d*speed;
+        p.sprint=!!running;
         if (running && p.buff!=="energy") p.energy-=G.run;
         p.x+=p.walk;
-        p.stride+=Math.abs(p.walk);
-        if (p.jumpBuffer) {
-          p.jumpBuffer=0;
+
+        if (press&4) {
           p.dy=p.horse?S.horseJump:p.id===10||p.big?S.heavyJump:S.jump+(e.quad?S.quadJumpBonus:0);
           p.dx=p.walk;
         }
       }
     }
-    if(!e.check)inputAttack(g,i,k,press);
+    inputAttack(g,i,k,p.pressed);
     if(p.attack==="energy"){
       p.jumpBuffer=0;
       if(p.age===hz)emit(g,"monster",i);
@@ -556,16 +833,24 @@ const Fight = (() => {
       }
       return;
     }
+    if(p.fly)p.fly--;
+    const stride=L.clean[p.advance]?.[p.attack]?.[2]?.[p.age]||0;
+    if(stride && p.id!==3)p.x+=p.dir*Math.min(stride,Math.max(0,(q.x-p.x)*p.dir-S.spacing));
+    const travel=p.attack?Strings.step(p,moves[p.attack][1]):0;
+    if(travel)p.x+=p.dir*Math.min(travel,Math.max(0,(q.x-p.x)*p.dir-106));
+    if(p.finishWindow && !--p.finishWindow)p.airStage=0;
     if ((p.attack==="dash" && p.age>=5 && p.age<18 && !p.hit) ||
        (p.id===3 && ["jab","body"].includes(p.attack) && p.age<moves[p.attack][1]))
       p.x+=p.dir*Math.min(14,Math.max(0,close(p,q)-S.spacing));
-    if (p.id===6 && p.attack==="kick" && p.age<9) p.x+=p.dir*4;
-    if (!p.guard && !(k&512 && p.walk)) p.energy=Math.min(S.maxEnergy,p.energy+G.regen);
+    if (p.id===6 && p.attack==="kick" && p.age<9)
+      p.x+=p.dir*Math.min(6,Math.max(0,(q.x-p.x)*p.dir-S.spacing));
+    if (!p.guard && !p.fly && !(k&512 && (p.walk || p.flyUsed))) p.energy=Math.min(S.maxEnergy,p.energy+(p.id===20?.22:G.regen));
   }
   function loseHP(p,q,damage) {
     if(q.id===20 && damage>0)q.still=q.grove=0;
     const absorbed=Math.min(q.horse,damage), before=q.hp;
     q.horse-=absorbed;q.hp=Math.max(0,q.hp-(damage-absorbed));
+    p.dealt+=absorbed+before-q.hp;
     if(p.buff==="vampire" && p.hp) heal(p,(before-q.hp)/2);
   }
   function breakGuard(g,i){
@@ -573,11 +858,43 @@ const Fight = (() => {
     q.guard=false;q.energy=0;q.manaLock=true;
     apply(q,"guardBreak");notice(g,i,"ПРОБОЙ БЛОКА",false,52);emit(g,"break",i);
   }
+  function leg(p,a){return kicks.includes(a) || (p.id===6 && ["jab","body","airLight","airMedium"].includes(a));}
+  function register(g,i,a,o) {
+    const p=g.players[i],q=g.players[1-i];
+    if(p.combo && !q.stun)p.gap=true;
+    p.combo++;p.chain=M.comboWindow;
+    const h=p.series??={id:++g.serial,owner:i,count:0,types:[],manual:0,air:false,extended:false,first:g.clock};
+    const manual=o.attackId!==undefined && !o.auto && o.command!==undefined && !o.assist;
+    const duplicate=h.types.includes(a);
+    h.count++;
+    if(manual && h.last!==o.command){
+      if(!duplicate)h.types.push(a);
+      if(h.last!==undefined)h.manual++;
+      if(h.level!==undefined && h.level!==!!p.y)h.air=true;
+      h.level=!!p.y;h.last=o.command;
+    }
+    if(o.auto)h.auto=true;
+    if(o.assist)h.assisted=true;
+    if(h.count===S.maxChain)h.extended=!!(manual && !h.auto && h.air && h.types.length>=4 && h.manual>=3);
+    // A single, confirmed sixth beat. Any other hit here still ends the chain.
+    if(h.count===S.maxChain&&o.string==="LLLLH")h.stringEnd=true;
+    h.done=h.count>=L.limit || (h.count>=S.maxChain && !h.extended && !h.stringEnd) ||
+      (h.count>S.maxChain && (duplicate||!manual));
+    // Only the confirmed fourth heavy can purchase the three-hit air route.
+    // The pursuit itself is contact five. Any deviation restores normal limits.
+    if(h.route){
+      const expected=[h.route,"airLight","airMedium","spike"][h.count-h.takeoff-1];
+      if(a===expected&&manual)h.done=a==="spike";
+      else{delete h.route;h.done=true;}
+    }
+    q.control=h.count;
+    return h.count;
+  }
   function hit(g,i,a,x,y,o={}) {
     const p=g.players[i],q=g.players[1-i],e=q.effects;
-    const kick=kicks.includes(a) || (p.id===6 && ["jab","body"].includes(a));
-    const pool=a==="puddle", rapid=a==="tracer"||a==="miniPunch"||a==="milk"||a==="chip"||a==="bite";
-    if (e.hide || e.breakFree || ((q.small||q.minis) && !kick)) return;
+    const kick=leg(p,a)||o.helper===6;
+    const pool=a==="puddle", rapid=["bite","tracer","miniPunch"].includes(a)||a==="milk"||a==="chip";
+    if (e.hide || e.breakFree || (q.small && !kick) || (o.assist && p.series?.assisted)) return;
     if(q.id===20)q.still=q.grove=0;
     if(q.attack==="energy" && q.age<hz && !o.ultimate){
       emit(g,"hit",i,{attack:a,x:q.x,y,blocked:true,damage:0});return;
@@ -590,51 +907,80 @@ const Fight = (() => {
       emit(g,"hit",i,{attack:a,x:v.x,y:60,damage:moves[a][4],blocked:false});
       return true;
     }
+    const hp=q.hp,armor=q.horse,energy=q.energy,before=p.hp;
+    let angerBonus=0;
+    if(g.lab && q.freeTime!==undefined && !rapid && !pool){
+      const size=g.clock-q.freeTime;
+      q.windowSize=size<=S.maxStun?size:0;q.windowTick=g.tick;
+      delete q.freeTime;
+    }
     const base=o.damage ?? moves[a][4];
-    // A damaging ultimate breaks an active guard on contact. Passive
-    // mount bites and normal attacks under a buff retain ordinary defense.
     const unblockable=o.ultimate && a!=="bite";
-    const shattered=unblockable && q.guard;
-    if(shattered)breakGuard(g,1-i);
-    const pierce=unblockable || o.pierce || ["throw","car","shout","puddle","banana","hook"].includes(a);
-    const blocked=!pierce && !q.turnDelay && q.guard && (y>60 || q.duck);
-    const launch=o.launch || ["upper","throw","sweep","car","banana","fridge","piano"].includes(a)
+    const pierce=unblockable||o.pierce || ["throw","grapple","car","shout","puddle","banana","hook"].includes(a);
+    if(Duel.reject(g,i,a,o,pierce))return;
+    const blocked=!pierce && !q.turnDelay && q.guard &&
+      (q.y>0|| (a==="overhead"? !q.duck:y>60 || q.duck));
+    const launcher=o.string==="HHHH";
+    const launch=launcher||o.launch || ["upper","spike","throw","grapple","meteor","relay","vanish","sweep","car","banana","fridge","piano"].includes(a)
       || (a==="fire" && o.skill==="shock");
     const high=launch || base>=S.heavyHit;
+    const precise=!!(blocked && !rapid && !pool && !o.ultimate && !o.mode?.match(/pool|pulse|trap|bomb|drop/) &&
+      g.clock-q.precise<L.perfect.ticks && g.clock-q.perfectAt>=L.perfect.lock);
+    let shattered=unblockable && q.guard;
+    if(shattered)breakGuard(g,1-i);
     let damage=base, push=o.push ?? (launch?10:4);
-    let stun=o.stun ?? (launch?32:a==="jab"?13:17);
+    let stun=o.stun ?? (launch?32:a==="jab"?15:17);
+    const finish=o.string && Strings.title(p.id,o.string);
+    if(o.string?.length>1 && !launch){
+      if(!finish||o.string==="LLLL"){push=2.3;stun=20;}
+      else push=11;
+    }
     if (blocked) {
       damage=0;
       const drain=rapid?base*G.perDamage:G.base+base*G.perDamage+(high?G.heavy:0);
-      if(q.buff!=="energy") q.energy=Math.max(0,q.energy-drain);
-      push=rapid?0:3;stun=rapid?0:8;
+      if(q.buff!=="energy")q.energy=Math.max(0,q.energy-drain*(precise?L.perfect.rate:1));
+      if(precise){q.perfectAt=g.clock;q.precise=-100;}
+      push=rapid?0:3;stun=rapid?0:precise?L.perfect.stun:8;
+      if(!rapid) {
+        q.blocked=true;q.control=0;p.series=null;
+        q.pushUntil=(!o.ultimate && o.attackId!==undefined)?g.clock+L.push.last:-1;
+      }
       if (!q.energy) {
-        breakGuard(g,1-i);stun=D.guardBreak;
+        q.guard=false;q.manaLock=true;shattered=true;q.blocked=false;
+        apply(q,"guardBreak");stun=D.guardBreak;
+        notice(g,1-i,"ЩИТ РАЗБИТ",false,52);emit(g,"break",1-i);
       }
     } else {
       if (!pool && !rapid && !o.ultimate) {
-        p.combo++;p.chain=M.comboWindow;
+        const n=register(g,i,a,o);
         p.repeats=p.lastMove===a?p.repeats+1:0;p.lastMove=a;
-        if (p.repeats<M.repeatLimit) gain(p,p.repeats?M.repeated:M.hit+base*M.damage+M.combo*Math.min(M.comboBonusLimit,p.combo-1));
-        damage=Math.max(2,Math.round(damage*Math.max(S.comboFloor,1-(p.combo-1)*S.comboFalloff)));
+        if (!o.assist && p.repeats<M.repeatLimit) gain(p,p.repeats?M.repeated:M.hit+base*M.damage+(n>S.maxChain?0:M.combo*Math.min(M.comboBonusLimit,n-1)));
+        damage=n>S.maxChain?Math.max(1,Math.round(base*(L.scaling[n-S.maxChain-1]??.32))):
+          Math.max(2,Math.round(damage*Math.max(S.comboFloor,1-(n-1)*S.comboFalloff)));
       }
-      // Apply after combo rounding so even a two-point jab gets the small penalty.
+      if (!pool && !rapid && !o.ultimate && !o.assist && p.id===10) damage*=S.heavyPower;
       if(p.id===6 && !o.ultimate && !pool && !rapid){
         if(p.repeats && g.tick-p.lastContact<=hz && a!=="throw" && a!=="fire")
           damage*=S.makarovRepeat;
         p.lastContact=g.tick;
       }
-      if (!pool && !rapid && !o.ultimate && p.id===10) damage*=S.heavyPower;
-      if(a==="rocket")notice(g,i,"КРИТ!  РАКЕТА",false,40);
+      if(p.m5)damage*=S.m5Power;
       if (a==="perfume") {damage=base;q.poison=5*hz;}
       if (a==="lightning") q.bolt=26;
       else if (p.censer && !pool && !rapid) damage+=5;
       if (p.buff==="power") damage*=2;
-      if (p.m5) damage*=S.m5Power;
       if (p.effects.demon) damage*=S.demonPower;
       if (p.effects.weak) damage*=S.resist;
       if (p.effects.overtime || p.effects.chicken) damage*=S.buffPower;
       if (p.big) damage*=S.giantPower;
+      if(!o.assist&&!pool&&!rapid&&!o.ultimate){
+        if(g.spark[i])damage=Math.ceil(damage*1.2);
+      }
+      if(o.assist){
+        damage=base;
+        if(o.helper===2){apply(q,"tether",6);push=0;}
+        if(o.helper===9||o.helper===12){apply(q,"assistSlow",o.helper===9?54:36);q.slowFactor=o.helper===9?.8:.75;}
+      }
       if (e.demon) damage*=S.resist;
       if (a==="car") damage=Math.min(base,damage);
       if (a==="fire" && o.skill==="drain" && p.hp && (p.drained||0)<S.drainCap) {
@@ -649,13 +995,40 @@ const Fight = (() => {
       if (a==="shout") stun=hz;
       if (a==="laugh" || a==="taxi" || a==="chair") push=17;
       if (!rapid && !pool) {
-        q.walk=q.commands.length=q.jumpBuffer=0;q.guard=false;q.attack="";
+        q.walk=q.buffer=0;q.guard=q.blocked=false;q.attack="";
+        q.captive=["slam","throw","grapple","dance"].includes(a);
+        q.reaction={attack:a,height:y-q.y,at:g.clock};
+        if(o.ultimate)q.control=0;
+        cancelMotion(q);q.landing=q.spin=0;
         q.smoking=false;
         if (damage>=S.smokeInterrupt) apply(q,"smokeLock");
       }
       loseHP(p,q,damage);
-      if (launch || !q.hp) q.dy=a==="upper"?12:a==="car"?11:7;
-      if (!pool && !rapid) q.knocked=a==="car" || a==="slam";
+      if (launch || !q.hp) q.dy=a==="car"?11:7;
+      if(launcher){
+        q.dy=14;stun=40;push=5;
+        if(a==="upper"&&!p.big&&!p.horse&&p.id!==10)p.follow=L.follow.last;
+        emit(g,"launcher",i,{x:q.x,y:q.y+100,direction:p.dir});
+      }else if (a==="upper") {
+        q.dy=12;
+        if (p.attack===a && !p.chased && !p.series?.done && q.hp && !p.big && !p.horse && p.id!==10)
+          p.follow=L.follow.last;
+      }else if(L.lift[a]){
+        const spec=L.lift[a];stun=spec.stun;
+        if(p.airStage && p.chased && q.hp){
+          p.finishWindow=L.finish.last;p.airStage=2;p.dx=spec.dx*p.dir;
+          q.dy=spec.dy;push=4;
+          if(p.series?.route){
+            p.dy=q.dy;p.dx=p.dir*2.7;
+            p.finishWindow=13;stun=19;push=3;
+          }
+        }
+      } else if (a==="spike") {
+        q.spiked=true;q.wallFlight=p.wallAim;
+        q.dy=p.wallAim?L.wall.up:L.wall.drop;push=p.wallAim?L.wall.speed:L.wall.push;
+        p.airStage=0;p.dy=Math.min(-3,p.dy);
+      }
+      if (!pool && !rapid) q.knocked=a==="car" || a==="slam" || a==="spike";
     }
     const sign=a==="car"?(o.back?-1:1):a==="fold"?p.dir:q.x>=x?1:-1;
     if(shattered && a!=="crush")stun=Math.max(stun,D.guardBreak);
@@ -663,32 +1036,71 @@ const Fight = (() => {
       q.x=inside(q.x+sign*push);
     } else if (!pool) {
       // Limit consecutive stun even for simultaneous and overlapping attacks.
-      stun=Math.max(0,Math.min(stun,S.maxStun-q.hurtTicks));
+      const cap=p.series?.route?S.maxStun+28:S.maxStun;
+      stun=Math.max(0,Math.min(stun,cap-q.hurtTicks));
       if (stun>0) {
         apply(q,"stun",stun);q.stun=e.stun;
         if (e.ice) e.ice=Math.min(e.ice,q.stun);
       }
       q.dx=push*sign;
       if (a==="fold" && !blocked) apply(q,"foldPush",S.foldTravel);
-      if (!blocked && (p.combo>=S.maxChain || q.hurtTicks>=S.maxStun-1)) {
+      if (!blocked && (p.series?.done || q.hurtTicks>=cap-1)) {
         apply(q,"breakFree",D.breakFree+Math.min(q.stun,16));
-        q.stun=e.stun=Math.min(q.stun,16);delete e.ice;p.combo=p.chain=0;
+        p.airStage=p.finishWindow=p.follow=0;
+        q.stun=e.stun=Math.min(q.stun,16);delete e.ice;
+        p.lastSeries=p.series?.count||0;p.series=null;p.combo=p.chain=0;
       }
       g.freeze=Math.max(g.freeze,blocked?1:launch?5:3);
     }
-    g.fx={attack:a,x:q.x+(x<q.x?-36:36),y:470-y,tick:g.tick,blocked,id:p.id,heavy:launch&&!blocked};
-    emit(g,"hit",i,{attack:a,x:q.x,y,blocked,damage});
+    Duel.contact(g,i,a,blocked,hp-q.hp,o);
+    const dir=o.v?Math.sign(o.v):sign;
+    const contactX=q.x-dir*(q.small?21:q.big?50:36),cy=clamp(y,q.y+8,q.y+height(q)-6);
+    g.fx={attack:a,x:contactX,y:470-cy,tick:g.tick,blocked,id:p.id,heavy:launch&&!blocked};
+    if(!blocked&&!pool&&!rapid){p.displayCount=p.combo||p.lastSeries||0;p.displayAt=g.clock;}
+    // Keep each contact, including both halves of a simultaneous trade.
+    emit(g,"hit",i,{attack:a,string:blocked?"":o.string,finish:blocked?"":finish,x:q.x,y:cy,blocked,damage,streak:!blocked&&!pool&&!rapid&&!o.ultimate?p.series?.count:0,contactX,target:1-i,instance:o.attackId??o.source??p.attackId,
+      material:g.arena,deltaHP:hp-q.hp,armor:armor-q.horse,drain:energy-q.energy,heal:p.hp-before,
+      direction:dir,force:[q.dx,q.dy],counter:!!o.counter&&!blocked,precise:precise&&!shattered,shattered,
+      rapid,charged:angerBonus>0,angerBonus,launch:g.fx.heavy});
     return !blocked && !rapid && !pool;
   }
   function resolveHits(g,hits) {
+    Duel.meet(g,hits);
     // Both fighters earn their existing combo bonus on a trade. Interrupt
     // their chains only after scoring every contact from this same frame.
     let interrupted=0;
-    for (const h of hits) if (hit(g,...h)) interrupted|=1<<(1-h[0]);
+    const hurt=[0,0];
+    for (const h of hits) {
+      const victim=1-h[0],hp=g.players[victim].hp;
+      const clean=hit(g,...h),id=h[4]?.attackId;
+      hurt[victim]+=Math.max(0,hp-g.players[victim].hp);
+      const p=g.players[h[0]];
+      let blocked=false;
+      if(id!==undefined && id===p.attackId && p.attack===h[1]) {
+        const event=g.events.at(-1);
+        blocked=event?.kind==="hit" && event.tick===g.tick && event.owner===h[0] && event.blocked;
+        p.contact={id,age:p.age,outcome:clean?"clean":blocked?"block":"immune"};
+        if(!clean){
+          p.string="";
+          if(p.route==="HHHH"){p.transfer=null;p.airQueue=0;}
+        }
+      }
+      Duel.after(g,h[0],h[1],clean,blocked,h[4]||{});
+      if (clean) interrupted|=1<<(1-h[0]);
+    }
+    // A trade charges the NEXT strike on either seat. Resolve both blows
+    // before crediting HP loss, including damage from cinematics and assists.
     for (let i=0;i<2;++i) if (interrupted&(1<<i)) {
       const p=g.players[i];
       p.combo=p.chain=0;
+      p.follow=p.airStage=p.finishWindow=0;p.chased=p.bounced=p.gap=false;p.series=null;
+      if(p.contact)p.contact.outcome="interrupted";
     }
+  }
+  function reach(p){
+    const a=p.attack,m=moves[a];
+    return p.stretch && grounded.includes(a)?S.reach:m[3]*(p.big?S.giantReach:1)
+      +(a==="jab"||a==="body"?(S.handReachBonus[p.id]||0):0);
   }
   function detect(g,i,hits) {
     const p=g.players[i], q=g.players[1-i], a=p.attack,m=moves[a];
@@ -706,24 +1118,30 @@ const Fight = (() => {
     }
     if (a==="tea" && !p.hit && p.age>=m[1]) {p.tea=6*hz;p.hit=true;}
     if (!m || !m[4] || p.hit || p.age<m[1]) return;
+    if(q.minis){
+      if(p.age>=m[1]+5 || !(kicks.includes(a)||p.id===6&&["jab","body"].includes(a)))return;
+      const target=q.minis.findIndex(v=>!v.down && (v.x-p.x)*p.dir>=-8 && (v.x-p.x)*p.dir<=reach(p) );
+      if(target>=0){p.hit=true;hits.push([i,a,p.x,60,{target}]);}
+      return;
+    }
+    if(p.age===B.motion(a).last+1 && m[3]){
+      const short=Math.ceil(close(p,q)-reach(p));
+      p.string="";
+      if(p.route==="HHHH"){p.transfer=null;p.airQueue=0;}
+      emit(g,"miss",i,{attack:a,direction:p.dir,short});
+      explain(g,p,a,q.small?"Достань ногой":short>0?"Не хватило "+short+" ед.":"Промах по высоте");
+    }
     if (!m[3]) {
       cast(g,i,a,hits);p.hit=true;return;
     }
     const d=(q.x-p.x)*p.dir;
-    // The extended foot sweeps down to head height on descent.
-    const h=p.y+(a==="air" && p.dy<0?34:m[5]);
-    const reach=p.stretch && a!=="throw"?S.reach:m[3]*(p.big?S.giantReach:1)
-      +(a==="jab"||a==="body"?(S.handReachBonus[p.id]||0):0);
-    if(q.minis){
-      if(p.age>=m[1]+5 || !(kicks.includes(a)||p.id===6&&["jab","body"].includes(a)))return;
-      const target=q.minis.findIndex(v=>!v.down && (v.x-p.x)*p.dir>=-8 && (v.x-p.x)*p.dir<=reach);
-      if(target>=0){p.hit=true;hits.push([i,a,p.x,60,{target}]);}
-      return;
-    }
-    if (p.age<(a==="air"?m[2]-2:m[1]+5) && d>=0 && d<=reach && h>=q.y &&
-        ((q.small && (kicks.includes(a) || (p.id===6 && ["jab","body"].includes(a)))) || h<=q.y+height(q)) && !(a==="throw" && q.y) && !q.effects.hide) {
+    const h=p.y+(a==="air" && p.dy<0?34:a==="upper"?clamp(q.y-p.y+34,m[5],B.upperTop):m[5]);
+    if (p.age<=(a==="air"?m[2]-3:B.motion(a).last) && d>=0 && d<=reach(p) && h>=q.y &&
+        ((q.small && leg(p,a)) || h<=q.y+height(q)) &&
+        !(["throw","grapple"].includes(a)&&(q.y||q.stun)) && !q.effects.hide) {
       p.hit=true;
-      hits.push([i,a,p.x,h]);
+      hits.push([i,a,p.x,h,{attackId:p.attackId,command:p.command,auto:p.assisted,
+        string:p.stringId===p.attackId?p.string:"",counter:!!q.attack && q.age<moves[q.attack][1]}]);
     }
   }
   function transform(g,i){
@@ -759,22 +1177,43 @@ const Fight = (() => {
     });
   }
   function move(g,keys,hits) {
-    const before=g.players.map(p=>p.x);
     const ps=g.players;
+    const before=ps.map(p=>p.x),speed=ps.map(p=>p.walk);
     ps.forEach((p,i)=>{
       if (p.effects.stun) p.hurtTicks++;else p.hurtTicks=0;
-      if (p.hurtTicks>=S.maxStun) {
-        delete p.effects.stun;delete p.effects.ice;p.stun=0;
-        apply(p,"breakFree");
-      }
+      // Resolving a spike closes the series immediately. Keep its landing
+      // impulse until impact even if the protection has already started.
+      const extended=ps[1-i].series?.route||p.spiked&&p.effects.breakFree;
+      if(p.hurtTicks>=S.maxStun+(extended?28:0))escape(p,ps[1-i]);
       if (p.effects.foldPush) p.x=inside(p.x+Math.sign(p.dx)*S.foldSpeed);
       act(g,i,keys[i]);
       if (!p.effects.flight && (p.y || p.dy)) {
         if (!p.stun) p.x+=p.dx;
         p.y=Math.max(0,p.y+p.dy);p.dy-=S.gravity;
+        if(p.wallFlight && (p.x<=S.left || p.x>=S.right)){
+          const owner=ps[1-i],w=L.wall;
+          if(!owner.bounced && owner.chain && p.y && Math.abs(p.dx)>=w.threshold){
+            owner.bounced=true;if(owner.series)owner.series.wall=true;p.dx*=-w.retain;p.dy=w.dy;
+            emit(g,"wall",1-i,{x:inside(p.x),y:p.y+90});
+          }else p.dx=0;
+          p.wallFlight=false;
+        }else if(p.wallFlight)p.dx*=.89;
         if (!p.y) {
-          p.dy=p.dx=0;
-          if (p.attack==="air") p.attack="";
+          Duel.ground(g,i,p);
+          p.dy=p.dx=p.airStage=p.chase=p.finishWindow=p.buffer=0;p.wallFlight=false;
+          if (p.spiked) {
+            p.spiked=false;
+            emit(g,"ground",1-i,{x:p.x,y:0});
+          }
+          if (!p.stun) p.landing=7;
+          p.fly=p.flyUsed=0;
+          if(aerial.includes(p.attack)){
+            p.softLand=p.contact?.outcome==="clean"||p.contact?.outcome==="block";
+            p.lock=p.softLand?L.landHit+1:p.attack==="airLight"?0:L.landMiss+1;
+            p.attack="";p.contact=null;
+          }
+          if(p.series?.wall){p.wallReady=7;p.lock=0;}
+          if(!p.stun && !p.effects.hide && p.buff!=="ghost")emit(g,"land",i,{y:0});
         }
       }
       p.x=inside(p.x);
@@ -789,15 +1228,27 @@ const Fight = (() => {
         notice(g,i,"КРИТ!",true,32);
       }
     }
+    separate(ps[0],ps[1]);separate(ps[1],ps[0]);
     let [l,r]=ps[0].x<=ps[1].x?ps:[ps[1],ps[0]];
     if (!ps.some(p=>p.roll||p.minis) && r.x-l.x<S.spacing && Math.abs(r.y-l.y)<S.crossHeight && !l.effects.hide && !r.effects.hide) {
-      l.x=clamp((l.x+r.x-S.spacing)/2,66,894-S.spacing);r.x=l.x+S.spacing;
+      l.x=clamp((l.x+r.x-S.spacing)/2,S.left,S.right-S.spacing);r.x=l.x+S.spacing;
     }
-    for (const [p,dir] of [[l,1],[r,-1]]) if (!p.turnDelay && (!p.attack || p.y)) p.dir=dir;
+    for (const [p,dir] of [[l,1],[r,-1]]) if (!p.turnDelay && !p.attack && !p.airStage && p.dir!==dir){p.turn=5;p.tapTicks=0;p.dir=dir;}
     ps.forEach((p,i)=>{
+      if(Math.abs(speed[i])>5&&!p.walk&&!p.stun&&!p.y)p.brake=5;
+      p.rest=!p.walk&&!p.y&&!p.stun&&!p.guard&&!p.duck&&!p.attack&&!p.landing&&!p.effects.toast?(p.rest||0)+1:0;
+      // Sprint input survives speed modifiers. Never cycle feet against a wall.
+      if(!p.sprint||p.walk*p.dir<=0||p.y||p.stun)p.runTravel=0;
       const distance=(p.x-before[i])*Math.sign(p.walk);
       const scale=(p.id===10?1.24:1)*(p.big?1.52:1);
       p.footwork=p.walk && !p.y ? (p.footwork+48+Math.sign(p.walk)*p.dir*clamp(distance,0,Math.abs(p.walk))/scale)%48 : 0;
+      if (!p.walk || p.y || p.stun) return;
+      const travel=Math.sign(p.walk)*clamp((p.x-before[i])*Math.sign(p.walk),0,Math.abs(p.walk));
+      if (Math.abs(travel)<.01) {p.walk=p.runTravel=0;return;}
+      if(p.sprint&&travel*p.dir>0)p.runTravel=(p.runTravel||0)+Math.abs(travel);
+      if(p.horse){p.stride+=Math.abs(travel);return;}
+      // Signed distance also runs the walk cycle backwards on retreat.
+      p.gait=(p.gait+travel*p.dir/(Math.abs(p.walk)>5 && p.walk*p.dir>0?116:176)+1)%1;
     });
   }
   function endRound(g) {
@@ -843,7 +1294,7 @@ const Fight = (() => {
       p.anger=0;
       p.m5=S.m5Ticks;
       g.used[i]=true;
-      emit(g,"anger",i);
+      g.banners[i]={tick:g.tick,name:ult[7]};emit(g,"anger",i);
     }
   }
   function birches(p){
@@ -882,29 +1333,38 @@ const Fight = (() => {
     for (let i=0;i<2;i++) {ageEffects(g,i,expired);transform(g,i);}
     for (const [target,key] of expired) apply(target,key);
     if (g.players.some(p=>!p.hp)) {endRound(g);return;}
-    if (g.freeze) {
-      // Preserve very short taps across hit-stop, even over SSE.
-      g.pending=raw.map((v,i)=>(g.pending?.[i]||0)|(v & ~g.players[i].prev));
-      // A release during hit-stop must allow another press of the same key.
-      g.players.forEach((p,i)=>{p.prev&=raw[i]});
-      g.freeze--;return;
-    }
     if (g.pending) {
       raw=raw.map((v,i)=>v|g.pending[i]);
       delete g.pending;
     }
-    const keys=g.players.map((p,i)=>p.effects.check?(raw[i]||0)&3:remap(p,raw[i]||0)),hits=[];
+    const keys=g.players.map((p,i)=>controls(g,p,p.effects.check?(raw[i]& (p.x<g.players[1-i].x?1:2)):raw[i]||0)),hits=[];
+    if(g.freeze){g.freeze--;return;}
+    g.clock++;
+    for(let i=0;i<2;i++)Duel.tick(g,i);
     // The W140 finisher wins simultaneous inputs, even against a hidden target.
     const capture=[0,1].find(i=>g.ids[i]===16 && g.players[1-i].hp<30 &&
-      (keys[i]&4096) && !(g.players[i].prev&4096) && free(g.players[i]) && ready(g.players[i]));
+      (keys[i]&4096) && (g.players[i].pressed&4096) && free(g.players[i]) && ready(g.players[i]));
     if(capture!==undefined){
       superMove(g,capture,keys[capture],hits);
       return;
     }
-    const requested=[0,1].filter(i=>keys[i]&4096 && !(g.players[i].prev&4096) && free(g.players[i]) && ready(g.players[i]) && !g.players[1-i].effects.hide);
+    const requested=[];
+    g.players.forEach((p,i)=>{
+      const fresh=keys[i]&256?0:p.pressed&4096;
+      if(p.attack && grounded.includes(p.attack) && !p.y && !p.stun && p.id!==7 &&
+          moves[p.attack][2]-p.age-1<=L.intent){
+        if(fresh)p.intent={mask:keys[i],id:p.attackId};
+        if(p.intent && p.intent.id===p.attackId && p.age+1===moves[p.attack][2]){
+          p.attack="";p.contact=null;
+        }else return;
+      }
+      const want=fresh||p.intent;
+      if(p.intent){keys[i]=p.intent.mask;p.intent=null;}
+      if(want && free(p) && ready(p) && !g.players[1-i].effects.hide)requested.push(i);
+    });
     // An exclusive two-person sequence cannot eat the other player's input.
     // Resolve non-cinematic casts first. Tied cinematics alternate initiative.
-    const film=i=>g.ids[i]===6 || (g.ids[i]===8 && !(keys[i]&8));
+    const film=i=>g.ids[i]===18 || g.ids[i]===6 || (g.ids[i]===8 && !(keys[i]&8));
     requested.sort((a,b)=>Number(film(a))-Number(film(b)) || ((g.number%2)?a-b:b-a));
     for (const i of requested) {
       if (film(i) && (g.scene || hits.length || requested.some(j=>j!==i && !film(j)))) continue;
@@ -917,12 +1377,13 @@ const Fight = (() => {
       if(g.players[i].effects.flight)fireGlider(g,i);
       detect(g,i,hits);
     }
+    Duel.shotClash(g);
     g.shots=g.shots.filter(s=>advance(g,s,hits));
     g.cars=g.cars.filter(s=>advanceCar(g,s,hits));
     resolveHits(g,hits);
     g.time--;
     if (!g.time || g.players.some(p=>!p.hp)) endRound(g);
   }
-  return {scents:B.scents,ult,kicks,hz,jackson,skills,titles,create,step,bot,names,moves,ready,special,cost,remap,balance:B};
+  return {height,reach,release,windows,scents:B.scents,ult,kicks,hz,jackson,skills,titles,create,step,bot,names,moves,ready,canFollow,special,cost,remap,balance:B};
 })();
 if (typeof module!=="undefined") module.exports=Fight;
