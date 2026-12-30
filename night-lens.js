@@ -124,40 +124,60 @@ const NightLens=(()=>{
     if(!h||g.events.some(e=>heavy(e)&&big(e)&&e.tick<h.tick&&h.tick-e.tick<19))return;
     return g.tick===h.tick?1:2;
   }
-  // Draw up to the moving subject, keeping the center free of speed lines.
+  // Paint a whole band with a single fill. Keep the centre open, including
+  // on the first frame after crossing sides or starting a vertical chase.
+  const radial=[[],[],[]],tracks=[[],[],[]];
+  for(let j=0;j<115;j++){
+    const side=j%4;
+    radial[j%7===0?2:j%3?1:0].push([side<2?(side?965:-5):j*217%972-6,
+      side>=2?(side===2?-6:546):j*173%552-6,j*43,j%7===0?4.7:1.55]);
+  }
+  for(let j=0;j<64;j++)tracks[j%5===0?2:j%3?1:0].push(j);
   function rays(c,x,y,t,hue,intensity){
     c.save();c.globalAlpha*=intensity;
-    for(let j=0;j<90;j++){
-      const side=j%4;
-      const edge=side<2?(side?965:-5):j*217%972-6;
-      const top=side>=2?(side===2?-6:546):j*173%552-6;
-      const u=x-edge,v=y-top;
-      const f=.17+(j*43+t*9)%51*.009;
-      const cap=Math.min(f,1-126/Math.max(1,Math.hypot(u,v)));
-      if(cap<=0)continue;
-      blade(c,edge,top,u*cap,v*cap,j%7===0?5:1.6,j%7===0?hue:j%3?"#fffae9ac":"#150f32b6");
+    for(let i=0;i<3;i++){
+      c.beginPath();
+      for(const [edge,top,phase,w] of radial[i]){
+        const u=x-edge,v=y-top;
+        const f=.17+(phase+t*9)%51*.009;
+        const len=Math.max(1,Math.sqrt(u*u+v*v)),r=Math.min(f,1-126/len);
+        if(r<=0)continue;
+        const a=v*w/len,b=-u*w/len;
+        c.moveTo(edge,top);c.lineTo(edge+u*r*.23+a,top+v*r*.23+b);
+        c.lineTo(edge+u*r,top+v*r);c.lineTo(edge+u*r*.18-a*.45,top+v*r*.18-b*.45);
+        c.closePath();
+      }
+      c.fillStyle=i===2?hue:i===1?"#fffae9ad":"#150f32b6";c.fill();
     }
     c.restore();
   }
   function rush(c,g,project){
     for(const [i,p] of g.players.entries()){
       if(p.buff==="ghost"||p.effects.hide||p.stun)continue;
-      const dash=p.dashLeft||p.chase||p.fly||p.attack==="rush"&&!p.hit||p.attack==="dash"&&!p.hit;
-      if(!dash&&!p.sprint)continue;
-      if(!dash&&(!p.walk||p.y))continue;
-      const [x,y]=project(p.x,470-p.y-109);
+      const a=p.attack,dive=a==="airCrash"&&p.y>0;
+      const dash=p.dashLeft||p.chase||p.fly||a==="rush"&&!p.hit||a==="dash"&&!p.hit||
+        a==="meteor"&&p.age>=3&&p.age<15||a==="vanish"&&p.age>=10&&p.age<16||dive;
+      if(!dash&&(!p.sprint||!p.walk||p.y))continue;
+      const [x,y]=project(p.x,470-p.y-(p.small?54:p.big?146:109));
       const d=p.dashLeft?p.dashDir:p.fly?p.flyDir:p.dir;
       c.save();c.translate(x,y);c.scale(d,1);
       const chase=NightGrip.pitch(p,g.players[1-i]);
-      const theta=chase??(p.chase||p.y?Math.atan2(-p.dy,Math.max(8,Math.abs(p.dx))):0);
+      const theta=dive?1.39:chase??(p.chase||p.y?Math.atan2(-p.dy,Math.max(8,Math.abs(p.dx))):0);
       c.rotate(theta);
-      c.globalAlpha=chase===undefined?dash?.8:.35:.67*ease((p.age-1)/5);
-      const count=dash?47:10;
-      for(let j=0;j<count;j++){
-        const speed=(g.tick*(13+j%7)+j*83)%348;
-        const u=(j*67%230)-115;
-        const span=90+j*13%211;
-        blade(c,-28-speed,u,-span,0,j%8?1+j%2:4,j%5?"#fffcefbc":heroColor(p.id));
+      c.globalAlpha=chase===undefined?dash?.77:.32:.67*ease((p.age-1)/5);
+      if(p.small)c.scale(.8,.62);
+      for(let k=0;k<3;k++){
+        c.beginPath();
+        for(const j of tracks[k]){
+          if(!dash&&j>=13)break;
+          const dist=(g.clock*(15+j%7)+j*83)%358;
+          const line=(j*67%230)-115;
+          const len=83+j*13%211,w=j%8?1+j%2:4;
+          const x=-25-dist,y=line*(1+dist*.00075);
+          c.moveTo(x,y);c.lineTo(x-len*.21,y+w);c.lineTo(x-len,y+line*.11);
+          c.lineTo(x-len*.22,y-w*.61);c.closePath();
+        }
+        c.fillStyle=k===2?heroColor(p.id):k===1?"#fffcefbc":"#170f3db8";c.fill();
       }
       c.restore();
     }

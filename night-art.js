@@ -25,6 +25,9 @@ const NightArt=(()=>{
       active++;
       upload(key).finally(()=>{active--;pending.delete(key);pump();}).then(resolve,reject);
     }
+    // A worker can retain its last decoded sheet, scratch canvas and pixel
+    // buffer until GC. Release the pool once the whole roster has arrived.
+    if(!active)while(workers.length)workers.pop().terminate();
   }
   function load(key){
     if(images.has(key))return Promise.resolve();
@@ -33,7 +36,38 @@ const NightArt=(()=>{
     pending.set(key,job);pump();
     return job;
   }
+  // A bounded pool keeps the local file path and browsers without transferable
+  // bitmaps on the normal image loader. A failed transfer retries on that path.
+  const workers=[];
+  let background=location.protocol.startsWith("http")&&typeof Worker==="function"&&
+    typeof OffscreenCanvas==="function"&&typeof createImageBitmap==="function";
+  function cleanSheet(key,haze){
+    let worker=workers.pop();
+    if(!worker){
+      try{worker=new Worker("night-ink-worker.js");}
+      catch{background=false;return null;}
+    }
+    return new Promise(resolve=>{
+      const done=bitmap=>{
+        worker.onmessage=worker.onerror=worker.onmessageerror=null;
+        if(!bitmap){background=false;worker.terminate();}
+        else workers.push(worker);
+        resolve(bitmap);
+      };
+      worker.onerror=e=>{e.preventDefault();done(null);};
+      worker.onmessageerror=()=>done(null);
+      worker.onmessage=e=>done(e.data);
+      try{worker.postMessage({url:new URL("night-"+key+".png",document.baseURI).href,haze});}
+      catch{done(null);}
+    });
+  }
   async function upload(key){
+    const haze=NightMotion.ink(key)||(key==="palm7"?95:["ready5","ready8","saddle8"].includes(key)?34:0);
+    if(haze&&background){
+      const bitmap=await cleanSheet(key,haze);
+      if(!wanted.has(key)){bitmap?.close();return;}
+      if(bitmap){images.set(key,bitmap);return;}
+    }
     let img;
     for(let n=0;n<2;n++){
       img=new Image();
@@ -47,10 +81,10 @@ const NightArt=(()=>{
     }
     if(!wanted.has(key))return;
     // Remove translucent studio haze once on upload, before rim lighting.
-    if(["palm7","ready5","ready8","saddle8"].includes(key)||NightMotion.ink(key)){
+    if(haze){
       const layer=document.createElement("canvas");
       layer.width=img.width;layer.height=img.height;
-      const o=layer.getContext("2d");o.drawImage(img,0,0);
+      const o=layer.getContext("2d",{willReadFrequently:true});o.drawImage(img,0,0);
       let data;
       try{data=o.getImageData(0,0,img.width,img.height);}
       catch{
@@ -61,7 +95,6 @@ const NightArt=(()=>{
         o.globalCompositeOperation="source-over";o.drawImage(layer,0,0);
         images.set(key,layer);return;
       }
-      const haze=NightMotion.ink(key)||(key==="palm7"?95:34);
       for(let i=3;i<data.data.length;i+=4)data.data[i]=(data.data[i]-haze)*255/(255-haze);
       o.putImageData(data,0,0);images.set(key,layer);
     }else images.set(key,img);
@@ -84,6 +117,7 @@ const NightArt=(()=>{
     for(const [key,asset] of images){
       if(wanted.has(key))continue;
       if(asset instanceof HTMLCanvasElement)asset.width=asset.height=0;
+      else asset.close?.();
       images.delete(key);
     }
     return Promise.all([...wanted].map(load));
@@ -139,6 +173,9 @@ const NightArt=(()=>{
     return frame(set,cell,h,anchor,["flight","robe"].includes(set)?9:0);
   }
   function extended(g,p,i) {
+    return NightTempo.sample(g,p,i,sequence(g,p,i),images,atlas);
+  }
+  function sequence(g,p,i) {
     const hold=NightGrip.pose(g,p,i,images,atlas);
     if(hold)return hold;
     const movement=NightLocomotion.pose(g,p,i,images,atlas);
@@ -453,7 +490,11 @@ const NightArt=(()=>{
   }
   // Light comes from the scenery. Keep a bounded cache of silhouettes, separate
   // from decoded sheets and from the collision model. No input or clock here.
-  const relit=new Map();
+  // A single scratch surface handles all rim masks. Cache only the finished
+  // drawings and budget by area so tall forms don't crowd out an entire team.
+  const relit=new Map(),edge=document.createElement("canvas");
+  let litPixels=0;
+  const maxLitPixels=8*1024*1024;
   const rim=["#ffb167","#a1dcff","#cfa0ff","#ffe19e","#7dcaff","#ffcd79","#fffbd0"];
   function copyCel(c,k,n,left,top,dw,dh){
     const [x,y,w,h]=atlas[k][n],sheet=images.get(k);
@@ -473,7 +514,11 @@ const NightArt=(()=>{
   }
   function costume(k,n,arena,mirror,dir){
     const tag=[k,n,arena,mirror,dir].join(".");
-    if(relit.has(tag))return relit.get(tag);
+    const cached=relit.get(tag);
+    if(cached){
+      relit.delete(tag);relit.set(tag,cached);
+      return cached;
+    }
     const [x,y,w,h]=atlas[k][n];
     const cv=document.createElement("canvas");cv.width=w;cv.height=h;
     const o=cv.getContext("2d");
@@ -498,14 +543,21 @@ const NightArt=(()=>{
         o.filter="hue-rotate(148deg)";o.drawImage(images.get(k),x,y,w,h,0,0,w,h);o.restore();
       }
     }
-    const edge=document.createElement("canvas");edge.width=w;edge.height=h;
+    if(edge.width<w)edge.width=Math.ceil(w/128)*128;
+    if(edge.height<h)edge.height=Math.ceil(h/128)*128;
     const l=edge.getContext("2d");
+    l.globalCompositeOperation="source-over";l.clearRect(0,0,edge.width,edge.height);
     l.drawImage(cv,0,0);
     l.globalCompositeOperation="destination-out";
     l.drawImage(cv,(arena===5?-1:1)*dir*Math.ceil(h*.008),Math.ceil(h*.009));
     l.globalCompositeOperation="source-in";l.fillStyle=rim[arena];l.fillRect(0,0,w,h);
-    o.globalCompositeOperation="source-atop";o.globalAlpha=arena===4?.64:.52; o.drawImage(edge,0,0);
-    if(relit.size>=72)relit.delete(relit.keys().next().value);
+    o.globalCompositeOperation="source-atop";o.globalAlpha=arena===4?.64:.52; o.drawImage(edge,0,0,w,h,0,0,w,h);
+    litPixels+=w*h;
+    while(relit.size&&litPixels>maxLitPixels){
+      const [old,canvas]=relit.entries().next().value;
+      litPixels-=canvas.width*canvas.height;
+      relit.delete(old);canvas.width=canvas.height=0;
+    }
     relit.set(tag,cv);return cv;
   }
   function body(c,g,p,i) {

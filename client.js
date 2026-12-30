@@ -1660,6 +1660,7 @@ function render() {
   NightForce.behind(c,g);
   NightShow.behind(c,g);
   NightLens.backdrop(c,g);
+  NightImpact.behind(c,g);
   NightStyle.behind(c,g);
   for(const [i,p] of g.players.entries())NightLens.transform(c,g,p,i);
   if(g.intro<=90)busPhase=0;
@@ -1723,6 +1724,7 @@ function render() {
       c.restore();
       continue;
     }
+    if(NightImpact.fire(c,g,s))continue;
     for (let j = 5; j >= 0; j--)
       ball(s.x - s.v * j, 354, 20 - j * 3, colors[g.ids[s.owner]]);
   }
@@ -1732,6 +1734,7 @@ function render() {
   lastFx=g.fx;
   NightStage.impact(c,g);
   NightStyle.front(c,g);
+  NightImpact.front(c,g);
   NightLens.strikes(c,g);
   NightLens.shutter(c,g);
   if(!NightLab.settings.bare)Anime.impacts(c,g);

@@ -30,11 +30,13 @@ const NightStage=(()=>{
   function paving(c,img,a,delta){
     const horizon=[434,377,411,383,420,408,424][a];
     const step=5,s=540/img.height;
-    for(let y=horizon;y<540;y+=step){
+    // Below the shoe line the parallax factor is constant. Batch that band.
+    for(let y=horizon;y<470;y+=step){
       const d=clamp((y-horizon)/(470-horizon)),f=d*d*(3-2*d);
-      const h=Math.min(step+1,540-y);
+      const h=Math.min(step+1,470-y);
       c.drawImage(img,0,y/s,img.width,h/s,f*(delta-21),y,960+42*f,h);
     }
+    c.drawImage(img,0,470/s,img.width,70/s,delta-21,470,1002,70);
   }
   // A zoom below one exposes the space outside the logical 960 x 540 stage.
   function wash(c,color){

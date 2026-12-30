@@ -6,7 +6,7 @@ const NightMotion=(()=>{
   const {moves,duration:D,stats:S}=B;
   const cels=typeof module!=="undefined"?require("./night-cels"):NightCels;
   const signature=typeof module!=="undefined"?require("./night-signature"):NightSignature;
-  const ink=k=>k==="pulse15"?148:/^(latch|soar|flare|surge|grip|vault|recoil|turn|brave|star|shift|chain|burst|pulse|clinch|drive|hero|wild|plume|titan|visitor|reel|pocket|mount|cannon|morph)\d+$/.test(k)?53:0;
+  const ink=k=>k==="pulse15"?148:/^(tempo|stitch|latch|soar|flare|surge|grip|vault|recoil|turn|brave|star|shift|chain|burst|pulse|clinch|drive|hero|wild|plume|titan|visitor|reel|pocket|mount|cannon|morph)\d+$/.test(k)?53:0;
   // Rest choreography: drawing order, durations in ticks, height per drawing,
   // stride in world units, running heights and the two airborne beats.
   const actors=[
@@ -340,6 +340,13 @@ const NightMotion=(()=>{
     const y=470-p.y-lift-h*landmarks[a][id]/100;
     return {offset,x:p.x+d*(tip+offset),y};
   }
-  return {pose,visitor,ink,contact};
+  const strideLength=p=>actors[p.id][3];
+  const stride=p=>(p.runTravel%strideLength(p))/strideLength(p);
+  function breath(p){
+    const t=(p.rest||0)%rhythms[p.id].period;
+    const change=actors[p.id][1][0];
+    return t>=change-Math.min(5,Math.ceil(change/3))&&t<change;
+  }
+  return {pose,visitor,ink,contact,strideLength,stride,breath};
 })();
 if(typeof module!=="undefined")module.exports=NightMotion;

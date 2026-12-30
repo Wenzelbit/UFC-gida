@@ -130,7 +130,8 @@ const NightForms=(()=>{
           return ["flare"+id,n,h,.5,id===12&&n>=3&&n<7?[4,13,9,0][n-3]:0,0];
         }
         const beat=age-Flow.shapes[id][0].reduce((x,y)=>x+y);
-        if(beat>=0&&beat<12)return draw("l",12+Math.floor(beat/3));
+        const hold=images.has("stitch"+id)?4:3;
+        if(beat>=0&&beat<4*hold)return draw("l",12+Math.floor(beat/hold));
       }
     }
     if(e.cow&&p.milkMelee){

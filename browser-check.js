@@ -47,7 +47,7 @@ async function check() {
     }
     await a.evaluate(()=>{
       if(!NightArt.images.has("vault5")||!NightArt.images.has("recoil5")||
-        !["vault5 / ","recoil5 / ","grip5 / "].every(prefix=>[...seenMoves].some(name=>name.startsWith(prefix))))
+        !["vault5 / ","recoil5 / ","grip5 / ","tempo5 / "].every(prefix=>[...seenMoves].some(name=>name.startsWith(prefix))))
         throw Error("missing movement drawings");
       restoreBody();delete window.restoreBody;delete window.seenMoves;
     });
@@ -89,7 +89,7 @@ async function check() {
     for(const id of [5,8,3,4,12,13,14]){
       await a.keyboard.press("Digit7");
       await a.waitForFunction(hero=>NightLab.presenting()&&g.ids[0]===hero&&
-        ["morph","flare","soar","latch"].every(k=>NightArt.images.has(k+hero))&&g.tick>1,id);
+        ["morph","flare","soar","latch","tempo","stitch"].every(k=>NightArt.images.has(k+hero))&&g.tick>1,id);
       await a.keyboard.press("p");
       await a.evaluate(()=>{
         const state=JSON.stringify(g);
@@ -127,7 +127,7 @@ async function check() {
           Fight.step(preview,NightReel.commands(preview,slot));
           const p=preview.players[0];
           if(!p.attack)continue;
-          if(!/^(turn|brave|chain|burst)5 /.test(NightArt.frameName(preview,p,0)))throw Error("Fallback drawing "+slot+" / "+t);
+          if(!/^(turn|brave|chain|burst|tempo)5 /.test(NightArt.frameName(preview,p,0)))throw Error("Fallback drawing "+slot+" / "+t);
         }
       }
       for(let t=0;t<152;t++){

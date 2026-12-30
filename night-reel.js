@@ -68,7 +68,7 @@ const NightReel=(()=>{
     }
     if(slot>=duels){
       if(t===8&&id!==5)return commands(game,first+formIndex(slot));
-      return Drills.link(game,behind(slot)?3:2,id===4?56:47);
+      return Drills.link(game,behind(slot)?3:2,id===4?60:47);
     }
     if(slot>=Drills.first)return Drills.commands(game,slot);
     if(slot>=sky){
