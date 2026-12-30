@@ -573,7 +573,7 @@ const movesGuide=[
   ["Рандом · один предмет","Двойной · два предмета"],
   ["Разлил · перекрывает участок пола","За здоровье! · путает управление"],
   ["Волна · подбрасывает","Баттл · путает направление"],
-  ["Огненный шар · снаряд","Пассивная агрессия · стой спокойно"],
+  ["Огненный шар · снаряд","Агрессия · копи до +10 за время и потерю HP"],
   ["Хлыст · до 450","Рукопожатие · до 180"],
   ["Водка · замораживает","Дезориентация · скачки"],
   ["Смех · отталкивает","Ромчик · вызывает бойца"],
@@ -1498,7 +1498,7 @@ function hud() {
     const col=colors[p.id], edge=i?933:27, align=i?"right":"left";
     const text=(value,y,size,color="#fff",dx=0)=>label(value,edge+(i?-dx:dx),y,size,color,align);
     const passive=p.id===7, k=i&&mode===1?"NUM 9":"R";
-    const charge=passive?p.anger/Balance.stats.aggression:p.meter/Balance.meter.limit;
+    const charge=passive?Balance.aggression.fill(p):p.meter/Balance.meter.limit;
     const charged=passive?charge>=1:Fight.ready(p);
     c.save();
     if(i){c.translate(960,0);c.scale(-1,1)}
@@ -1515,7 +1515,10 @@ function hud() {
       }
       rect(0,0,w,h,color);
       if(y===72)rect(length*Balance.guard.recoverAt/100,0,2,h,"#171629");
-      if(passive&&y===513)for(let j=1;j<5;j++)rect(length*j/5,0,3,h,"#101827");
+      if(passive&&y===513){
+        for(let j=1;j<10;j++)rect(length*j/10,0,j%2?1.5:2.5,h,"#270f26");
+        if(w>2)rect(w-2,0,2,h,"#ffffd8");
+      }
       rect(0,0,w,Math.min(4,h*.3),"#ffffff80");
       rect(0,h*.72,w,h*.28,"#23002531");
       c.restore();
@@ -1523,7 +1526,8 @@ function hud() {
     bar(50,17,p.hp/Balance.stats.baseHP,NightStage.spark(p)?"#ff5628":col,352);
     bar(72,6,p.energy/Balance.stats.maxEnergy,p.manaLock?"#ff553a":"#ffcf40",339);
     c.save();c.translate(-54,0);
-    bar(513,10,charge,charged?"#40ffd9":"#c88cff",273);
+    const heat=charged?"#ff383b":charge>=.5?"#ff6735":"#ffb838";
+    bar(513,10,charge,passive?heat:charged?"#40ffd9":"#c88cff",273);
     c.restore();
     c.beginPath();c.moveTo(11,35);c.lineTo(99,35);c.lineTo(74,97);c.lineTo(21,97);c.closePath();
     c.strokeStyle="#100819";c.lineWidth=7;c.stroke();
@@ -1536,9 +1540,19 @@ function hud() {
     text(Fight.names[p.id]+"  /  "+who,45,17,"#fff",76);
     for(let j=0;j<2;j++)label("◆",(i?540:420)+(i?1:-1)*20*j,44,16,j<g.wins[i]?"#ffcd42":"#a69fb0");
     text(Math.ceil(p.hp)+" HP"+(p.horse?"   КОНЬ +"+Math.ceil(p.horse):""),64,13,"white",75);
-    const bonus=passive?"  +"+p.anger*Balance.stats.angerBonus:charged?"  ["+k+"]":p.small?"  ✓":"  "+Math.floor(charge*100)+"%";
-    const title=Fight.ult[p.id]+bonus;
-    text(title,506,title.length>24?11:title.length>18?12:14,charged?"#73ffe9":"#edd6ff",4);
+    if(passive){
+      const spent=g.events.findLast(e=>e.kind==="hit"&&e.owner===i&&e.angerBonus&&g.tick-e.tick<31);
+      const hurt=g.events.findLast(e=>e.kind==="hit"&&e.target===i&&e.deltaHP>0&&g.tick-e.tick<22);
+      const bonus=Balance.aggression.bonus(p);
+      text("АГРЕССИЯ    "+Math.floor(100*charge)+"%    •    УДАР +"+bonus,506,12,charged?"#fff297":"#ffdda0",4);
+      const cue=spent?"БОНУС УДАРА  +"+spent.angerBonus:charged?"СЛЕДУЮЩИЙ УДАР  +10":
+        hurt?"ПОЛУЧЕН УРОН    +"+Math.round(hurt.deltaHP*4)+"%":"ЗАРЯД ЗА ВРЕМЯ И ПОТЕРЮ HP";
+      text(cue,537,10,spent||charged?"#fff297":hurt?"#ff9362":"#ffdaba",4);
+    }else{
+      const bonus=charged?"  ["+k+"]":p.small?"  ✓":"  "+Math.floor(charge*100)+"%";
+      const title=Fight.ult[p.id]+bonus;
+      text(title,506,title.length>24?11:title.length>18?12:14,charged?"#73ffe9":"#edd6ff",4);
+    }
     const cd=p.cooldown?Math.ceil(10*p.cooldown/Fight.hz)/10+" с":p.energy<Fight.cost(p)[0]?"НУЖНО "+Fight.cost(p)[0]:"ГОТОВ";
     label((i&&mode===1?"N3":"E")+"  "+cd,i?657:303,506,11,p.cooldown?"#ffbb86":"#ffe774",i?"left":"right");
     const buffs=[];

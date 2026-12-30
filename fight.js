@@ -47,7 +47,7 @@ const Fight = (() => {
       landing:0, follow:0, chase:0, airStage:0, spin:0, spiked:false,
       dashLeft:0,dashDir:0,tapDir:0,tapTicks:0,tapSide:0,attackId:0,contact:null,
       chased:false,bounced:false,wallFlight:false,finishWindow:0,wallAim:false,gap:false,
-      meter:id===7 ? 0 : saved?.[i].meter ?? M.start, idle:0, anger:0,
+      meter:id===7 ? 0 : saved?.[i].meter ?? M.start, angerPart:0, anger:0,
       effects:{}, trails:[], smoking:false, smokeLeft:S.smokeCap, demonUsed:false,
       manaLock:false, hurtTicks:0, repeats:0, lastChaos:saved?.[i].lastChaos ?? -1,
     }));
@@ -102,7 +102,6 @@ const Fight = (() => {
       if(p.attack==="jab" && d<152)return 32;
       if(p.attack==="body")return d<128 && !p.big && !p.horse && p.id!==10?40:64;
     }
-    if(level && !enemy.stun && p.id===7 && d>172 && d<360 && p.anger<4 && !enemy.attack)return 0;
     if(level && free(p) && enemy.y>0 && enemy.dy<0 && enemy.y<178 && d<130)return 40;
     if(level && p.id===16 && g.shots.some(s=>s.owner===1&&s.kind==="satellite") && d<204)return 64;
     if(level && p.id===9 && enemy.effects.ice && d>122)return forward|512;
@@ -164,8 +163,11 @@ const Fight = (() => {
     if (p.judgment) p.judgment--;
     if (p.buffTime && !--p.buffTime) p.buff="";
     if (p.tea && --p.tea%(hz/2)===0 && p.hp) heal(p,1);
-    if (p.poison && --p.poison%hz===0 && !e.hide && !p.small)
+    if (p.poison && --p.poison%hz===0 && !e.hide && !p.small){
+      const hp=p.hp;
       loseHP(q,p,2*(q.effects.weak?S.resist:1)*(e.demon?S.resist:1));
+      B.aggression.hurt(p,hp-p.hp);
+    }
     if (p.loan && --p.loan.next<=0) {
       p.loan.next=S.paymentEvery; pay(g,i);
     }
@@ -564,6 +566,9 @@ const Fight = (() => {
     p.attackId++;p.contact=null;p.follow=p.finishWindow=0;
     p.string=path||(!from&&!p.series&&!p.y&&!p.dy?Strings.button(cmd):"");
     p.stringId=p.attackId;
+    // Keep this cel track through recovery even if a block, release or miss
+    // invalidates the logical string. No hit permission is read from it.
+    p.strikeBeat=p.string.length||(from&&grounded.includes(name)?2:0);
     if(aerial.includes(name))p.chase=0;
     if(name==="spike")p.airStage=0;
     explain(g,p,name,auto?"Простая серия":"",price);
@@ -694,11 +699,6 @@ const Fight = (() => {
     if (p.chain>0 && !--p.chain) {
       p.combo=0;p.gap=false;if(!p.series)p.chased=p.bounced=false;p.finishWindow=p.airStage=p.follow=0;
     }
-    if (p.id===7) {
-      if (!k && free(p) && !p.stun) {
-        if (++p.idle>=hz) {p.anger=Math.min(S.aggression,p.anger+1);p.idle=0;}
-      } else p.idle=0;
-    }
     if (p.prayer && !p.stun) return;
     if (e.hide || e.summon || e.cow || e.burst) {p.walk=0;p.smoking=false;return;}
     if(Duel.recover(g,i,k))return;
@@ -800,7 +800,8 @@ const Fight = (() => {
     const kick=leg(p,a)||o.helper===6;
     const pool=a==="puddle", rapid=a==="milk"||a==="chip";
     if (e.hide || e.breakFree || (q.small && !kick) || (o.assist && p.series?.assisted)) return;
-    const hp=q.hp,armor=q.horse,energy=q.energy,before=p.hp,anger=p.anger;
+    const hp=q.hp,armor=q.horse,energy=q.energy,before=p.hp;
+    let angerBonus=0;
     if(g.lab && q.freeTime!==undefined && !rapid && !pool){
       const size=g.clock-q.freeTime;
       q.windowSize=size<=S.maxStun?size:0;q.windowTick=g.tick;
@@ -846,7 +847,7 @@ const Fight = (() => {
         if (!o.assist && p.repeats<M.repeatLimit) gain(p,p.repeats?M.repeated:M.hit+base*M.damage+(n>S.maxChain?0:M.combo*Math.min(M.comboBonusLimit,n-1)));
         damage=n>S.maxChain?Math.max(1,Math.round(base*L.scaling[n-S.maxChain-1])):
           Math.max(2,Math.round(damage*Math.max(S.comboFloor,1-(n-1)*S.comboFalloff)));
-        if (!o.assist && p.id===7) {damage+=p.anger*S.angerBonus;p.anger=0;}
+        if (!o.assist && p.id===7) {angerBonus=B.aggression.spend(p);damage+=angerBonus;}
       }
       if (!pool && !rapid && !o.ultimate && !o.assist && p.id===10) damage*=S.heavyPower;
       if (a==="perfume") {damage=base;q.poison=5*hz;}
@@ -936,7 +937,7 @@ const Fight = (() => {
     emit(g,"hit",i,{attack:a,string:blocked?"":o.string,finish:blocked?"":finish,x:q.x,y:cy,blocked,damage,streak:!blocked&&!pool&&!rapid&&!o.ultimate?p.series?.count:0,contactX,target:1-i,instance:o.attackId??o.source??p.attackId,
       material:g.arena,deltaHP:hp-q.hp,armor:armor-q.horse,drain:energy-q.energy,heal:p.hp-before,
       direction:dir,force:[q.dx,q.dy],counter:!!o.counter&&!blocked,precise:precise&&!shattered,shattered,
-      rapid,charged:!!(anger&&!p.anger),launch:g.fx.heavy});
+      rapid,charged:angerBonus>0,angerBonus,launch:g.fx.heavy});
     return !blocked && !rapid && !pool;
   }
   function resolveHits(g,hits) {
@@ -944,8 +945,11 @@ const Fight = (() => {
     // Both fighters earn their existing combo bonus on a trade. Interrupt
     // their chains only after scoring every contact from this same frame.
     let interrupted=0;
+    const hurt=[0,0];
     for (const h of hits) {
+      const victim=1-h[0],hp=g.players[victim].hp;
       const clean=hit(g,...h),id=h[4]?.attackId;
+      hurt[victim]+=Math.max(0,hp-g.players[victim].hp);
       const p=g.players[h[0]];
       let blocked=false;
       if(id!==undefined && id===p.attackId && p.attack===h[1]) {
@@ -960,6 +964,9 @@ const Fight = (() => {
       Duel.after(g,h[0],h[1],clean,blocked,h[4]||{});
       if (clean) interrupted|=1<<(1-h[0]);
     }
+    // A trade charges the NEXT strike on either seat. Resolve both blows
+    // before crediting HP loss, including damage from cinematics and assists.
+    for(let i=0;i<2;i++)B.aggression.hurt(g.players[i],hurt[i]);
     for (let i=0;i<2;++i) if (interrupted&(1<<i)) {
       const p=g.players[i];
       p.combo=p.chain=0;
@@ -1074,7 +1081,7 @@ const Fight = (() => {
       p.effects={};p.trails=[];p.smoking=p.guard=p.duck=false;
       p.stun=p.walk=p.roar=p.stretch=p.big=p.chain=p.combo=0;
       cancelMotion(p);p.spin=p.landing=0;p.chased=p.bounced=false;
-      p.attack="";p.anger=0;p.flash=0;
+      p.attack="";p.anger=p.angerPart=0;p.flash=0;
       delete p.helper;delete p.loan;
     }
   }
@@ -1119,6 +1126,7 @@ const Fight = (() => {
     const keys=g.players.map((p,i)=>controls(g,p,raw[i]||0)),hits=[];
     if(g.freeze){g.freeze--;return;}
     g.clock++;
+    for(const p of g.players)if(p.id===7)B.aggression.add(p,1000);
     for(let i=0;i<2;i++)Duel.tick(g,i);
     if(g.teams)for(let i=0;i<2;i++)keys[i]=Shift.command(g,i,keys[i],{free,emit,spend,funded,rnd});
     const requested=[];

@@ -140,6 +140,25 @@ const Balance = (() => {
     const [pose,start,end,reach,damage,height]=m;
     return {id,pose,start,end,reach,damage,height,last:start+({airLight:2,airMedium:3,spike:links.finish.active-1,rush:30}[id]??4)};
   }
-  return {upperTop:214,links,motion,scents,hz,names,skills,titles,ult,toasts,moves,costs,chaos,duration,meter,guard,stats};
+  // One bonus point per second in play or per 2.5 HP lost. Integer
+  // subunits keep the HUD, server and replay on the same thresholds.
+  const second=hz*1000,segment=stats.angerBonus*second;
+  const total=p=>p.anger*segment+(p.angerPart||0);
+  const aggression={
+    fill:p=>total(p)/(segment*stats.aggression),
+    bonus:p=>Math.floor(total(p)/second),
+    add(p,units){
+      if(p.id!==7||!p.hp)return;
+      const n=Math.min(segment*stats.aggression,total(p)+units);
+      p.anger=Math.floor(n/segment);p.angerPart=n%segment;
+    },
+    hurt(p,hp){if(hp>0)this.add(p,Math.round(hp*second/2.5));},
+    spend(p){
+      const bonus=this.bonus(p);
+      p.anger=p.angerPart=0;
+      return bonus;
+    }
+  };
+  return {aggression,upperTop:214,links,motion,scents,hz,names,skills,titles,ult,toasts,moves,costs,chaos,duration,meter,guard,stats};
 })();
 if (typeof module !== "undefined") module.exports = Balance;

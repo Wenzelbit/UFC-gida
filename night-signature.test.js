@@ -31,7 +31,7 @@ test("the 21 practice tapes reach their own specials and panels through real fig
     panels.add([cut.panel,cut.row].join("/"));
     for(const action of ["body","kick",S.special[id]])assert.ok(actions.has(action),slot+" missing "+action);
     // Polekhina's 12–15 are an afterimage. Transformed bodies have their
-    // own sets. Maksimov spends his starting anger on the first jab.
+    // own sets. Maksimov earns charge from two hits before the opening jab.
     const count=id===11||id===7||slot>=19?12:16;
     for(let j=0;j<count;j++)assert.ok(poses.has(j),slot+" unused drawing "+j);
     assert.equal(sawScene,slot===6||slot===8);

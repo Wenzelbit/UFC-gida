@@ -64,6 +64,15 @@ async function check() {
       if(pick!==5||opponent!==8||arena!==4)throw Error("Moon defaults");
       await NightArt.prepare([5,8],4);
       start(true);paused=true;
+      for(const slot of [28,29,30,31,32,33,34]){
+        const preview=NightReel.create(slot,8,4,5);
+        for(let t=0;t<NightReel.duration(slot);t++){
+          Fight.step(preview,NightReel.commands(preview,slot));
+          const p=preview.players[0];
+          if(!p.attack)continue;
+          if(!/^(chain|burst)5 /.test(NightArt.frameName(preview,p,0)))throw Error("Fallback drawing "+slot+" / "+t);
+        }
+      }
       for(let t=0;t<152;t++){
         Fight.step(g,[0,t?0:4096]);
         const state=JSON.stringify(g);

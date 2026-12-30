@@ -28,7 +28,7 @@ const NightSignature=(()=>{
       age=scene.age;name=B.ult[id];direction=scene.dir;
     }else{
       const e=g.events.findLast(e=>e.owner===i&&e.actor===id&&
-        (e.kind==="ultimate"||id===7&&e.kind==="hit"&&e.charged));
+        (e.kind==="ultimate"||id===7&&e.kind==="hit"&&e.angerBonus>=5));
       if(!e)return;
       alt=(id===8||id===14)&&e.name!==B.ult[id];
       age=g.tick-e.tick;direction=e.direction;name=id===7?B.ult[id]:e.name;

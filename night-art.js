@@ -14,37 +14,59 @@ const NightArt=(()=>{
     const h=img.height/strips[n].length;
     return [img,Math.round(h*strips[n].indexOf(id))+4,Math.floor(h)-8];
   }
+  // Keep the decoded PNG, cleaned canvas and temporary RGBA buffers for
+  // only a few concurrent uploads, especially when pulling in two trios.
+  let wanted=new Set(models),active=0;
+  const queue=[];
+  function pump(){
+    while(active<4&&queue.length){
+      const {key,resolve,reject}=queue.shift();
+      if(!wanted.has(key)){pending.delete(key);resolve();continue;}
+      active++;
+      upload(key).finally(()=>{active--;pending.delete(key);pump();}).then(resolve,reject);
+    }
+  }
   function load(key){
     if(images.has(key))return Promise.resolve();
     if(pending.has(key))return pending.get(key);
-    const img=new Image();
-    img.src="night-"+key+".png";
-    const job=img.decode().then(()=>{
-      // Remove translucent studio haze once on upload, before rim lighting.
-      if(["palm7","ready5","ready8","saddle8"].includes(key)||NightMotion.ink(key)){
-        const layer=document.createElement("canvas");
-        layer.width=img.width;layer.height=img.height;
-        const o=layer.getContext("2d");o.drawImage(img,0,0);
-        let data;
-        try{data=o.getImageData(0,0,img.width,img.height);}
-        catch{
-          // file:// can forbid pixel readback. A composited alpha power
-          // suppresses the same fringe without reading any local pixels.
-          o.globalCompositeOperation="destination-in";
-          for(let pass=0;pass<(NightMotion.ink(key)>95?3:1);pass++)o.drawImage(layer,0,0);
-          o.globalCompositeOperation="source-over";o.drawImage(layer,0,0);
-          images.set(key,layer);return;
-        }
-        const haze=NightMotion.ink(key)||(key==="palm7"?95:34);
-        for(let i=3;i<data.data.length;i+=4)data.data[i]=(data.data[i]-haze)*255/(255-haze);
-        o.putImageData(data,0,0);images.set(key,layer);
-      }else images.set(key,img);
-    }).finally(()=>pending.delete(key));
-    pending.set(key,job);
+    const job=new Promise((resolve,reject)=>queue.push({key,resolve,reject}));
+    pending.set(key,job);pump();
     return job;
   }
+  async function upload(key){
+    let img;
+    for(let n=0;n<2;n++){
+      img=new Image();
+      img.src="night-"+key+".png";
+      try{await img.decode();break;}
+      catch(error){
+        if(!wanted.has(key))return;
+        if(n)throw new Error("Cannot decode "+key,{cause:error});
+        await new Promise(resolve=>setTimeout(resolve,80));
+      }
+    }
+    if(!wanted.has(key))return;
+    // Remove translucent studio haze once on upload, before rim lighting.
+    if(["palm7","ready5","ready8","saddle8"].includes(key)||NightMotion.ink(key)){
+      const layer=document.createElement("canvas");
+      layer.width=img.width;layer.height=img.height;
+      const o=layer.getContext("2d");o.drawImage(img,0,0);
+      let data;
+      try{data=o.getImageData(0,0,img.width,img.height);}
+      catch{
+        // file:// can forbid pixel readback. A composited alpha power
+        // suppresses the same fringe without reading any local pixels.
+        o.globalCompositeOperation="destination-in";
+        for(let pass=0;pass<(NightMotion.ink(key)>95?3:1);pass++)o.drawImage(layer,0,0);
+        o.globalCompositeOperation="source-over";o.drawImage(layer,0,0);
+        images.set(key,layer);return;
+      }
+      const haze=NightMotion.ink(key)||(key==="palm7"?95:34);
+      for(let i=3;i<data.data.length;i+=4)data.data[i]=(data.data[i]-haze)*255/(255-haze);
+      o.putImageData(data,0,0);images.set(key,layer);
+    }else images.set(key,img);
+  }
   const ready=Promise.all(models.map(load));
-  let wanted=new Set(models);
   function prepare(ids,arena){
     const files=Object.keys(atlas).filter(k=>ids.some(i=>k.match(/\d+$/)?.[0]===String(i)));
     files.push("place"+arena);
@@ -54,9 +76,12 @@ const NightArt=(()=>{
     for(const [name,owners] of Object.entries({extraa:[4,10,13],extrab:[2,7,10,11,13,16],extrac:[3,9,16]}))
       if(ids.some(id=>owners.includes(id)))files.push(name);
     wanted=new Set([...models,...files]);
-    return Promise.all([...wanted].map(load)).then(()=>{
-      for(const key of images.keys())if(!wanted.has(key))images.delete(key);
-    });
+    for(const [key,asset] of images){
+      if(wanted.has(key))continue;
+      if(asset instanceof HTMLCanvasElement)asset.width=asset.height=0;
+      images.delete(key);
+    }
+    return Promise.all([...wanted].map(load));
   }
   function portrait(o,id) {
     const sheet=Object.keys(cards).find(k=>cards[k].includes(id));
@@ -110,7 +135,8 @@ const NightArt=(()=>{
   }
   function extended(g,p,i) {
     const morph=images.has("morph"+p.id)&&NightFlow.phase(g,p,i);
-    const drawing=NightFlow.change(g,p,i,images)||(!morph&&NightStyle.pose(g,p,images))||
+    const drawing=NightFlow.change(g,p,i,images)||(!morph&&NightCels.pose(g,p,i,images,atlas))||
+      (!morph&&NightStyle.pose(g,p,images))||
       NightFlow.bridge(g,p,i,images)||
       (!morph&&NightSignature.pose(g,p,i,images))||NightMotion.pose(g,p,i,images);
     if(drawing)return drawing;
@@ -519,7 +545,7 @@ const NightArt=(()=>{
   // anchor as the hit spark, and never advance during a frozen tick.
   function accent(c,p,tip){
     const a=p.attack,id=p.id,age=p.age-Balance.moves[a][1];
-    if(a==="throw"||age>=5)return;
+    if(a==="throw"||a==="rush"||age<0||age>=5)return;
     const blade=id===13&&a!=="kick",leg=id===6||a==="kick",rising=a==="upper";
     const x=(tip.x-p.x)*p.dir,y=tip.y-470+p.y;
     const color=blade?"#b3f6ff":id===6?"#51ffb6":id===8?"#ffc661":id===9?"#91dcff":id===5?"#ff7745":"#ffd08d";

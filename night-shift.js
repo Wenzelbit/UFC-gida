@@ -34,7 +34,10 @@ const NightShift=(()=>{
       if(!p.hp)continue;
       if(p.tea&&!--p.tea)delete p.tea;
       if(p.tea && p.tea%(B.hz/2)===0 && p.hp<S.baseHP)p.hp=Math.min(S.baseHP,p.hp+1);
-      if(p.poison&&--p.poison%B.hz===0)p.hp=Math.max(0,p.hp-2*(p.effects.demon?.5:1));
+      if(p.poison&&--p.poison%B.hz===0){
+        const hp=p.hp;p.hp=Math.max(0,p.hp-2*(p.effects.demon?.5:1));
+        B.aggression.hurt(p,hp-p.hp);
+      }
       if(p.loan&&!--p.loan.next){
         const l=p.loan;l.next=S.paymentEvery;l.debt-=l.installment;p.hp=Math.max(0,p.hp-l.installment);
         if(!--l.remaining)delete p.loan;
@@ -61,7 +64,7 @@ const NightShift=(()=>{
     const x=forced?(i?701:259):p.x;
     n.x=clamp(x);n.y=n.dx=n.dy=n.walk=0;n.dir=q.x>=x?1:-1;
     n.physical=p.physical;n.prev=p.prev;n.broken=t.broken;
-    p.guard=p.duck=false;p.idle=0;p.chain=p.combo=0;p.series=null;
+    p.guard=p.duck=false;p.chain=p.combo=0;p.series=null;
     for(const a of [p,n]){
       a.sprint=false;a.rest=a.runTravel=0;
       a.edges=[];a.inputs=[];a.pressed=a.forward=a.motion=a.tapTicks=a.control=0;
@@ -163,7 +166,7 @@ const NightShift=(()=>{
       if(m&&m.damage&&m.reach&&a!=="throw"&&q.age>=m.start&&q.age<=m.last&&
          (c.x-q.x)*q.dir>=0&&Math.abs(q.x-c.x)<=m.reach+(id===1&&age>=active?range:0)&&q.y+m.height<=222){
         const loss=Math.min(n.hp,m.damage);
-        n.hp-=loss;n.wounded=g.clock;n.blue=Math.min(S.baseHP-n.hp,(n.blue||0)+loss);
+        n.hp-=loss;B.aggression.hurt(n,loss);n.wounded=g.clock;n.blue=Math.min(S.baseHP-n.hp,(n.blue||0)+loss);
         c.hurt=true;c.done=true;c.age=active+span;
         emit(g,"assistHit",1-i,{x:c.x,y:h,damage:loss,target:n.id});
       }

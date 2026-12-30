@@ -19,7 +19,7 @@ const NightReel=(()=>{
     first+Math.max(0,forms.indexOf(hero(slot)));
   const slots=[0,1,2,3,4,5,6,7,8,19,9,10,11,12,13,14,20,15,16,17,18];
   const next=slot=>slots[(slots.indexOf(slot)+1)%slots.length];
-  const duration=slot=>slot>=common?91:slot>=combos?(slot===31?125:103):slot>=first?[216,354,216,216,216,204,216][slot-first]:slot===6?432:slot===8?360:slot===7?216:288;
+  const duration=slot=>slot>=common?91:slot>=combos?(slot===31?125:103):slot>=first?[216,354,216,216,216,204,216][slot-first]:slot===6?432:slot===8?360:slot===7?372:288;
   function create(slot,opponent,arena,pick=5){
     const id=slot>=combos?pick:hero(slot);
     const game=F.create(id,opponent,arena,0,7058);
@@ -32,8 +32,7 @@ const NightReel=(()=>{
       if(slot===common+7)p.hp=F.balance.stats.sparkHP;
       return game;
     }
-    if(id===7)p.anger=F.balance.stats.aggression;
-    else p.meter=F.balance.meter.limit;
+    if(id!==7)p.meter=F.balance.meter.limit;
     if(slot>=first){
       q.x=594;
       if(id===5)p.hp=F.balance.stats.demonHP;
@@ -45,7 +44,13 @@ const NightReel=(()=>{
     return game;
   }
   function commands(game,slot){
-    const t=game.tick,[p,q]=game.players,id=p.id;
+    const [p,q]=game.players,id=p.id;
+    let t=game.tick;
+    if(slot===7){
+      // Start empty, actually take two blows and approach before cashing out.
+      if(t<156)return [t>112&&Math.abs(q.x-p.x)>110?(p.dir>0?2:1):0,t===12||t===25?32:0];
+      t-=156;
+    }
     if(slot>=common){
       const n=slot-common;
       const active=n===5?t===16:n===6?t>=10&&t<73:t===10;
@@ -88,6 +93,10 @@ const NightReel=(()=>{
       return Strings.title(pick,path).toUpperCase()+"    "+Strings.notation(path).split("").join(" ");
     }
     const id=hero(slot);
+    if(slot===7){
+      if(t<156)return t<56?"УРОН ПОВЫШАЕТ АГРЕССИЮ":"ЗАРЯД РАСТЁТ И В ДВИЖЕНИИ";
+      t-=156;
+    }
     if(slot>=first)return labels[slot-first];
     if(t<45)return id===7?"ПАССИВНАЯ АГРЕССИЯ":"СИЛЬНЫЙ УДАР";
     if(t<82)return "УДАР НОГОЙ";

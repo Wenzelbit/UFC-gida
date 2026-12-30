@@ -60,23 +60,56 @@ test("all arrow attacks, E and R for 19 slots, with passive anger instead of R",
   }
 });
 
-test("Максимов stores only full seconds of inactivity, consumes bonus only on clean contact",()=>{
-  const g=match(7);
-  const [p,q]=g.players;
-  tick(g,F.hz-1); assert.equal(p.anger,0);
-  tick(g); assert.equal(p.anger,1);
-  tick(g,F.hz,LEFT); assert.equal(p.anger,1);
-  tick(g,(S.aggression+1)*F.hz); assert.equal(p.anger,S.aggression);
-  tick(g,30,LIGHT); assert.equal(p.anger,S.aggression);
-  q.x=p.x+125;
-  tick(g,31,LIGHT,BLOCK);
-  assert.equal(p.anger,S.aggression);
-  assert.equal(q.hp,100);
-  tick(g,1);
-  q.x=p.x+125;
-  tick(g,10,LIGHT);
+test("Максимов gains ten percent each active second, including movement, whiffs and guard",()=>{
+  const g=match(7,0,410),[p,q]=g.players,A=F.balance.aggression;
+  g.intro=25;tick(g,25);assert.equal(A.fill(p),0);
+  tick(g,F.hz,LEFT);assert.equal(A.bonus(p),1);
+  tick(g,F.hz,BLOCK);assert.equal(A.fill(p),.2);
+  tick(g,F.hz,LIGHT);assert.equal(A.bonus(p),3);
+  g.freeze=7;tick(g,7);assert.equal(A.fill(p),.3);
+  tick(g,8*F.hz);assert.equal(A.fill(p),1);assert.equal(A.bonus(p),10);
+  q.x=p.x+125;tick(g,31,LIGHT,BLOCK);
+  assert.equal(q.hp,100);assert.equal(A.fill(p),1);
+  tick(g);q.x=p.x+125;tick(g,5,LIGHT);
   assert.equal(q.hp,100-F.moves.jab[4]-S.angerBonus*S.aggression);
-  assert.equal(p.anger,0); assert.equal(p.meter,0);
+  assert.equal(g.events.findLast(e=>e.kind==="hit").angerBonus,10);
+  assert.equal(A.fill(p),0);assert.equal(p.meter,0);
+});
+test("Максимов charges on actual HP loss, with no free damage for absorbing a blocked attack",()=>{
+  const A=F.balance.aggression;
+  for(const block of [false,true]){
+    const g=match(7,0),[p]=g.players;
+    tick(g,9,block?BLOCK:0,HEAVY);
+    assert.equal(p.hp,block?100:95);
+    assert.equal(A.fill(p),(9+(block?0:2*F.hz))/(10*F.hz));
+    assert.equal(A.bonus(p),block?0:2);
+  }
+  const g=match(7,0),[p]=g.players;
+  p.poison=1;tick(g);assert.equal(p.hp,98);
+  assert.ok(Math.abs(A.fill(p)-.08-1/720)<1e-8);
+});
+test("simultaneous slaps consume only pre-existing aggression, then credit the trade symmetrically",()=>{
+  const g=match(7,7),A=F.balance.aggression;
+  for(const p of g.players)p.anger=3;
+  tick(g,5,LIGHT,LIGHT);
+  for(const p of g.players){
+    assert.equal(p.hp,92);
+    assert.equal(A.fill(p),.32);assert.equal(A.bonus(p),3);
+  }
+});
+test("an aggressive projectile spends charge on contact only, a four-tap combo spends it once",()=>{
+  const g=match(7,0,250),[p]=g.players;p.anger=5;
+  tick(g,1,E);until(g,()=>g.shots.length>0);
+  assert.equal(p.anger,5);
+  until(g,()=>g.players[1].hp<100);
+  assert.equal(p.anger,0);
+  assert.equal(g.events.findLast(e=>e.kind==="hit").angerBonus,10);
+  const c=match(7),bonuses=[];c.players[0].anger=5;
+  for(let t=0;t<91;t++){
+    tick(c,1,[0,12,24,36].includes(t)?LIGHT:0);
+    for(const e of c.events)if(e.tick===c.tick&&e.kind==="hit")bonuses.push(e.angerBonus);
+  }
+  assert.deepEqual(bonuses,[10,0,0,0]);
 });
 
 test("Морозов must get close, handshake syncs both actors and slams once",()=>{
