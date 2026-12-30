@@ -21,7 +21,7 @@ async function check() {
       await page.goto(url);
       await page.waitForSelector("#start:enabled");
       await page.evaluate(() => document.fonts.ready.then(() => true));
-      assert.equal(await page.locator("#grid button").count(), 21);
+      assert.equal(await page.locator("#grid button").count(), 26);
       return page;
     }
     const a=await player();
@@ -88,6 +88,15 @@ async function check() {
           }
           if(id===20){
             if(!g.players[0].effects.flight || !g.events.some(e=>e.kind==="tracer"))throw Error("Flight failed");
+            continue;
+          }
+          if(id>=21){
+            if(!g.used[0])throw Error("Missing super "+id);
+            if(id===22){
+              g=Fight.create(id,0);g.intro=0;
+              for(let t=0;t<24;t++){Fight.step(g,[t?0:2048,0]);FXAudio.update();}
+              if(!played.some(file=>/^yur[0-9]+[.]wav$/.test(file)))throw Error("Missing bass");
+            }
             continue;
           }
           const expected=id===19?"minis.wav":id===5?"toast"+g.players[0].line+".wav":id===15?"clip0.wav":"voice"+id+".wav";
@@ -158,7 +167,7 @@ async function check() {
     await a.locator("#home").click();
     await b.waitForFunction(()=>!g && document.querySelector("#popup").open);
     assert.deepEqual(errors,[]);
-    console.log("21 fighters, 3 viewports, arrows, F/Num8, both alt ultimates, quick match, synchronized hit and disconnect OK");
+    console.log("26 fighters, 3 viewports, arrows, F/Num8, both alt ultimates, quick match, synchronized hit and disconnect OK");
   } finally {
     await browser?.close();
     host.close();

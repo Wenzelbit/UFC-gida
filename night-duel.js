@@ -1,6 +1,6 @@
 // Universal options for UFC GIDA. Match state is plain snapshot data.
 // Timings are moving ticks at 72 Hz except for the explicit freeze on contact.
-function createDuel(B,{emit,notice,apply,heal,spend,funded,inside,explain,cancelMotion}){
+function createDuel(B,{emit,notice,apply,heal,spend,funded,inside,explain,cancelMotion,allowed,record}){
   const S=B.stats,clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
   const options=["rush","vanish","parry","focus","overhead","meteor","grapple","relay"];
   const retreat=p=>p.attack==="vanish"&&p.age>=5&&p.age<10;
@@ -47,6 +47,8 @@ function createDuel(B,{emit,notice,apply,heal,spend,funded,inside,explain,cancel
       notice(g,i,"Импульс ×"+price/100,false,36);
       explain(g,p,name,"Мало импульса");return false;
     }
+    if(!allowed(g,i,name))return false;
+    record(g,i,name);
     g.power[i]-=price;
     cancelMotion(p);
     p.attack=name;p.attackId++;p.age=0;p.contact=null;p.hit=false;

@@ -106,7 +106,7 @@ const Cast = (() => {
       const t=clamp((1-p.dy/Balance.stats.jump)/2);
       return flip(t,0);
     }
-    const step=p.walk?Math.floor(p.stride/26):Math.floor(g.tick/9);
+    const step=p.walk?Math.floor(p.gait*6):Math.floor(g.tick/9);
     const loop=p.walk?[2,3,11,1,0,1]:[1,0,2,3,11,1];
     const n=loop[step%loop.length];
     c.translate(5*sin(g.tick*.116),0);
@@ -121,6 +121,10 @@ const Cast = (() => {
     let img,h=220,anchor=.5,dy=0;
     if(!scene&&!victory&&(!p.hp||p.knocked&&p.stun))return false;
     const solo=victory||scene?.kind==="dance"&&scene.owner===i;
+    if(p.pants && !e.chicken){
+      const cel=Crew.pants(p,solo);
+      frame(cel,p.duck&&!a?155:220,hand?.4:.5);return true;
+    }
     if(id===6 && (solo || (!scene&&!e.chicken&&!e.quad&&!e.cow&&!p.stun&&!p.guard&&
         (!p.duck||a)&&a!=="low"&&a!=="sweep"))){
       c.save();

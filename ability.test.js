@@ -37,8 +37,8 @@ function checkState(g) {
   }
 }
 
-test("all arrow attacks, E and R for 21 slots, with passive anger instead of R",()=>{
-  assert.equal(F.names.length,21);
+test("all arrow attacks, E and R for 26 slots, with passive anger instead of R",()=>{
+  assert.equal(F.names.length,26);
   for (let id=0;id<F.names.length;id++) {
     for (const [key,attack] of [[16,"jab"],[32,"body"],[64,"kick"],[128,"low"]]) {
       const g=match(id);
@@ -402,13 +402,13 @@ test("Соколов chip barrage terminates, cannot stun-lock or fund its own m
   assert.ok(!p.effects.burst && g.shots.length===0);
 });
 
-test("all 441 pairs of simultaneous R commands stay deterministic after snapshot transfer",()=>{
+test("all 676 pairs of simultaneous R commands stay deterministic after snapshot transfer",()=>{
   for(let i=0;i<F.names.length;i++) for(let j=0;j<F.names.length;j++) {
     const g=match(i,j,130,i*61+j);
     tick(g,1,R,R);
     // Two-person moves are exclusive. A competing non-cinematic super
     // takes priority and the skipped actor must keep the full meter.
-    const film=id=>id===18 || id===6 || id===8;
+    const film=id=>id>=24 || id===18 || id===6 || id===8;
     if (film(i) && film(j)) {
       assert.equal(g.used.filter(Boolean).length,1);
       assert.equal(g.players[1-g.scene.owner].meter,M.limit);
@@ -434,7 +434,7 @@ test("all 441 pairs of simultaneous R commands stay deterministic after snapshot
 });
 
 test("Sokolov, Moiseev and Kuzin occupy separate slots, only Kuzin triggers the opening bus",()=>{
-  assert.deepEqual(F.names.slice(16),["СОКОЛОВ","МОИСЕЕВ","КУЗИН","ЛАВРУХИН","ДРОНОВ"]);
+  assert.deepEqual(F.names.slice(16),["СОКОЛОВ","МОИСЕЕВ","КУЗИН","ЛАВРУХИН","ДРОНОВ","АРТЁМОВ","ЛОБАЦЕВИЧ","ОВСЕЕВИЧ","МАЛКОВ","СИГИДА"]);
   assert.equal(F.create(16,17).intro,155);
   const g=F.create(17,18,5);
   assert.equal(g.intro,335);
@@ -639,4 +639,36 @@ test("Check Engine requires 60 stamina, slower regeneration for Dronov",()=>{
   tick(g,5);tick(g,1,E);
   assert.ok(q.effects.check && p.energy<2);
   q.energy=p.energy;tick(g,24);assert.ok(p.energy<q.energy);
+});
+
+test("Office supers and special effects use the same 72 Hz timeline on both seats",()=>{
+  const tv=match(0,25);
+  tick(tv,1,0,R);
+  tick(tv,10,0,16);
+  tick(tv,1,0,16|32|64);
+  assert.equal(tv.players[0].hp,94);
+  const nose=match(24);
+  tick(nose,1,R);tick(nose,3*F.hz,0,LIGHT);
+  assert.equal(nose.players[1].hp,60);
+  assert.equal(nose.players[1].effects.snot,3*F.hz);
+  const milk=match(21);
+  tick(milk,1,R);tick(milk,380);
+  assert.equal(milk.players[1].hp,85);
+  const delivery=match(23);
+  delivery.players[0].hp=60;tick(delivery,1,E);tick(delivery,77);
+  assert.deepEqual(delivery.players.map(p=>p.hp),[69,91]);
+  const bass=match(22);
+  tick(bass,1,E);tick(bass,15);
+  assert.equal(bass.players[1].energy,50);
+  assert.ok(bass.events.some(e=>e.kind==="quake"&&F.balance.words[e.word]));
+  const roar=match(15);tick(roar,1,R);assert.equal(roar.players[1].energy,0);
+});
+test("Notebook rejects the fourth identical attack and expires",()=>{
+  const g=match(1,0,500);
+  tick(g,1,R);
+  for(let j=0;j<3;j++){tick(g,1,0,LIGHT);tick(g,34);}
+  const q=g.players[1];
+  assert.equal(q.banned,"jab");
+  tick(g,1,0,LIGHT);assert.equal(q.attack,"");
+  tick(g,4*F.hz);tick(g,1,0,LIGHT);assert.equal(q.attack,"jab");
 });

@@ -614,7 +614,7 @@ function roster(images, overrides, athlete, cards) {
 
     photos.push(shot);
     const b=document.createElement("button");
-    b.dataset.id=id;b.title=id===17?"Сергей Моисеев":id===18?"Никита Кузин":id===19?"Владимир Лаврухин":id===20?"Вячеслав Дронов":name;
+    b.dataset.id=id;b.title=id===17?"Сергей Моисеев":id===18?"Никита Кузин":id===19?"Владимир Лаврухин":id===20?"Вячеслав Дронов":Crew.full[id-21]||name;
     b.setAttribute("aria-label",name);
     const thumb=canvas(138,138), src=heads[id],w=Math.min(150,144*src.width/src.height);
     thumb.getContext("2d").drawImage(src,(138-w)/2,3,w,144);
@@ -671,10 +671,12 @@ function cycle(d) {
       ids[(ids.indexOf(side ? opponent : pick) + ids.length + d) % ids.length],
     );
 }
-Promise.all([...portraits, ...team, ride, artRoster, specialSheet,priestSheet,kuzinSheet,pazSheet,duoHeads,valyanikovSheet,makarovSheet,cowSheet,m5Sheet,duoCards,duoCombat,duoMoves,vehicleSheet,grabSheet,kwonSheet,stepSheet,...motionArt,...actionSheets].map(prepare)).then((images) => {
+Promise.all([...portraits, ...team, ride, artRoster, specialSheet,priestSheet,kuzinSheet,pazSheet,duoHeads,valyanikovSheet,makarovSheet,cowSheet,m5Sheet,duoCards,duoCombat,duoMoves,vehicleSheet,grabSheet,kwonSheet,stepSheet,...officeSheets,...motionArt,...actionSheets].map(prepare)).then((images) => {
   actions.push(...images.splice(-actionSheets.length).map((sheet,i)=>splitSheet(sheet,layouts[i])));
   const steps=images.splice(-motionArt.length);Storm.load(steps.shift());
+  const office=images.splice(-officeSheets.length);
   const cards=loadFighterArt(...images.splice(-7));
+  Crew.load(office,cards);
   M5.load(images.pop());
   const cow=images.pop();
   actions[0][8]=cut(cow,0,0,cow.width,cow.height);
@@ -1096,7 +1098,7 @@ function spriteBody(p, i) {
   const low=active && (p.attack==="low"||p.attack==="sweep") && !p.horse && !p.small && !p.effects.demon;
   const unique = fallen
     ? null
-    : p.id===14 && p.attack==="fire" && p.age<m[1] ? sprites[14][4]
+    : Crew.pose(p,i) || (p.id===14 && p.attack==="fire" && p.age<m[1] ? sprites[14][4]
     : p.attack==="check" ? sprites[20][5]
     : low && (p.id===5||p.id>=19) ? sprites[p.id][4]
     : low ? (p.id<16?actions[5][p.id]:actions[6][p.id-16])
@@ -1125,7 +1127,7 @@ function spriteBody(p, i) {
                   ? priest[1]
                   : null
         : p.attack==="puddle"?sprites[5][5]:p.attack==="fold"?actions[1][p.age<15?3:4]:
-        p.effects.toast?sprites[5][6]:p.effects.demon?poses[p.attack==="food"?5:pose===0&&Math.sin(g.tick*.105)>0?4:pose]:null;
+        p.effects.toast?sprites[5][6]:p.effects.demon?poses[p.attack==="food"?5:pose===0&&Math.sin(g.tick*.105)>0?4:pose]:null);
   const source = walk ? sprites[p.id][0] : unique || (p.horse
     ? running
       ? extras[5 + phase]
@@ -1212,7 +1214,7 @@ function spriteBody(p, i) {
   else if (running) c.translate(0, [-31, 0, 0, -28][phase]);
   else if (p.walk && !p.y)
     c.translate(0, -Math.abs(Math.sin(g.tick * 0.33)) * 7);
-  else if (!active && !p.effects.ice) c.translate(0, Math.sin(g.tick * 0.12) * 2);
+  else if (!active && !p.effects.ice) Crew.idle(p);
   if(["spike","air"].includes(p.attack) && active && !p.horse && !p.small){
     c.translate(0,-106);
     c.rotate(p.dy<0 ? .74 : .53);
@@ -1450,6 +1452,7 @@ function render() {
   }
   drawScenery(c,g.arena,g.tick,g.end>0 || (g.fx?.heavy && g.tick-g.fx.tick<65));
   g.players.forEach((p,i)=>{if(p.m5)M5.draw(c,p.m5,i)});
+  if(g.players.some(p=>p.effects.quake))c.translate(0,Math.round(Math.sin(g.tick*2)*7));
   if (g.freeze) c.translate(Math.sin(g.tick * 4) * 4, Math.cos(g.tick * 3) * 3);
   const shake=Effects.shake();
   if (shake>0) c.translate(shake*Math.sin(g.tick*4),shake*Math.cos(g.tick*2));
@@ -1464,6 +1467,7 @@ function render() {
     g.players.forEach(blessing);
     g.players.forEach(p=>{if(p.effects.check)FlightArt.engine(p)});
   }
+  Crew.effects();
   for (const car of g.cars) {
     if (car.wait>0) {
       if (car.wait<100) label("↤  ЗАДНИЙ ХОД",824,235,19,"#ffd677");
@@ -1480,29 +1484,7 @@ function render() {
   }
   for (const s of g.shots) {
     if (!["egg","drone","fire"].includes(s.kind)) continue;
-    if (s.egg) {
-      c.save();
-      c.translate(s.x, 354);
-      c.rotate(Math.sin(g.tick * 0.15) * 0.37);
-      c.shadowBlur = 14;
-      c.shadowColor = "#ffba11";
-      c.beginPath();
-      c.moveTo(0, -39);
-      c.bezierCurveTo(26, -39, 45, 36, 0, 36);
-      c.bezierCurveTo(-45, 36, -26, -39, 0, -39);
-      c.fillStyle = "#fff6cd";
-      c.fill();
-      c.lineWidth = 4;
-      c.strokeStyle = "#542709";
-      c.stroke();
-      c.shadowBlur = 0;
-      c.fillStyle = "white";
-      c.beginPath();
-      c.ellipse(-9, -12, 7, 13, 0.4, 0, Math.PI * 2);
-      c.fill();
-      c.restore();
-      continue;
-    }
+    if(s.egg)continue;
     if (s.kind==="drone") {
       c.save();
       c.translate(s.x, 354 + Math.sin(g.tick * 0.5) * 4);
@@ -1633,7 +1615,7 @@ function render() {
     }
   }
   g.players.forEach(scentCard);
-  judgment();Storm.banner();
+  judgment();Storm.banner();Crew.tv();
 }
 let then = performance.now(),
   acc = 0;

@@ -3,7 +3,7 @@ const Fight = (() => {
   const B = typeof module !== "undefined" ? require("./balance") : Balance;
   const Strings=typeof module!=="undefined"?require("./night-strings"):NightStrings;
   const Duel=(typeof module!=="undefined"?require("./night-duel"):createDuel)(B,{
-    emit,notice,apply,heal,spend,funded,inside:x=>inside(x),explain,cancelMotion
+    emit,notice,apply,heal,spend,funded,inside:x=>inside(x),explain,cancelMotion,allowed,record
   });
   const {hz, names, skills, titles, ult, moves, costs, chaos, duration: D, stats: S, meter: M, guard: G} = B;
   const jackson = 0, kicks = ["kick", "low", "sweep", "air", "spike", "dash"];
@@ -60,6 +60,7 @@ const Fight = (() => {
   function bot(g, brain, level) {
     const [enemy,p]=g.players;
     if (g.end && g.winner===1 && g.end===90) return 2048;
+    if(g.scene?.kind==="tv" && g.scene.owner===1)return g.scene.age%9===0?16:0;
     if (g.intro || g.end || g.scene || p.effects.hide) return 0;
     if(p.effects.check)return p.x<enemy.x?1:2;
     if(p.effects.flight)return (p.x<enemy.x?2:1)|(p.y<130?4:0);
@@ -139,6 +140,7 @@ const Fight = (() => {
     const p=g.players[i], q=g.players[1-i], e=p.effects;
     for (const key of ["flash","roar","turnDelay"]) if (p[key]>0) p[key]--;
     if (p.manaLock && p.energy>=G.recoverAt && !e.guardBreak) p.manaLock=false;
+    if(p.id===6 && p.hp<=S.baseHP*.3)p.pants=true;
     if (p.bolt) p.bolt--;
     if (p.judgment) p.judgment--;
     if (p.buffTime && !--p.buffTime) p.buff="";
@@ -185,7 +187,7 @@ const Fight = (() => {
         damage:S.chipDamage,radius:10,push:1.6,stun:0,ultimate:true});
     for (const key of Object.keys(e)) {
       // Hit-stop suspends reactions and movement, not the clock on a paid ability.
-      if (g.freeze && ["stun","ice","guardBreak","foldPush","pull","breakFree"].includes(key)) continue;
+      if (g.freeze && ["stun","ice","guardBreak","foldPush","pull","breakFree","delivery","tickle","bottle","bat","dots"].includes(key)) continue;
       if (--e[key]>0) continue;
       delete e[key];
       if (key==="flight")p.dy=0;
@@ -236,6 +238,14 @@ const Fight = (() => {
   }
   function cast(g,i,a,hits) {
     const p=g.players[i],q=g.players[1-i],skill=p.skill,d=p.dir;
+    if(a==="quake"){
+      const word=rnd(g,B.words.length);
+      emit(g,"quake",i,{word});notice(g,i,B.words[word]+"!",true,72);
+      apply(p,"quake",38);
+      hits.push([i,a,p.x,100,{pierce:true}]);return;
+    }
+    if(a==="board")return shot(g,i,a,{sup:!!rnd(g,2),v:d*13,radius:35,damage:7,push:10});
+    if(a==="delivery"||a==="tickle"){apply(p,a,108);return;}
     if (a==="toss") return randomSkill(g,i);
     if (a==="puddle") return shot(g,i,"puddle",{mode:"pool",life:D.puddle,x:inside(p.x+d*125),y:5,
       v:0,radius:95,damage:moves.puddle[4],stun:0,push:0});
@@ -327,7 +337,7 @@ const Fight = (() => {
     const p=g.players[i],q=g.players[1-i];
     if (!ready(p) || !free(p)) return;
     const alt=(k&8) && [8,14].includes(p.id);
-    const cinematic=p.id===6 || (p.id===8 && !alt);
+    const cinematic=p.id>=24 || p.id===6 || (p.id===8 && !alt);
     if (cinematic && !canPair(q)) {
       notice(g,i,"Соперник занят",false,43); return;
     }
@@ -357,6 +367,20 @@ const Fight = (() => {
     }
     if (cinematic) {
       if(q.guard)breakGuard(g,1-i);
+      if(p.id>=24){
+        const nose=p.id===24;
+        g.scene={kind:nose?"nose":"tv",owner:i,age:0,duration:(nose?3:5)*hz,prev:k};
+        for(const f of [p,q]){
+          cancelMotion(f);forget(f);f.attack="";f.walk=f.dx=f.dy=f.y=f.stun=0;
+          f.guard=f.duck=f.smoking=false;delete f.effects.stun;delete f.effects.ice;
+        }
+        q.dir=-p.dir;
+        if(nose){
+          p.x=clamp(p.x,240,720);g.scene.start=q.x;
+          g.scene.center=p.x+145*p.dir;
+        }
+        return;
+      }
       const kind=p.id===6?"dance":"handshake";
       const center=clamp((q.x+p.x)/2,205,755);
       const gap=p.id===6?138:55;
@@ -369,7 +393,14 @@ const Fight = (() => {
     switch(p.id) {
       case 0:
         g.cars.push({owner:i,x:-36,hit:false,back:false,wait:0,total:0});emit(g,"car",i);break;
-      case 1:apply(p,"overtime");emit(g,"stretch",i);break;
+      case 1:
+        p.notebook=true;
+        if(q.same>=3)ban(g,1-i,q.lastCommand);
+        else notice(g,i,"Блокнот • жду 3 повтора",true);
+        break;
+      case 21:apply(p,"bottle",5*hz);break;
+      case 22:apply(p,"bat",75);break;
+      case 23:apply(p,"dots",150);break;
       case 2:p.attack="hook";p.age=0;p.hit=false;break;
       case 3:apply(p,"quad");emit(g,"quad",i);break;
       case 4:randomSkill(g,i,true);randomSkill(g,i,true);break;
@@ -412,9 +443,33 @@ const Fight = (() => {
       case 16:apply(p,"burst");emit(g,"burst",i);break;
     }
   }
-  function sequence(g) {
+  function sequence(g,raw) {
     const s=g.scene,i=s.owner,p=g.players[i],q=g.players[1-i];
     s.age++;
+    if(s.kind==="tv" || s.kind==="nose"){
+      let damage=0;
+      if(s.kind==="tv"){
+        const edges=(raw[i]&~s.prev)&240;
+        s.prev=raw[i];
+        for(const key of [16,32,64,128])if(edges&key)damage+=2;
+        if(damage)s.click=s.age;
+      }else{
+        const k=raw[1-i];
+        if(s.age<=45)q.x=s.start+(s.center-s.start)*s.age/45;
+        else q.x=clamp(q.x+((k&2?1:0)-(k&1?1:0))*3,s.center-22,s.center+22);
+        if([55,100,145,190].includes(s.age))damage=10;
+      }
+      if(damage){
+        loseHP(p,q,damage);
+        emit(g,"hit",i,{attack:s.kind,x:q.x,y:150,damage,blocked:false});
+      }
+      if(s.age>=s.duration){
+        if(s.kind==="nose"){apply(q,"snot",3*hz);q.dx=p.dir*12;q.dy=7;}
+        for(const [j,f] of g.players.entries()){forget(f);f.physical=f.prev=raw[j]||0;f.pressed=0;}
+        g.scene=null;
+      }
+      return;
+    }
     if(s.kind==="vorotynsk"){
       if(s.age===52)emit(g,"steel",i);
       const t=s.age-2*hz;
@@ -533,6 +588,22 @@ const Fight = (() => {
       const entry=p.inputs.shift();explain(g,p,decode(p,entry.cmd),"Окно закрыто");
     }
   }
+  function ban(g,i,name){
+    const p=g.players[i],q=g.players[1-i];
+    q.notebook=false;p.banned=name;p.same=0;
+    apply(p,"ban",4*hz);apply(q,"writing",70);
+    notice(g,i,"Приём запрещён • 4 с",true);
+  }
+  function allowed(g,i,name){
+    const p=g.players[i];
+    if(!p.effects.ban||p.banned!==name)return true;
+    explain(g,p,name,"Запрещено Белоножко");return false;
+  }
+  function record(g,i,name){
+    const p=g.players[i];
+    p.same=p.lastCommand===name?p.same+1:1;p.lastCommand=name;
+    if(g.players[1-i].notebook && p.same>=3)ban(g,i,name);
+  }
   function inputAttack(g,i,k,press) {
     const p=g.players[i],q=g.players[1-i];
     if(p.attack && ++p.age>=moves[p.attack][2]){
@@ -576,6 +647,8 @@ const Fight = (() => {
       }
     }
     p.inputs.shift();
+    const command=name==="special"?special(p):name;
+    if(!allowed(g,i,command))return;
     let price=0;
     if(name==="special") {
       const [fee,cooldown]=cost(p);
@@ -610,6 +683,7 @@ const Fight = (() => {
         if(signature)emit(g,signature,i);
       }
     }
+    record(g,i,command);
     p.repeatedJab=from==="jab" && name==="jab";
     p.wallAim=name==="spike" && !!(cmd&(p.dir===1?2:1));
     p.advance=route?.[2]&&!path&&!auto?from:null;
@@ -842,6 +916,8 @@ const Fight = (() => {
     if ((p.attack==="dash" && p.age>=5 && p.age<18 && !p.hit) ||
        (p.id===3 && ["jab","body"].includes(p.attack) && p.age<moves[p.attack][1]))
       p.x+=p.dir*Math.min(14,Math.max(0,close(p,q)-S.spacing));
+    if(p.attack==="ram" && !p.hit && p.age>=3)
+      p.x+=p.dir*Math.min(26,Math.max(0,(q.x-p.x)*p.dir-S.spacing));
     if (p.id===6 && p.attack==="kick" && p.age<9)
       p.x+=p.dir*Math.min(6,Math.max(0,(q.x-p.x)*p.dir-S.spacing));
     if (!p.guard && !p.fly && !(k&512 && (p.walk || p.flyUsed))) p.energy=Math.min(S.maxEnergy,p.energy+(p.id===20?.22:G.regen));
@@ -850,6 +926,7 @@ const Fight = (() => {
     if(q.id===20 && damage>0)q.still=q.grove=0;
     const absorbed=Math.min(q.horse,damage), before=q.hp;
     q.horse-=absorbed;q.hp=Math.max(0,q.hp-(damage-absorbed));
+    if(q.id===6 && q.hp<=S.baseHP*.3)q.pants=true;
     p.dealt+=absorbed+before-q.hp;
     if(p.buff==="vampire" && p.hp) heal(p,(before-q.hp)/2);
   }
@@ -895,6 +972,10 @@ const Fight = (() => {
     const kick=leg(p,a)||o.helper===6;
     const pool=a==="puddle", rapid=["bite","tracer","miniPunch"].includes(a)||a==="milk"||a==="chip";
     if (e.hide || e.breakFree || (q.small && !kick) || (o.assist && p.series?.assisted)) return;
+    if((p.effects.snot||p.effects.miss) && !pool && !o.assist && rnd(g,2)===0){
+      notice(g,i,"ПРОМАХ",false,35);emit(g,"miss",i,{attack:a,direction:p.dir,short:0});return;
+    }
+    if(a==="tickle"){apply(q,"miss",2*hz);return;}
     if(q.id===20)q.still=q.grove=0;
     if(q.attack==="energy" && q.age<hz && !o.ultimate){
       emit(g,"hit",i,{attack:a,x:q.x,y,blocked:true,damage:0});return;
@@ -964,6 +1045,8 @@ const Fight = (() => {
           damage*=S.makarovRepeat;
         p.lastContact=g.tick;
       }
+      if(a==="ram"||a==="quake")damage=base;
+      if(p.pants&&!o.assist)damage*=2;
       if(p.m5)damage*=S.m5Power;
       if (a==="perfume") {damage=base;q.poison=5*hz;}
       if (a==="lightning") q.bolt=26;
@@ -990,9 +1073,11 @@ const Fight = (() => {
       if (a==="burp" || a==="bag") apply(q,"slow");
       if (a==="ice") apply(q,"ice");
       if (a==="hook") {apply(q,"pull",S.pull);push=0;stun=S.hookStun;}
-      if (a==="fold") {stun=S.foldStun;push=S.foldPush;}
+      if (a==="fold"||a==="ram") {stun=S.foldStun;push=S.foldPush;}
       if (a==="car") {push=14;stun=S.carStun;q.duck=false;}
-      if (a==="shout") stun=hz;
+      if (a==="shout"){stun=hz;q.energy=0;q.manaLock=true;}
+      if(a==="quake")q.energy*=.5;
+      if(a==="bat"){q.dy=16;stun=42;push=8;}
       if (a==="laugh" || a==="taxi" || a==="chair") push=17;
       if (!rapid && !pool) {
         q.walk=q.buffer=0;q.guard=q.blocked=false;q.attack="";
@@ -1004,6 +1089,7 @@ const Fight = (() => {
         if (damage>=S.smokeInterrupt) apply(q,"smokeLock");
       }
       loseHP(p,q,damage);
+      if(a==="delivery" && p.hp)heal(p,hp-q.hp);
       if (launch || !q.hp) q.dy=a==="car"?11:7;
       if(launcher){
         q.dy=14;stun=40;push=5;
@@ -1043,7 +1129,7 @@ const Fight = (() => {
         if (e.ice) e.ice=Math.min(e.ice,q.stun);
       }
       q.dx=push*sign;
-      if (a==="fold" && !blocked) apply(q,"foldPush",S.foldTravel);
+      if ((a==="fold"||a==="ram") && !blocked) apply(q,"foldPush",S.foldTravel);
       if (!blocked && (p.series?.done || q.hurtTicks>=cap-1)) {
         apply(q,"breakFree",D.breakFree+Math.min(q.stun,16));
         p.airStage=p.finishWindow=p.follow=0;
@@ -1104,6 +1190,18 @@ const Fight = (() => {
   }
   function detect(g,i,hits) {
     const p=g.players[i], q=g.players[1-i], a=p.attack,m=moves[a];
+    const e=p.effects;
+    if(!e.check){
+      if(e.delivery===54)hits.push([i,"delivery",p.x,120,{pierce:true}]);
+      if(e.tickle===54)hits.push([i,"tickle",p.x,110]);
+      if(e.bottle && e.bottle%hz===32)hits.push([i,"bottle",p.x,190,{damage:3,ultimate:true,stun:9,push:1}]);
+      if(e.bat===30)hits.push([i,"bat",p.x,130,{damage:18,ultimate:true}]);
+      if(e.dots===117)emit(g,"sigh",i);
+      if([108,72,36].includes(e.dots)){
+        const d=q.x>=p.x?1:-1;
+        shot(g,i,"dot",{x:p.x,y:258,v:d*16,vy:(q.y-145)*16/Math.max(68,close(p,q)),radius:24,damage:6,ultimate:true});
+      }
+    }
     // Independent saddle attack. Resolve after movement, alongside the rider's hit.
     if(p.effects.check)return;
     if (p.horse && !q.minis && !p.effects.biteCooldown && !p.stun && !p.y && !p.dy &&
@@ -1248,7 +1346,7 @@ const Fight = (() => {
       if(p.sprint&&travel*p.dir>0)p.runTravel=(p.runTravel||0)+Math.abs(travel);
       if(p.horse){p.stride+=Math.abs(travel);return;}
       // Signed distance also runs the walk cycle backwards on retreat.
-      p.gait=(p.gait+travel*p.dir/(Math.abs(p.walk)>5 && p.walk*p.dir>0?116:176)+1)%1;
+      p.gait=(p.gait+travel*p.dir*([10,14,19,22].includes(p.id)?.82:[6,12,21,24].includes(p.id)?1.18:1)/(Math.abs(p.walk)>5 && p.walk*p.dir>0?116:176)+1)%1;
     });
   }
   function endRound(g) {
@@ -1321,7 +1419,7 @@ const Fight = (() => {
     if (g.end) {afterRound(g,raw);return;}
     for(let i=0;i<2;i++)aggression(g,i,raw[i]||0);
     if (g.scene) {
-      sequence(g);
+      sequence(g,raw);
       if (g.players.some(p=>!p.hp)) endRound(g);
       return;
     }
@@ -1364,7 +1462,7 @@ const Fight = (() => {
     });
     // An exclusive two-person sequence cannot eat the other player's input.
     // Resolve non-cinematic casts first. Tied cinematics alternate initiative.
-    const film=i=>g.ids[i]===18 || g.ids[i]===6 || (g.ids[i]===8 && !(keys[i]&8));
+    const film=i=>g.ids[i]>=24 || g.ids[i]===18 || g.ids[i]===6 || (g.ids[i]===8 && !(keys[i]&8));
     requested.sort((a,b)=>Number(film(a))-Number(film(b)) || ((g.number%2)?a-b:b-a));
     for (const i of requested) {
       if (film(i) && (g.scene || hits.length || requested.some(j=>j!==i && !film(j)))) continue;

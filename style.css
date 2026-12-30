@@ -666,3 +666,4 @@ footer {
 #rankings button[data-sort]{font:inherit;padding:0;background:none;border:none}
 #rankings button.on:after{content:" ▾"}
 #rankings p{color:#e0be96;font-size:.8em}
+#grid button {flex-basis:4.85cqw}

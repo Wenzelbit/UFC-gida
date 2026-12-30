@@ -3,19 +3,20 @@ const Balance = (() => {
   const hz = 72;
   const arenas = ["Крыша", "Снежный храм", "Ночной офис", "Дикий Запад",
     "НПО на Луне", "Витражная терраса", "Театральная площадь", "Сквер в тумане"];
-  const names = "ДЖЕКСОН БЕЛОНОЖКО БОГАТОВ ЧЕЧЁТКИН КОЗЛОВ КВОН МАКАРОВ МАКСИМОВ МОРОЗОВ МОСИН ПОДОСЁНОВ ПОЛЕХИНА СЁМИН ШЕСТИТКА ВАЛЬЯНИКОВ ИВАНЫЧ СОКОЛОВ МОИСЕЕВ КУЗИН ЛАВРУХИН ДРОНОВ".split(" ");
-  const skills = "drone stretch drain shock random puddle shock fire whip ice laugh fold shock fire egg teleport satellite tea perfume energy check".split(" ");
+  const names = "ДЖЕКСОН БЕЛОНОЖКО БОГАТОВ ЧЕЧЁТКИН КОЗЛОВ КВОН МАКАРОВ МАКСИМОВ МОРОЗОВ МОСИН ПОДОСЁНОВ ПОЛЕХИНА СЁМИН ШЕСТИТКА ВАЛЬЯНИКОВ ИВАНЫЧ СОКОЛОВ МОИСЕЕВ КУЗИН ЛАВРУХИН ДРОНОВ АРТЁМОВ ЛОБАЦЕВИЧ ОВСЕЕВИЧ МАЛКОВ СИГИДА".split(" ");
+  const skills = "drone stretch drain shock random puddle shock fire whip ice laugh fold shock fire egg teleport satellite tea perfume energy check ram quake delivery tickle board".split(" ");
   const titles = {
+    ram:"Таран",quake:"Бас Юрца",delivery:"Яндекс Еда",tickle:"Щекотка Стефана",board:"Сап или сноуборд",
     check:"Check Engine",energy:"Энергетик",tea:"Чай",perfume:"Духи",
     drone:"Дрон", stretch:"Руки до обеда", drain:"Вампиризм", shock:"Ударная волна",
     random:"Абсолютный рандом", puddle:"Разлил", fire:"Огненный шар", whip:"Хлыст",
     ice:"Ледяная водка", laugh:"Смех", fold:"Samsung Galaxy Fold", egg:"Яйцо",
     teleport:"Телепорт", satellite:"Алло, спутник?", food:"Плевок едой", burp:"Отрыжка",
   };
-  const ult = ["VOYAH", "Сверхурочные", "ЛИПТОН!", "Квадробер", "Двойной рандом",
+  const ult = ["VOYAH", "Блокнот запретов", "ЛИПТОН!", "Квадробер", "Двойной рандом",
     "За здоровье!", "Танцевальный баттл", "Пассивная агрессия", "Неловкое рукопожатие",
     "Дезориентация", "Ромчик, разнеси их!", "Буду через 5 минут", "Мини", "Шесть струй",
-    "Ипотека", "Крик", "Фишкомёт","Молитва","Воротынск","Вовчики","Дрон-глайдер"];
+    "Ипотека", "Крик", "Фишкомёт","Молитва","Воротынск","Вовчики","Дрон-глайдер","Молочная рука","Бита ярости","Многоточие","Великий вдох","Пульт управления"];
   const scents = [
     {name:"Том Форд Табак Ваниль",buff:"Сила ×2",key:"power"},
     {name:"Диор Саваж",buff:"Скорость ×1,6",key:"speed"},
@@ -53,7 +54,10 @@ const Balance = (() => {
   "За победу! А кто проиграл, тот моет бокалы!",
 ];
   // pose, wind-up, duration, horizontal reach, damage, height
+  const words=["Гром","Разлом","Удар","Обвал","Заряд","Раскат","Ураган","Буран","Смерч","Пожар","Взрыв","Шторм","Вулкан","Лавина","Цунами","Землетрясение","Тревога","Отбой","Пятница","Аврал","Дедлайн","Отчёт","Приказ","Премия","Отпуск","Обед","Кофе","Совещание","Бюджет","Табель","Заявка","Протокол","Договор","Согласовано","Подпись","Начальник","Перерыв","Подъём","Слушай","Сдавайся","Держись","Ложись","Хватит","Тишина","Порядок","Работаем","Поехали","Внимание","Мощь","Кошмар"];
   const moves = {
+    ram:[1,5,42,126,15,133],quake:[1,15,45,0,8,110],delivery:[0,8,32,0,9,120],
+    tickle:[0,7,29,0,1,120],board:[1,12,38,0,7,118],
     check:[0,0,20,0,0,0],energy:[0,hz,3*hz,0,0,0],tea:[0,26,48,0,0,0],perfume:[1,10,37,310,20,125],lightning:[0,0,0,960,12,150],
     jab:[1,4,16,167,2,171], body:[1,8,24,164,5,126], kick:[2,10,29,203,4,172],
     low:[4,7,24,172,3,52], sweep:[4,11,34,196,4,32], upper:[3,8,34,160,5,120],
@@ -70,7 +74,8 @@ const Balance = (() => {
     satellite:[1,22,47,0,13,0], hook:[1,7,39,0,6,142], toss:[1,11,32,0,1,110],
   };
   // E cost, recovery. Default projectile specials use the same release as fire.
-  const costs = {check:[60,4*hz],energy:[0,10*hz],tea:[40,10*hz],perfume:[40,12*hz],default:[40,144],stretch:[36,360],ice:[42,216],fold:[56,288],
+  const costs = {ram:[48,6*hz],quake:[45,6*hz],delivery:[48,8*hz],tickle:[34,5*hz],board:[36,3*hz],
+    check:[60,4*hz],energy:[0,10*hz],tea:[40,10*hz],perfume:[40,12*hz],default:[40,144],stretch:[36,360],ice:[42,216],fold:[56,288],
     satellite:[68,350],random:[38,163],puddle:[38,216],burp:[32,170],laugh:[45,185]};
   // object id, display name, behavior, damage, speed, height, radius, preview, stun
   const chaos = [
@@ -153,8 +158,8 @@ const Balance = (() => {
     const m=moves[id];
     if(!m) throw Error("Unknown motion "+id);
     const [pose,start,end,reach,damage,height]=m;
-    return {id,pose,start,end,reach,damage,height,last:start+({airLight:2,airMedium:3,spike:links.finish.active-1,rush:30}[id]??4)};
+    return {id,pose,start,end,reach,damage,height,last:start+({airLight:2,airMedium:3,spike:links.finish.active-1,ram:32,rush:30}[id]??4)};
   }
-  return {arenas,car,upperTop:214,links,motion,scents,hz,names,skills,titles,ult,toasts,moves,costs,chaos,duration,meter,guard,stats};
+  return {words,arenas,car,upperTop:214,links,motion,scents,hz,names,skills,titles,ult,toasts,moves,costs,chaos,duration,meter,guard,stats};
 })();
 if(typeof module!=="undefined")module.exports=Balance;

@@ -83,7 +83,7 @@ const Storm=(()=>{
       const t=g.tick-b.tick;
       if(t>=85)return;
       c.save();c.globalAlpha=Math.min(1,(85-t)/16);
-      c.translate((i?960:0)+(i?1:-1)*405*Math.pow(Math.max(0,1-t/13),3),176);
+      c.translate((i?960:0)+(i?1:-1)*405*Math.pow(Math.max(0,1-t/13),3),g.ids[i]>=21?118:176);
       c.save();if(i)c.scale(-1,1);
       c.beginPath();c.moveTo(0,0);c.lineTo(434,0);c.lineTo(382,79);c.lineTo(0,79);c.clip();
       const grad=c.createLinearGradient(0,0,420,0);
