@@ -20,3 +20,17 @@ test("Phone feedback consumes contacts once, ignores gunfire and respects the LA
   assert.equal(beats.at(-1),8);assert.equal(plays.filter(v=>v==="defeat.wav").length,1);
   env.seat=0;assert.equal(f.verdict(),"VICTORY");
 });
+test("TV taps rebound once and stagger pulses stop on the finisher",()=>{
+  const beats=[],g={tick:1,number:1,events:[{kind:"hit",attack:"tv",damage:2,id:1,tick:1}]};
+  const env={g,online:false,paused:false,document:{createElement:()=>({setAttribute(){}}),querySelector:()=>({after(){}})},
+    window:{Gida:{pulse:k=>beats.push(k)}}};
+  const f=vm.runInNewContext(fs.readFileSync("feedback.js","utf8")+"\n;Feedback",env);
+  f.update();f.update();
+  assert.deepEqual(beats,[-1,9]);
+  g.dizzy=true;g.end=280;g.tick=2;
+  f.update();f.update();
+  g.tick=53;g.end=229;f.update();
+  g.dizzy=false;g.finish=true;g.tick=54;g.end=135;f.update();
+  g.tick=110;g.end=79;f.update();
+  assert.deepEqual(beats,[-1,9,10,10,5]);
+});

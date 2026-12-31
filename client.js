@@ -793,7 +793,8 @@ function dialog(title, detail, label, action) {
   };
   if (!popup.open) popup.showModal();
 }
-function reset() {accent.hidden=true;
+function reset() {
+  Feedback.reset();accent.hidden=true;
   FXAudio.reset();
   online?.close();
   online = null;
@@ -819,6 +820,7 @@ function pause() {
   taps = [0, 0];
   keys = [0, 0];
   send();
+  Feedback.pulse(-1);
   paused = true;
   dialog(
     online ? "ВЫЙТИ ИЗ БОЯ?" : "ПАУЗА",

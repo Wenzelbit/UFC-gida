@@ -66,13 +66,28 @@ public final class Game extends Activity {
     // Alternating silence and pulse durations. Keep every pattern bounded.
     private static final long[][] beats={
         {0,9}, {0,17}, {0,42}, {0,10,26,15}, {0,24,34,65},
-        {0,50,45,34,60,106}, {0,12}, {0,18,40,28,40,52}, {0,85,48,25}
+        {0,50,45,34,60,106}, {0,12}, {0,18,40,28,40,52}, {0,85,48,25},
+        {0,12,22,6}, {0,12,22,22,78,13,22,7}
     };
-    private static final int[] levels={80,130,230,156,225,255,90,190,205};
+    private static final int[] levels={80,130,230,156,225,255,90,190,205,185,120};
+    // One finite envelope per remote click or heartbeat. No repeating motor timers.
+    private static final long[][] waveTimes={
+        {5,8,7,17,5,8,7},
+        {20,18,18,18,22,26,68,16,18,21,24,28}
+    };
+    private static final int[][] waveAmps={
+        {80,204,82,0,45,103,30},
+        {22,42,79,128,81,32,0,30,74,96,55,18}
+    };
     private void feedback(int kind){
         if(!foreground || motor==null || !motor.hasVibrator())return;
         if(kind<0){motor.cancel();return;}
         if(kind>=beats.length)return;
+        if(kind>=9 && motor.hasAmplitudeControl()){
+            int n=kind-9;
+            motor.vibrate(VibrationEffect.createWaveform(waveTimes[n],waveAmps[n],-1));
+            return;
+        }
         long[] times=beats[kind];
         int[] amps=new int[times.length];
         for(int i=1;i<amps.length;i+=2)
