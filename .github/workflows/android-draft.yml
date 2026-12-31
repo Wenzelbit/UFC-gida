@@ -1,5 +1,6 @@
 name: Android developer draft
 on:
+  workflow_dispatch:
   push:
     branches: [mobile]
     paths: [.github/workflows/android-draft.yml]
@@ -7,14 +8,24 @@ permissions:
   contents: write
 jobs:
   apk:
-    if: github.repository == 'Wenzelbit/UFC-gida'
+    if: github.repository == 'Wenzelbit/UFC-gida' && github.ref == 'refs/heads/mobile'
     runs-on: ubuntu-latest
     timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - name: Require the existing Android signing key
+        env:
+          KEY_DATA: ${{ secrets.GIDA_ANDROID_KEY_B64 }}
+        run: |
+          test -n "$KEY_DATA" || { echo "Configure GIDA_ANDROID_KEY_B64 before building updates"; exit 1; }
+          umask 077
+          printf '%s' "$KEY_DATA" | base64 -d > "$RUNNER_TEMP/gida.jks"
       - name: Build signed debug APK
+        env:
+          GIDA_KEY: ${{ runner.temp }}/gida.jks
+          GIDA_DRAFT: '1'
         run: |
           if [ ! -x "$ANDROID_HOME/build-tools/35.0.0/d8" ] || [ ! -f "$ANDROID_HOME/platforms/android-35/android.jar" ]; then
             "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0"
@@ -23,12 +34,12 @@ jobs:
       - name: Attach only to the unpublished developer draft
         env:
           GH_TOKEN: ${{ github.token }}
-          RELEASE_ID: '505371441'
+          RELEASE_ID: '505376382'
         run: |
           set -eu
           endpoint="repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID"
           for file in dist/UFC-Gida.apk dist/UFC-Gida.apk.sha256; do
-            gh api "$endpoint" | jq -e '.draft == true and .tag_name == "android-v0.3-mobile"' >/dev/null
+            gh api "$endpoint" | jq -e '.draft == true and .tag_name == "android-v0.4-mobile"' >/dev/null
             gh api -X POST "https://uploads.github.com/$endpoint/assets?name=$(basename "$file")" \
               -H 'Content-Type: application/octet-stream' --input "$file" --jq '[.name,.size,.state]'
           done
