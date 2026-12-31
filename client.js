@@ -133,6 +133,8 @@ function sound(f = 310, d = 0.09, noise = false) {
 }
 // Remove the sprite sheet's green key once, before the match.
 async function prepare(src) {
+  // file:///android_asset images drawn from separate files taint the pixel buffer.
+  if (!src.startsWith("data:image/")) throw Error("Требуется встроенный спрайт");
   const img = new Image();
   img.src = src;
   await img.decode();
@@ -672,7 +674,7 @@ function cycle(d) {
     );
 }
 let doneSheets=0;
-Promise.all(["finishers.png",...portraits, ...team, ride, artRoster, specialSheet,priestSheet,kuzinSheet,pazSheet,duoHeads,valyanikovSheet,makarovSheet,cowSheet,m5Sheet,duoCards,duoCombat,duoMoves,vehicleSheet,grabSheet,kwonSheet,stepSheet,...officeSheets,...motionArt,...actionSheets].map(async(src,i,all)=>{
+Promise.all([finisherArt,...portraits, ...team, ride, artRoster, specialSheet,priestSheet,kuzinSheet,pazSheet,duoHeads,valyanikovSheet,makarovSheet,cowSheet,m5Sheet,duoCards,duoCombat,duoMoves,vehicleSheet,grabSheet,kwonSheet,stepSheet,...officeSheets,...motionArt,...actionSheets].map(async(src,i,all)=>{
   const sheet=await prepare(src);
   $("#loading progress").value=.93*(++doneSheets/all.length);
   return sheet;
