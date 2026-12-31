@@ -13,6 +13,107 @@ window.Mobile=(()=>{
     '<div id="strike">'+[[1024,"ЗАХВАТ"],[2048,"СПЕЦ"],[4096,"УЛЬТА"],[16,"РУКА"],[32,"СИЛА"],[64,"НОГА"],[128,"ЛОУ"]].map(a=>action(...a)).join("")+'</div>'+
     action(8192,"F")+'<button id="padPause">Ⅱ</button>';
   const stick=$("#stick");
+  // Centres are fractional viewport coordinates. Diameters are scaled from
+  // the short side so switching aspect ratios doesn't squash the controls.
+  const layoutKey="gida.pad.v2";
+  const defaults={
+    stick:[.122,.755,136,51],512:[.09,.425,49,60],256:[.249,.91,55,72],
+    2048:[.06,.146,66,85],4096:[.94,.146,66,85],
+    16:[.952,.754,62,69],32:[.895,.58,54,67],64:[.88,.907,60,69],
+    128:[.82,.746,51,62],1024:[.954,.425,48,57],8192:[.175,.42,48,60]
+  };
+  const names={stick:"Стик",512:"Бег",256:"Блок",2048:"Спецприём",4096:"Ульта",16:"Рука",32:"Сильный",64:"Нога",128:"Лоу-кик",1024:"Захват",8192:"Перекур"};
+  const fist="M5 22V10Q5 6 9 8V5Q10 2 14 5Q17 1 20 5Q25 3 25 9V15L20 24V28H9V24ZM10 8V13M15 5V12M20 5V12M5 14L14 12L17 16L11 19";
+  const foot="M5 4H15L16 14L27 19Q31 20 28 25H8L4 22L7 14ZM6 14H16M5 22H28";
+  const paths={16:fist,32:fist,64:foot,128:foot,256:"M16 3L28 8L26 19L16 29L6 19L4 8ZM16 8V23",
+    2048:"M18 2L5 18H14L12 30L27 12H18L22 2Z",4096:"M16 2L20 12L30 15L20 20L16 30L12 20L2 15L12 12Z",
+    512:"M3 6L14 16L3 26M15 6L26 16L15 26",1024:"M3 7L13 16L3 25M29 7L19 16L29 25",8192:"M3 19H28V24H3ZM7 15Q0 10 8 4"};
+  const copy=o=>JSON.parse(JSON.stringify(o));
+  let layout=copy(defaults),draft,focusKey="stick",drag;
+  try{
+    const saved=JSON.parse(localStorage.getItem(layoutKey));
+    for(const id of Object.keys(defaults))if(saved?.[id]?.length===4&&saved[id].every(Number.isFinite))layout[id]=saved[id];
+  }catch{}
+  const elements={stick};
+  const editor=document.createElement("section");
+  editor.id="padEditor";editor.hidden=true;
+  if(touch){
+    document.body.append(editor,pad);
+    editor.innerHTML='<div id="tools"><select aria-label="Кнопка" id="part"></select><label>Размер <output></output><input id="diam" type="range" min="38" max="105"></label><label>Непрозрачность <output></output><input id="alpha" type="range" min="15" max="100"></label><div><button id="padReset">Сброс</button><button id="padCancel">Отмена</button><button id="padSave">Готово</button></div><small>Перетащи кнопку или стик</small></div>';
+    for(const b of pad.querySelectorAll("[data-mask]")){
+      const id=b.dataset.mask;elements[id]=b;
+      b.setAttribute("aria-label",names[id]);
+      b.innerHTML='<svg viewBox="0 0 32 32"><path d="'+paths[id]+'"/></svg><b>'+names[id]+'</b>';
+    }
+    for(const [id,name] of Object.entries(names))$("#part").add(new Option(name,id));
+    $("#part").onchange=e=>focus(e.target.value);
+    $("#diam").oninput=$("#alpha").oninput=()=>{
+      draft[focusKey][2]=+$("#diam").value;draft[focusKey][3]=+$("#alpha").value;
+      place();readouts();
+    };
+    $("#padReset").onclick=()=>{draft=copy(defaults);focus(focusKey);};
+    $("#padCancel").onclick=()=>finish(false);
+    $("#padSave").onclick=()=>finish(true);
+    $("#help").insertAdjacentHTML("beforebegin",'<button id="layout">РАСКЛАДКА</button>');
+    $("#layout").onclick=edit;
+    $("#guide").querySelector("h2").insertAdjacentHTML("afterend",'<button id="guideLayout">Настроить кнопки</button>');
+    $("#guideLayout").onclick=()=>{guide.close();edit();};
+    $("#help").textContent="ПОМОЩЬ";
+    $("#choose").textContent="СТОРОНА";
+    $("#arenas small").lastChild.textContent="";
+    addEventListener("resize",place);
+    place();
+  }
+  function place(){
+    const w=pad.clientWidth||innerWidth,h=pad.clientHeight||innerHeight;
+    const scale=Math.min(w/810,h/390);
+    for(const [id,[x,y,size,opacity]] of Object.entries(draft||layout)){
+      const style=elements[id].style;
+      const d=Math.min(h*.48,Math.max(size!==defaults[id][2]?36:48,size*scale));
+      style.width=style.height=d+"px";
+      style.left=Math.max(d/2+5,Math.min(w-d/2-5,w*x))+"px";
+      style.top=Math.max(d/2+5,Math.min(h-d/2-5,h*y))+"px";
+      style.opacity=opacity/100;
+    }
+  }
+  function readouts(){
+    $("#diam").previousElementSibling.value=$("#diam").value;
+    $("#alpha").previousElementSibling.value=$("#alpha").value+"%";
+  }
+  function focus(id){
+    focusKey=id;$("#part").value=id;
+    for(const key in elements)elements[key].classList.toggle("chosen",key===id);
+    $("#diam").min=id==="stick"?85:38;$("#diam").max=id==="stick"?190:105;
+    $("#diam").value=draft[id][2];$("#alpha").value=draft[id][3];
+    readouts();place();
+  }
+  function edit(){
+    for(const id of [2048,4096]){elements[id].lastChild.textContent=names[id];elements[id].classList.remove("lit");}
+    release();draft=copy(layout);editor.hidden=pad.hidden=false;
+    pad.classList.add("editing");pad.classList.remove("watching");elements[8192].hidden=false;
+    focus("stick");
+  }
+  function finish(save){
+    if(save){
+      layout=draft;
+      try{localStorage.setItem(layoutKey,JSON.stringify(layout));}catch{dialog("ПАМЯТЬ","Раскладка сохранена только на этот сеанс.");}
+    }
+    editor.classList.remove("dragging");drag=draft=null;pad.classList.remove("editing");editor.hidden=pad.hidden=true;place();
+  }
+  function moveControl(e,target){
+    if(e.type==="pointerdown"){
+      if(drag)return;
+      focus(target.dataset.mask||"stick");target.setPointerCapture(e.pointerId);
+      const r=target.getBoundingClientRect();
+      editor.classList.add("dragging");drag={id:e.pointerId,x:e.clientX-r.left-r.width/2,y:e.clientY-r.top-r.height/2};
+    }else if(drag?.id===e.pointerId){
+      if(e.type!=="pointermove"){editor.classList.remove("dragging");drag=null;return;}
+      const r=pad.getBoundingClientRect(),pos=draft[focusKey];
+      pos[0]=(e.clientX-r.left-drag.x)/r.width;
+      pos[1]=(e.clientY-r.top-drag.y)/r.height;
+      place();
+    }
+  }
   function release(){
     held.clear();stick.style.setProperty("--dx","0px");stick.style.setProperty("--dy","0px");
     for(const button of pad.querySelectorAll(".pressed"))button.classList.remove("pressed");
@@ -22,6 +123,7 @@ window.Mobile=(()=>{
     const target=e.target.closest("[data-mask],#stick");
     if(!target)return;
     e.preventDefault();
+    if(draft)return moveControl(e,target);
     if(e.type==="pointerdown")target.setPointerCapture(e.pointerId);
     else if(!held.has(e.pointerId))return;
     if(e.type==="pointerup"||e.type==="pointercancel"||e.type==="lostpointercapture"){
@@ -45,7 +147,18 @@ window.Mobile=(()=>{
   $("#padPause").onclick=()=>{release();pause();};
   function controls(){
     if(!touch)return;
-    pad.hidden=!!(g.done||popup.open||paused);
+    const hidden=!!(g.done||popup.open||paused);
+    if(pad.hidden!==hidden){pad.hidden=hidden;if(!hidden)place();}
+    const p=g.players[online?seat:0];
+    if(p){
+      const cd=p.cooldown?Math.ceil(p.cooldown/Fight.hz)+" с":"Спец";
+      const ult=p.id===7?"Авто":Fight.ready(p)?"Ульта":Math.floor(100*p.meter/Balance.meter.limit)+"%";
+      for(const [id,value,ready] of [[2048,cd,!p.cooldown&&p.energy>=Fight.cost(p)[0]],[4096,ult,Fight.ready(p)]]){
+        const b=elements[id],title=b.lastChild;
+        if(title.textContent!==value)title.textContent=value;
+        b.classList.toggle("lit",ready);
+      }
+    }
     const icon=online?.direct?"×":online&&seat===2?"↩":"II";
     if($("#padPause").textContent!==icon)$("#padPause").textContent=icon;
     pad.classList.toggle("watching",!!online&&seat===2);
@@ -131,7 +244,8 @@ window.Mobile=(()=>{
     if(online?.direct)reset();else if(waiting)dismiss();else if(g&&!online&&!popup.open)pause();
   }
   function back(){
-    if(panel.open)dismiss();
+    if(draft)finish(false);
+    else if(panel.open)dismiss();
     else if(popup.open)$("#resume").hidden?reset():$("#resume").click();
     else if(picker.open)$("#arenaCancel").click();
     else if(guide.open)guide.close();
@@ -151,5 +265,5 @@ window.Mobile=(()=>{
       if(page==="#lan")tabs[2].click();else $(page).click();
     },200);
   }
-  return {touch,controls,hide,begin,receive,send:sendEdge,tick,lost,back,listening,suspend,connect,get busy(){return panel.open;}};
+  return {touch,controls,hide,begin,receive,send:sendEdge,tick,lost,back,listening,suspend,connect,get busy(){return panel.open||!!draft;}};
 })();

@@ -1363,8 +1363,35 @@ const statusNames={
   summon:"РОМЧИК", burst:"ФИШКИ", quad:"КВАДРОБЕР", cow:"МОЛОКО",
   chicken:"КУРИЦА", blink:"МИРАЖ", overtime:"УРОН +35%", breakFree:"ОТХОД",
 };
+function phoneBars(p,i,charge,charged){
+  const align=i?"right":"left",edge=i?839:121;
+  const name=online?.names?.[i]||Fight.names[p.id];
+  label(name,edge,31,name.length>12?19:24,"#fff3da",align);
+  label(Math.ceil(p.hp)+(p.horse?" +"+Math.ceil(p.horse):"")+" HP",i?539:421,31,20,"#ffdd9e",i?"left":"right");
+  function strip(y,h,f,col){
+    const w=Math.round(300*Math.min(1,Math.max(0,f)));
+    rect(i?536:118,y-3,306,h+6,"#100e18");
+    rect(i?539:121,y,300,h,"#382733");
+    rect(i?839-w:121,y,w,h,col);
+    rect(i?839-w:121,y,w,3,"#ffffff66");
+  }
+  strip(42,16,p.hp/Balance.stats.baseHP,p.hp<=30?"#f14b36":"#f68532");
+  strip(63,9,p.energy/Balance.stats.maxEnergy,p.manaLock?"#e64b39":"#64daf3");
+  strip(77,8,charge,charged?"#ffed8e":"#c88cff");
+  for(let n=0;n<3;n++){
+    const x=(i?815:121)+(i?-1:1)*28*n;
+    rect(x,91,24,7,"#413348");
+    rect(x,91,24*Math.min(1,Math.max(0,g.power[i]/100-n)),7,"#ffb543");
+  }
+  for(let n=0;n<2;n++)label("◆",(i?554:406)+(i?1:-1)*25*n,108,20,n<g.wins[i]?"#ffe17b":"#70677f");
+}
 function hud() {
-  rect(0,0,960,45,"#050411dc");
+  const phone=window.Mobile?.touch;
+  if(phone){
+    const shade=c.createLinearGradient(0,0,0,135);
+    shade.addColorStop(0,"#090614dc");shade.addColorStop(1,"#09061400");
+    rect(0,0,960,135,shade);
+  }else rect(0,0,960,45,"#050411dc");
   g.players.forEach((p,i)=>{
     const x=i?535:44, col=colors[p.id], edge=i?916:44, align=i?"right":"left";
     const text=(value,y,size,color="#fff",dx=0)=>label(value,edge+(i?-dx:dx),y,size,color,align);
@@ -1375,6 +1402,12 @@ function hud() {
       rect(i?x+381-w:x,y,w,h,color);
       rect(i?x+381-w:x,y,w,Math.min(3,h*.3),"#fff5");
     }
+    const passive=p.id===7, k=i&&mode===1?"NUM 9":"R";
+    const charge=p.m5?p.m5/Balance.stats.m5Ticks:passive?p.anger/Balance.stats.aggression:p.meter/Balance.meter.limit;
+    const charged=passive?!!p.m5:Fight.ready(p);
+    if(!phone)bar(106,7,charge,charged?"#40ffd9":"#c88cff");
+    if(phone)phoneBars(p,i,charge,charged);
+    else{
     const who=online?(seat===i?"ВЫ":"P"+(i+1)):!mode&&i?"ИИ":"P"+(i+1);
     text(Fight.names[p.id]+"  /  "+(online?.names?.[i]||who),62,online?.names?14:18);
     for(let j=0;j<2;j++)label("◆",(i?550:410)+(i?1:-1)*21*j,60,17,j<g.wins[i]?"#ffcd42":"#655b70");
@@ -1382,18 +1415,15 @@ function hud() {
     text(Math.ceil(p.hp)+" HP"+(p.horse?"   КОНЬ +"+Math.ceil(p.horse):""),81,13,"white",7);
     bar(90,10,p.energy/Balance.stats.maxEnergy,p.manaLock?"#ff553a":"#ffcf40");
     text(Math.floor(p.energy)+" / "+Balance.stats.maxEnergy,99,10,"#fff8d7",7);
-    const passive=p.id===7, k=i&&mode===1?"NUM 9":"R";
-    const charge=p.m5?p.m5/Balance.stats.m5Ticks:passive?p.anger/Balance.stats.aggression:p.meter/Balance.meter.limit;
-    const charged=passive?!!p.m5:Fight.ready(p);
-    bar(106,7,charge,charged?"#40ffd9":"#c88cff");
     const bonus=p.m5?"  "+Math.ceil(p.m5/Fight.hz)+" с":charged?"  ["+k+"]":p.small?"  ✓":"  "+Math.floor(charge*100)+"%";
     text((p.id===16&&g.players[1-i].hp<30?"КАБАН":p.m5?"BMW M5  •  УРОН +50%":Fight.ult[p.id])+bonus,133,14,charged?"#73ffe9":"#edd6ff");
     const cd=p.cooldown?Math.ceil(10*p.cooldown/Fight.hz)/10+" с":p.energy<Fight.cost(p)[0]?"НУЖНО "+Fight.cost(p)[0]:"ГОТОВ";
-    label((window.Mobile?.touch?"СПЕЦ":i&&mode===1?"N3":"E")+"  "+cd,i?540:420,133,13,p.cooldown?"#ffbb86":"#ffe774",i?"left":"right");
+    label((i&&mode===1?"N3":"E")+"  "+cd,i?540:420,133,13,p.cooldown?"#ffbb86":"#ffe774",i?"left":"right");
     if (p.cooldown) {
       const span=82*Math.max(0,1-p.cooldown/(p.cooldownFull||Fight.cost(p)[1]));
       rect(i?540:338,138,82,3,"#171220");
       rect(i?540:420-span,138,span,3,"#ffc043");
+    }
     }
     const buffs=[];
     for(let j=0;j<3;j++){
@@ -1423,7 +1453,7 @@ function hud() {
     for(const [key,name] of Object.entries(statusNames))
       if (p.effects[key]) buffs.push(name+" "+(p.effects[key]/Fight.hz).toFixed(1));
     for (let j=0;j<Math.min(4,buffs.length);j+=2)
-      text(buffs.slice(j,j+2).join("   •   "),155+j*8,13,"#fff2a1");
+      text(buffs.slice(j,j+2).join("   •   "),phone?130+j*10:155+j*8,phone?17:13,"#fff2a1",phone?70:0);
     const n=g.notices[i];
     if (!p.buffTime && n && (n.tick!==g.banners[i]?.tick || p.effects.hide) && !g.end && g.tick-n.tick<n.ticks && !g.intro) {
       const dy=Math.max(0,10-(g.tick-n.tick));
@@ -1445,13 +1475,14 @@ function hud() {
       label(toast,480,440+i*34,16,"#ffdf82");
     }
   });
+  if(phone){
+    label(String(Math.ceil(g.time/Fight.hz)).padStart(2,"0"),480,48,46,"#ffe596");
+    if(online?.cup)label(online.title,480,153,16,"#ffe7ac");
+    return;
+  }
   label(String(Math.ceil(g.time/Fight.hz)).padStart(2,"0"),480,91,46,"#ffda68");
   label(online?.cup?online.title+(seat===2?"   •   ESC В СЕТКУ":""):online?"КОМНАТА "+code+(seat===2?"   •   ЗРИТЕЛЬ":""):"РАУНД "+g.number,480,28,15);
   rect(0,499,960,41,"#060411d9");
-  if(window.Mobile?.touch){
-    label(online?.direct?"WI-FI   •   БОЙ НА ДВУХ ТЕЛЕФОНАХ":"СТИК ↑  ПРЫЖОК    /    ↓ + СИЛА  АППЕРКОТ",480,525,12,"#ffdd9c");
-    return;
-  }
   label(mode===1?"P1  WASD  ← ↑ → ↓  ПРОБЕЛ  Q E R F    /    P2  IJKL  NUM 1 2 4 5   0 6 3 9 8":
     "WASD ХОД   ← ЛЁГКИЙ   ↑ СИЛЬНЫЙ   → НОГА   ↓ ЛОУ   ПРОБЕЛ БЛОК   Q ЗАХВАТ   E СПЕЦ   R УЛЬТА   F ПЕРЕКУР",
     480,525,12,"#fff3d4");
