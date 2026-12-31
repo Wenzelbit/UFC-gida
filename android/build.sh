@@ -1,8 +1,13 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
-bt="${BUILD_TOOLS:-${ANDROID_HOME:-}/build-tools/35.0.0}"
-jar="${ANDROID_JAR:-${ANDROID_HOME:-}/platforms/android-35/android.jar}"
+sdk="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-$HOME/Library/Android/sdk}}"
+bt="${BUILD_TOOLS:-${sdk}/build-tools/35.0.0}"
+jar="${ANDROID_JAR:-${sdk}/platforms/android-35/android.jar}"
+if [[ ! -x "$bt/d8" || ! -f "$jar" ]]; then
+  echo "Установите Android SDK Platform 35 и Build Tools 35.0.0, укажите ANDROID_HOME. См. android/README.md" >&2
+  exit 1
+fi
 dir="$(mktemp -d)"
 trap 'rm -rf "$dir"' EXIT
 mkdir -p "$dir"/{assets,classes}
@@ -24,3 +29,4 @@ if [[ ! -f "$key" ]];then
 fi
 "$bt/apksigner" sign --ks "$key" --ks-pass pass:android --out dist/UFC-Gida.apk "$dir/ready.apk"
 "$bt/apksigner" verify --verbose dist/UFC-Gida.apk
+node -e 'const fs=require("fs"), file="dist/UFC-Gida.apk";const hash=require("crypto").createHash("sha256").update(fs.readFileSync(file)).digest("hex");fs.writeFileSync(file+".sha256", hash+"  UFC-Gida.apk\n");console.log(file,hash)'

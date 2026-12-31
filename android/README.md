@@ -21,8 +21,9 @@
 Нужны Node.js, JDK 17+, Android SDK Platform 35 и Build Tools 35.0.0, bash, zip. В корне проекта выполните
 
 ```sh
-export ANDROID_HOME="$HOME/Library/Android/sdk"
-bash android/build.sh
+npm run apk
 ```
+
+На macOS автоматически используется `$HOME/Library/Android/sdk`. Для другого пути укажите `ANDROID_HOME`. Рядом с APK сохраняется файл контрольной суммы SHA-256.
 
 Скрипт собирает dist/UFC-Gida.apk и проверяет подпись. Это отладочный ключ в ~/.android/gida-debug.jks. Для обновлений сохраняйте свой ключ, не добавляйте его в git. Сборка с другим ключом потребует удалить установленную копию. Серверный код и файл рейтинга в APK не входят.
