@@ -1,0 +1,34 @@
+name: Android developer draft
+on:
+  push:
+    branches: [mobile]
+    paths: [.github/workflows/android-draft.yml]
+permissions:
+  contents: write
+jobs:
+  apk:
+    if: github.repository == 'Wenzelbit/UFC-gida'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build signed debug APK
+        run: |
+          if [ ! -x "$ANDROID_HOME/build-tools/35.0.0/d8" ] || [ ! -f "$ANDROID_HOME/platforms/android-35/android.jar" ]; then
+            "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0"
+          fi
+          npm run apk
+      - name: Attach only to the unpublished developer draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_ID: '504713679'
+        run: |
+          set -eu
+          endpoint="repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID"
+          for file in dist/UFC-Gida.apk dist/UFC-Gida.apk.sha256; do
+            gh api "$endpoint" | jq -e '.draft == true and .tag_name == "android-v0.1-d30456e"' >/dev/null
+            gh api -X POST "https://uploads.github.com/$endpoint/assets?name=$(basename "$file")" \
+              -H 'Content-Type: application/octet-stream' --input "$file" --jq '[.name,.size,.state]'
+          done
