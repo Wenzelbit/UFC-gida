@@ -1,0 +1,36 @@
+.handheld{overscroll-behavior:none;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+.handheld button{touch-action:manipulation}
+.handheld #menu nav button{font-size:1.14cqw}
+.handheld #menu nav{min-height:4.2cqw}
+.handheld #full[hidden],#touchPad[hidden],#touchPad [hidden],#wifiForm[hidden],#touchPad.watching>:not(#padPause){display:none}
+#touchPad{position:absolute;inset:0;pointer-events:none;z-index:6}
+#touchPad button,#stick{pointer-events:auto;touch-action:none;user-select:none;-webkit-user-select:none;border:1px solid #ffdc9c99;color:#fff4d4;background:linear-gradient(#341e22bb,#090511b8);text-shadow:1px 2px #140910;box-shadow:inset 0 0 0 .3cqw #11091366,0 .3cqw .5cqw #0006;backdrop-filter:none}
+#touchPad button{font:1.22cqw Russo,sans-serif;border-radius:50%;width:7.25cqw;height:7.25cqw}
+#touchPad .pressed{background:#ffbc49dd!important;border-color:#fff;transform:scale(.94);color:#2a0900;text-shadow:none}
+#stick{width:20cqw;aspect-ratio:1;position:absolute;left:3cqw;bottom:2.6cqw;border-radius:50%;background:radial-gradient(#0002,#0b06138f)}
+#stick>*{position:absolute;pointer-events:none;transform:translate(-50%,-50%);font-size:2cqw;opacity:.78}
+#stick span:nth-child(1){left:50%;top:12%}
+#stick span:nth-child(2){left:12%;top:50%}
+#stick span:nth-child(3){left:88%;top:50%}
+#stick span:nth-child(4){left:50%;top:88%}
+#stick i{top:50%;left:50%;width:38%;height:38%;border:2px solid #ffda96;border-radius:50%;background:radial-gradient(at 39% 20%,#ffc871,#7a2710 75%);transform:translate(calc(-50% + var(--dx,0px)),calc(-50% + var(--dy,0px)))}
+#guards,#strike{position:absolute;display:flex;gap:.7cqw;bottom:2.5cqw}
+#guards{left:24cqw;flex-direction:column}
+#strike{right:2cqw;flex-wrap:wrap;width:32cqw;justify-content:flex-end}
+#strike [data-mask="4096"]{background:linear-gradient(#8d3377de,#301233c9);border-color:#f6afff}
+#strike [data-mask="2048"]{background:linear-gradient(#b45516dc,#480c07ca)}
+#touchPad [data-mask="8192"]{position:absolute;bottom:10.5cqw;right:26cqw}
+#touchPad #padPause{position:absolute;top:.5cqw;left:27%;width:4.7cqw;height:4.7cqw;font-size:1.8cqw}
+#wifi{color:#ffeacb;border:.32cqw double #ca8b4e;background:radial-gradient(at top,#511811,#12070b 80%);width:min(90vw,640px);padding:3cqw;font:clamp(12px,1.65cqw,20px)/1.4 Russo,sans-serif}
+#wifi::backdrop{background:#06020bdd}
+#wifi h2{color:#ffd590;margin:0;font:700 1.65em Georgia,serif}
+#wifiForm{display:flex;flex-wrap:wrap;gap:.5em}
+#wifi button,#wifi input{border:1px solid #c08945;padding:.72em;background:#250b0c;color:#ffe9b7;font:inherit;min-width:0}
+#wifi #hostPhone{width:100%;background:#913312}
+#wifi #hostIP{flex:2;width:10em}
+#wifi #hostCode{flex:1;width:6em}
+#wifi #wifiClose{float:right;padding:.1em .6em}
+#wifiStatus{color:#ffd179}
+@media (orientation:portrait) and (pointer:coarse){
+ .handheld::before{content:"Поверни телефон горизонтально";position:fixed;top:10%;color:#ffc86e}
+}

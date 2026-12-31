@@ -625,10 +625,10 @@ function roster(images, overrides, athlete, cards) {
 }
 function refresh() {
   if (!photos.length) return;
-  if (mode === 2) side = 0;
+  if (mode === 2 || window.Gida && mode===1) side = 0;
   heroes.forEach((el, i) => {
     const id = i ? opponent : pick,
-      remote = i && mode === 2;
+      remote = i && (mode === 2 || window.Gida && mode===1);
     const o = el.querySelector("canvas").getContext("2d");
     o.clearRect(0, 0, 632, 627);
     o.save();
@@ -660,9 +660,9 @@ function refresh() {
   });
   all("#grid button").forEach((b) => {
     b.classList.toggle("first", +b.dataset.id === pick);
-    b.classList.toggle("second", mode !== 2 && +b.dataset.id === opponent);
+    b.classList.toggle("second", (mode!==2 && !(window.Gida && mode===1)) && +b.dataset.id === opponent);
   });
-  $("#choose").hidden = mode === 2;
+  $("#choose").hidden = mode === 2 || !!window.Gida && mode===1;
 }
 function cycle(d) {
   const ids = all("#grid button").map((b) => +b.dataset.id);
@@ -707,10 +707,10 @@ function update() {
   refresh();
   $("#setting").innerHTML = [
     "<small>СЛОЖНОСТЬ</small>" + difficulty[level],
-    "ИГРОК " + (side + 1),
+    window.Gida?"БЕЗ ПК • WI-FI":"ИГРОК " + (side + 1),
     "<small>МУЛЬТИПЛЕЕР</small>ПОИСК И КОМНАТЫ",
   ][mode];
-  $("#prev").hidden=$("#next").hidden=mode===2;
+  $("#prev").hidden=$("#next").hidden=mode===2||!!window.Gida && mode===1;
   $("#option").classList.toggle("network",mode===2);
   if (!$("#start").disabled)
     $("#start").textContent = mode===2 ? "В ЛОББИ" : "НАЧАТЬ БОЙ";
@@ -723,7 +723,7 @@ function select(i) {
 }
 function switchOption(d) {
   if (!mode) level = (3 + level + d) % 3;
-  if (mode === 1) side = 1 - side;
+  if (mode === 1 && !window.Gida) side = 1 - side;
   if (mode === 2) return;
   update();
   sound();
@@ -780,6 +780,7 @@ function reset() {accent.hidden=true;
   FXAudio.reset();
   online?.close();
   online = null;
+  window.Mobile?.hide();
   g = null;
   started = false;
   taps = [0, 0];
@@ -793,6 +794,10 @@ function reset() {accent.hidden=true;
 $("#home").onclick = $("#leave").onclick = reset;
 function pause() {
   if (!g || g.done || popup.open) return;
+  if(online?.direct){
+    dialog("ВЫЙТИ ИЗ БОЯ?","Матч на обоих телефонах завершится.","ПРОДОЛЖИТЬ",()=>{});
+    return;
+  }
   if(online?.cup && seat===2)return online.grid();
   taps = [0, 0];
   keys = [0, 0];
@@ -813,6 +818,7 @@ popup.oncancel = (e) => {
   else reset();
 };
 function send(again = false) {
+  if(online?.direct)return Mobile.send();
   if (!online || seat > 1 || !token || (g?.done && !again)) return;
   fetch(
     "/input?code=" +
@@ -826,6 +832,7 @@ function send(again = false) {
   ).catch(() => {});
 }
 function network(tournament=false) {
+  if(window.Gida)return Mobile.connect(tournament?"cup":"lan");
   if (location.protocol === "file:")
     return dialog(
       "СЕТЕВАЯ ИГРА",
@@ -850,7 +857,7 @@ function network(tournament=false) {
     pick,arena,tournament,portrait:id=>heads[id],
     onBracket(){
       FXAudio.reset();popup.close();paused=false;
-      g=null;online=null;token=null;started=false;
+      g=null;online=null;token=null;started=false;window.Mobile?.hide();
       keys=[0,0];taps=[0,0];menu.hidden=false;accent.hidden=true;
       ctx.clearRect(0,0,960,540);
     },
@@ -869,6 +876,7 @@ function start() {
   FXAudio.reset();
   sound(140, 0.33);
   FXAudio.unlock();
+  if(window.Gida && mode===1)return Mobile.connect("phones");
   if (mode === 2) return network();
   taps = [0, 0];
   keys = [0, 0];
@@ -891,6 +899,7 @@ const maps = [
   "KeyJ KeyL KeyI KeyK Numpad1 Numpad2 Numpad4 Numpad5 Numpad0 NumpadEnter Numpad6 Numpad3 Numpad9 Numpad8",
 ].map((m) => m.split(" "));
 function input(e) {
+  if(window.Mobile?.busy)return;
   if ($("#rankings").open || picker.open || window.Lobby?.active || guide.open || popup.open || e.altKey || e.ctrlKey || e.metaKey) return;
   let down = e.type === "keydown";
   if (!g) {
@@ -1380,7 +1389,7 @@ function hud() {
     const bonus=p.m5?"  "+Math.ceil(p.m5/Fight.hz)+" с":charged?"  ["+k+"]":p.small?"  ✓":"  "+Math.floor(charge*100)+"%";
     text((p.id===16&&g.players[1-i].hp<30?"КАБАН":p.m5?"BMW M5  •  УРОН +50%":Fight.ult[p.id])+bonus,133,14,charged?"#73ffe9":"#edd6ff");
     const cd=p.cooldown?Math.ceil(10*p.cooldown/Fight.hz)/10+" с":p.energy<Fight.cost(p)[0]?"НУЖНО "+Fight.cost(p)[0]:"ГОТОВ";
-    label((i&&mode===1?"N3":"E")+"  "+cd,i?540:420,133,13,p.cooldown?"#ffbb86":"#ffe774",i?"left":"right");
+    label((window.Mobile?.touch?"СПЕЦ":i&&mode===1?"N3":"E")+"  "+cd,i?540:420,133,13,p.cooldown?"#ffbb86":"#ffe774",i?"left":"right");
     if (p.cooldown) {
       const span=82*Math.max(0,1-p.cooldown/(p.cooldownFull||Fight.cost(p)[1]));
       rect(i?540:338,138,82,3,"#171220");
@@ -1439,12 +1448,17 @@ function hud() {
   label(String(Math.ceil(g.time/Fight.hz)).padStart(2,"0"),480,91,46,"#ffda68");
   label(online?.cup?online.title+(seat===2?"   •   ESC В СЕТКУ":""):online?"КОМНАТА "+code+(seat===2?"   •   ЗРИТЕЛЬ":""):"РАУНД "+g.number,480,28,15);
   rect(0,499,960,41,"#060411d9");
+  if(window.Mobile?.touch){
+    label(online?.direct?"WI-FI   •   БОЙ НА ДВУХ ТЕЛЕФОНАХ":"СТИК ↑  ПРЫЖОК    /    ↓ + СИЛА  АППЕРКОТ",480,525,12,"#ffdd9c");
+    return;
+  }
   label(mode===1?"P1  WASD  ← ↑ → ↓  ПРОБЕЛ  Q E R F    /    P2  IJKL  NUM 1 2 4 5   0 6 3 9 8":
     "WASD ХОД   ← ЛЁГКИЙ   ↑ СИЛЬНЫЙ   → НОГА   ↓ ЛОУ   ПРОБЕЛ БЛОК   Q ЗАХВАТ   E СПЕЦ   R УЛЬТА   F ПЕРЕКУР",
     480,525,12,"#fff3d4");
 }
 
 function render() {
+  window.Mobile?.controls();
   gold=[]; FXAudio.update();
   c.clearRect(0, 0, 960, 540);
   c.save();
@@ -1626,6 +1640,7 @@ function loop(now) {
   acc += Math.min(100, now - then);
   then = now;
   while (acc >= 1000 / Fight.hz) {
+    if(online?.direct)Mobile.tick();
     if (g && !online && !paused) {
       if (!mode) keys[1] = Fight.bot(g, brain, level);
       Fight.step(g, [keys[0] | taps[0], keys[1] | taps[1]]);
@@ -1642,7 +1657,7 @@ function loop(now) {
       dialog(
         Fight.names[g.ids[w]] + " • ПОБЕДА",
         g.wins.join(" : "),
-        online && seat === 2 ? "" : "РЕВАНШ",
+        online?.direct || online && seat === 2 ? "" : "РЕВАНШ",
         () => {
           if (!online) return start();
           taps = [0, 0];
@@ -1658,6 +1673,7 @@ function loop(now) {
 requestAnimationFrame(loop);
 
 $("#leaders").onclick=async()=>{
+  if(window.Gida)return Mobile.connect("leaders");
   if(g)return;
   const panel=$("#rankings"),body=panel.querySelector("tbody"),note=panel.querySelector("p");
   body.replaceChildren();

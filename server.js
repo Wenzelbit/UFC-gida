@@ -12,7 +12,7 @@ const types = {
   png: "image/png", ttf: "font/ttf",
 };
 const files = new Set([
-  "index.html", "style.css", "lobby.css", "balance.js", "night-strings.js", "night-duel.js", "fight.js", "client.js",
+  "index.html", "style.css", "lobby.css", "mobile.css", "mobile.js", "balance.js", "night-strings.js", "night-duel.js", "fight.js", "client.js",
   "cast.js", "scenery.js", "effects.js", "sound.js", "music.js", "lobby.js", "team.js", "portraits.js",
   "special.js","priest.js","kuzin.js","terrace.png","theatre.png","mist.png","ride.js", "roof.png", "moon.png", "arenas.png", "russo.ttf",
 ]);
