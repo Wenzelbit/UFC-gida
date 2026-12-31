@@ -154,7 +154,7 @@ window.Mobile=(()=>{
     if(pad.hidden!==hidden){pad.hidden=hidden;if(!hidden)place();}
     const p=g.players[online?seat:0];
     if(p){
-      const cd=p.cooldown?Math.ceil(p.cooldown/Fight.hz)+" с":"Спец";
+      const cd=g.dizzy?"Спец":p.cooldown?Math.ceil(p.cooldown/Fight.hz)+" с":"Спец";
       elements[4096].hidden=p.id===7;
       const ult=Fight.ready(p)?"Ульта":Math.floor(100*p.meter/Balance.meter.limit)+"%";
       for(const [id,value,ready] of [[2048,cd,!p.cooldown&&p.energy>=Fight.cost(p)[0]],[4096,ult,Fight.ready(p)]]){

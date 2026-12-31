@@ -50,7 +50,7 @@ const Fight = (() => {
     g.clock=0;g.ash=null;g.banners=[];
     Object.assign(g,{cars:[], time:S.round, intro:S.introTicks+(g.number===1 && g.ids.includes(18)?S.busTicks:0), freeze:0, end:0,
       shots:[], splats:[], fx:null, events:[], notices:[null,null], scene:null,
-      departed:false, finish:false, winner:-1, used:[false,false]});
+      departed:false, dizzy:false, finishStep:0, finish:false, winner:-1, used:[false,false]});
   }
   function create(a=0,b=1,arena=4,voice=0,seed=Math.floor(Math.random()*4294967296)) {
     const g={arena,voice,ids:[a,b],wins:[0,0],number:1,tick:0,done:false,seed,serial:0};
@@ -59,7 +59,7 @@ const Fight = (() => {
   }
   function bot(g, brain, level) {
     const [enemy,p]=g.players;
-    if (g.end && g.winner===1 && g.end===90) return 2048;
+    if (g.dizzy && g.winner===1) return ({160:8,144:16,128:2048})[g.end]||0;
     if(g.scene?.kind==="tv" && g.scene.owner===1)return g.scene.age%9===0?16:0;
     if (g.intro || g.end || g.scene || p.effects.hide) return 0;
     if(p.effects.check)return p.x<enemy.x?1:2;
@@ -366,14 +366,15 @@ const Fight = (() => {
       return;
     }
     if (cinematic) {
-      if(q.guard)breakGuard(g,1-i);
+      const guarded=q.guard;
       if(p.id>=24){
         const nose=p.id===24;
-        g.scene={kind:nose?"nose":"tv",owner:i,age:0,duration:(nose?3:5)*hz,prev:k};
+        g.scene={kind:nose?"nose":"tv",owner:i,age:0,duration:3*hz,prev:k};
         for(const f of [p,q]){
           cancelMotion(f);forget(f);f.attack="";f.walk=f.dx=f.dy=f.y=f.stun=0;
           f.guard=f.duck=f.smoking=false;delete f.effects.stun;delete f.effects.ice;
         }
+        if(guarded)breakGuard(g,1-i);
         q.dir=-p.dir;
         if(nose){
           p.x=clamp(p.x,240,720);g.scene.start=q.x;
@@ -381,6 +382,7 @@ const Fight = (() => {
         }
         return;
       }
+      if(guarded)breakGuard(g,1-i);
       const kind=p.id===6?"dance":"handshake";
       const center=clamp((q.x+p.x)/2,205,755);
       const gap=p.id===6?138:55;
@@ -499,6 +501,24 @@ const Fight = (() => {
       }
       return;
     }
+    if(s.kind==="dance"){
+      // Last 56 ticks: take off, connect once, spring back to the launch mark.
+      const t=s.age-(s.duration-56);
+      if(t<0)return;
+      const u=t<=30?t/30:(56-t)/26;
+      p.x=s.center+s.dir*(-138+148*u);
+      p.y=Math.round((t<=30?95:54)*Math.sin(Math.PI*u)+38*u);
+      if(t===30){
+        q.y=0;
+        resolveHits(g,[[i,"dance",p.x,130,{damage:S.danceDamage,stun:hz,push:4,ultimate:true,pierce:true}]]);
+        g.freeze=0;
+      }
+      if(t>=56){
+        p.y=p.dy=0;g.scene=null;
+        if(q.hp){apply(q,"stun",hz);q.stun=q.effects.stun;apply(q,"confused");}
+      }
+      return;
+    }
     if (s.kind==="handshake" && s.age>=95) {
       const a=clamp((s.age-95)/45,0,1);
       q.x=inside(s.center+s.dir*(55-252*a));
@@ -507,12 +527,9 @@ const Fight = (() => {
     }
     if (s.age<s.duration) return;
     q.y=0; q.dir=q.x>=p.x?-1:1;p.dir=-q.dir;
-    const dance=s.kind==="dance";
     g.scene=null;
-    resolveHits(g,[[i,dance?"dance":"slam",p.x,78,{damage:dance?S.danceDamage:S.handshakeDamage,
-      stun:dance?22:42,push:dance?5:12,ultimate:true,pierce:true,launch:!dance}]]);
-    if (dance) apply(q,"confused");
-    else emit(g,"slam",i,{x:q.x,y:20});
+    resolveHits(g,[[i,"slam",p.x,78,{damage:S.handshakeDamage,stun:42,push:12,ultimate:true,pierce:true,launch:true}]]);
+    emit(g,"slam",i,{x:q.x,y:20});
   }
   // Match edges are sampled even while actors are frozen. Store modifiers with
   // each edge so a released down key cannot turn an uppercut into a punch.
@@ -931,7 +948,15 @@ const Fight = (() => {
     p.dealt+=absorbed+before-q.hp;
     if(p.buff==="vampire" && p.hp) heal(p,(before-q.hp)/2);
   }
+  function recoil(p){
+    cancelMotion(p);
+    p.attack="";p.series=p.contact=null;
+    p.guard=p.duck=p.blocked=false;p.walk=p.combo=p.chain=0;
+    apply(p,"stun",hz/2);
+    p.stun=p.effects.stun;
+  }
   function breakGuard(g,i){
+    recoil(g.players[1-i]);
     const q=g.players[i];
     q.guard=false;q.energy=0;q.manaLock=true;
     apply(q,"guardBreak");notice(g,i,"ПРОБОЙ БЛОКА",false,52);emit(g,"break",i);
@@ -1028,6 +1053,7 @@ const Fight = (() => {
         q.pushUntil=(!o.ultimate && o.attackId!==undefined)?g.clock+L.push.last:-1;
       }
       if (!q.energy) {
+        recoil(p);
         q.guard=false;q.manaLock=true;shattered=true;q.blocked=false;
         apply(q,"guardBreak");stun=D.guardBreak;
         notice(g,1-i,"ЩИТ РАЗБИТ",false,52);emit(g,"break",1-i);
@@ -1348,7 +1374,7 @@ const Fight = (() => {
       if(p.sprint&&travel*p.dir>0)p.runTravel=(p.runTravel||0)+Math.abs(travel);
       if(p.horse){p.stride+=Math.abs(travel);return;}
       // Signed distance also runs the walk cycle backwards on retreat.
-      p.gait=(p.gait+travel*p.dir*([10,14,19,22].includes(p.id)?.82:[6,12,21,24].includes(p.id)?1.18:1)/(Math.abs(p.walk)>5 && p.walk*p.dir>0?116:176)+1)%1;
+      p.gait=(p.gait+travel*p.dir*([10,14,19,22].includes(p.id)?.82:p.id===6?.88:[12,21,24].includes(p.id)?1.18:1)/(Math.abs(p.walk)>5 && p.walk*p.dir>0?116:176)+1)%1;
     });
   }
   function endRound(g) {
@@ -1357,6 +1383,13 @@ const Fight = (() => {
     if (g.winner>=0) g.wins[g.winner]++;
     g.end=g.ids[g.winner]===6?180:116;
     if (g.end===180) emit(g,"dance",g.winner);
+    g.dizzy=!g.departed && g.winner>=0 && g.wins[g.winner]===2;
+    if(g.dizzy){
+      g.end=64+3*hz;
+      g.finishPrev=g.players[g.winner].physical||0;
+      g.freeze=0;
+      for(const p of g.players){p.y=p.dx=p.dy=0;p.knocked=false;}
+    }
     g.shots=[];g.cars=[];g.scene=null;g.notices=[null,null];delete g.pending;
     for (const p of g.players) {
       p.prayer=p.judgment=p.poison=p.tea=p.bolt=p.buffTime=0;p.buff="";
@@ -1369,8 +1402,17 @@ const Fight = (() => {
   }
   function afterRound(g,keys) {
     const w=g.winner;
-    if (!g.departed && w>=0 && g.wins[w]===2 && g.end>65 && !g.finish && keys[w]&2048 && !(g.players[w].prev&2048)) {
-      g.finish=true;g.end=135;
+    if(g.dizzy){
+      const edge=keys[w]&~g.finishPrev;
+      g.finishPrev=keys[w];
+      if(edge&8)g.finishStep=1;
+      else if(edge&(240|2048|4096)){
+        const expected=g.finishStep===1?16:g.finishStep===2?2048:0;
+        g.finishStep=(edge&expected)?g.finishStep+1:0;
+      }
+      if(g.finishStep===3){
+        g.dizzy=false;g.finish=true;g.end=135;
+      }else if(g.end<=65)g.dizzy=false;
     }
     if (w>=0) g.players[w].prev=keys[w]||0;
     for (const p of g.players) {
@@ -1422,7 +1464,7 @@ const Fight = (() => {
     for(let i=0;i<2;i++)aggression(g,i,raw[i]||0);
     if (g.scene) {
       sequence(g,raw);
-      if (g.players.some(p=>!p.hp)) endRound(g);
+      if (g.scene?.kind!=="dance" && g.players.some(p=>!p.hp)) endRound(g);
       return;
     }
     for (const p of g.players) {

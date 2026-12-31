@@ -41,7 +41,7 @@ const Crew=(()=>{
     const a=p.attack;
     return shorts[solo?[7,8,5,2][Math.floor(g.tick/9)%4]:
       a==="low"||a==="sweep"?4:p.duck?3:p.y?8:a?Fight.kicks.includes(a)?2:1:
-      p.walk?[0,5,0,6][Math.floor(p.gait*4)]:0];
+      p.walk?[0,5,6,5][Math.floor(p.gait*4)]:0];
   }
   function stamp(img,x,y,h,d=1,angle=0){
     c.save();c.imageSmoothingEnabled=false;

@@ -674,11 +674,12 @@ function cycle(d) {
     );
 }
 let doneSheets=0;
-Promise.all([finisherArt,...portraits, ...team, ride, artRoster, specialSheet,priestSheet,kuzinSheet,pazSheet,duoHeads,valyanikovSheet,makarovSheet,cowSheet,m5Sheet,duoCards,duoCombat,duoMoves,vehicleSheet,grabSheet,kwonSheet,stepSheet,...officeSheets,...motionArt,...actionSheets].map(async(src,i,all)=>{
+Promise.all([...retreatSheets,finisherArt,...portraits, ...team, ride, artRoster, specialSheet,priestSheet,kuzinSheet,pazSheet,duoHeads,valyanikovSheet,makarovSheet,cowSheet,m5Sheet,duoCards,duoCombat,duoMoves,vehicleSheet,grabSheet,kwonSheet,stepSheet,...officeSheets,...motionArt,...actionSheets].map(async(src,i,all)=>{
   const sheet=await prepare(src);
   $("#loading progress").value=.93*(++doneSheets/all.length);
   return sheet;
 })).then((images) => {
+  walkFrame.retreat(images.splice(0,retreatSheets.length));
   Crew.finisherSheet(images.shift());
   actions.push(...images.splice(-actionSheets.length).map((sheet,i)=>splitSheet(sheet,layouts[i])));
   const steps=images.splice(-motionArt.length);Storm.load(steps.shift());
@@ -1059,7 +1060,30 @@ function splatter(s) {
   }
   c.restore();
 }
+function dazed(p){
+  const t=g.tick/10,lean=.115*Math.sin(t*.72);
+  const img=p.pants?Crew.pants(p,false):sprites[p.id][0];
+  const h=p.small?102:p.id===10?254:220,w=Math.round(img.width*h/img.height);
+  c.save();
+  c.translate(p.x,470);
+  c.fillStyle="#130c22a8";c.beginPath();c.ellipse(0,0,58,10,0,0,Math.PI*2);c.fill();
+  c.rotate(lean);c.scale(p.dir,1);c.imageSmoothingEnabled=false;
+  c.drawImage(img,-w/2,-h,w,h);
+  c.translate(0,-h-24);c.rotate(-lean);
+  for(let n=0;n<4;n++){
+    const a=t+n*Math.PI/2,r=10+2*Math.sin(a);
+    c.save();c.translate(Math.cos(a)*53,Math.sin(a)*12);c.rotate(a);
+    c.fillStyle="#ffe877";c.lineWidth=2;c.strokeStyle="#682708";c.beginPath();
+    for(let k=0;k<10;k++){
+      const radius=k%2?r*.42:r;
+      c.lineTo(Math.cos(k*Math.PI/5)*radius,Math.sin(k*Math.PI/5)*radius);
+    }
+    c.closePath();c.stroke();c.fill();c.restore();
+  }
+  c.restore();
+}
 function fighter(p,i) {
+  if(g.dizzy && i!==g.winner)return dazed(p);
   if(p.effects.flight)return FlightArt.fly(p,i);
   if(p.id===19 && Lav.draw(p,i))return;
   if (p.id === 18 && g.intro > introTicks+84) return;
@@ -1109,7 +1133,7 @@ function iceFrame(source) {
 function spriteBody(p, i) {
   const walk=p.walk && !p.y && !p.attack && !p.stun && !p.duck && !p.guard && !p.horse &&
     !p.small && !p.effects.ice && !p.effects.quad && !p.effects.demon && !p.effects.chicken &&
-    !p.effects.toast && !p.smoking && p.id!==6 && !g.scene && !g.end && p.hp && !p.prayer;
+    !p.effects.toast && !p.smoking && !p.pants && !g.scene && !g.end && p.hp && !p.prayer;
   const m = Fight.moves[p.attack],
     kick = Fight.kicks.includes(p.attack);
   const active = m && m[4] && p.age >= m[1] - 2 && p.age < m[2] - (p.attack==="air"?2:5) && !g.end;
@@ -1651,6 +1675,18 @@ function render() {
     rect(-270, -47, 540, 94, "#9b1212");
     label(g.ids[g.winner] === 15 ? "УВОЛЕН" : "ДОСТУП ЗАКРЫТ", 0, 20, 56);
     c.restore();
+  } else if(g.dizzy){
+    const local=online?seat===g.winner:mode===1||g.winner===0;
+    const steps=window.Mobile?.touch?["ВНИЗ","РУКА","СПЕЦ"]:
+      !online&&mode===1&&g.winner?["K","NUM 1","NUM 3"]:["S","←","E"];
+    rect(255,123,450,local?93:54,"#15080fdc");
+    label("ОТБИВНАЯ",480,161,36,"#ffbe39");
+    if(local)steps.forEach((key,n)=>{
+      const x=346+n*134;
+      rect(x-58,173,116,31,n===g.finishStep?"#ab3622":"#36232b");
+      label(key,x,196,20,n<g.finishStep?"#7affa1":"#fff1c9");
+    });
+    rect(255,local?215:177,450*(g.end-64)/(3*Fight.hz),4,"#ffbf57");
   } else if ((g.intro && g.intro<=introTicks) || g.end) {
     const msg = g.intro
       ? g.intro > fightTicks
@@ -1664,18 +1700,6 @@ function render() {
     if(!outcome || g.end>64)label(msg, 480, 246, 64, "#ffbe39");
     if (g.end && g.winner >= 0) {
       if(!outcome || g.end>64)label("ПОБЕДА • " + Fight.names[g.ids[g.winner]], 480, 292, 26);
-      if (
-        !g.departed && g.wins[g.winner] === 2 &&
-        g.end > 65 &&
-        (!online ? mode || !g.winner : seat === g.winner)
-      )
-        label(
-          "ФИНАЛЬНЫЙ ПРИЁМ  •  " + (mode === 1 && g.winner ? "NUM 3" : "E"),
-          480,
-          335,
-          19,
-          "#ffce46",
-        );
     }
   }
   if(outcome && g.end && g.end<=64){

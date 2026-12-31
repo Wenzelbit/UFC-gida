@@ -58,6 +58,7 @@ test("energy follows damage, holding guard cannot restore it, then break and re-
   const g=setup(),q=g.players[1];
   q.energy=5;tick(g,5,16,256);
   assert.ok(q.effects.guardBreak===D.guardBreak && q.stun && !q.guard && q.manaLock);
+  assert.equal(g.players[0].stun,36);
   assert.equal(q.energy,0);
   assert.ok(g.events.some(e=>e.kind==="break"));
   for (let n=0;n<190;n++) {

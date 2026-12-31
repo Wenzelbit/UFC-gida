@@ -227,9 +227,13 @@ test("Макаров dance owns both controls, ends in confusion, and enables a 
   const g=match(6,0,500),[p,q]=g.players;
   tick(g,1,R);
   assert.equal(g.scene.kind,"dance");
-  tick(g,D.dance-1,LIGHT,LIGHT);
+  const home=p.x;
+  tick(g,D.dance-27,LIGHT,LIGHT);
   assert.equal(q.hp,100);
   tick(g);
+  assert.ok(p.x>home && p.y>0 && q.stun && q.hp===100-S.danceDamage);
+  tick(g,26);
+  assert.ok(p.y===0 && p.x===home && q.stun===F.hz);
   assert.ok(!g.scene && q.effects.confused);
   assert.equal(q.hp,100-S.danceDamage);
   assert.equal(F.remap(q,LEFT),RIGHT);
@@ -647,6 +651,10 @@ test("Office supers and special effects use the same 72 Hz timeline on both seat
   tick(tv,10,0,16);
   tick(tv,1,0,16|32|64);
   assert.equal(tv.players[0].hp,94);
+  tick(tv,204);
+  assert.equal(tv.scene.kind,"tv");
+  tick(tv);
+  assert.equal(tv.scene,null);
   const nose=match(24);
   tick(nose,1,R);tick(nose,3*F.hz,0,LIGHT);
   assert.equal(nose.players[1].hp,60);

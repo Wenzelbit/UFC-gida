@@ -46,7 +46,10 @@ test("two wins and finisher", () => {
       g.players[1].x = 500;
     }
   }
-  tick(g, 12, 2048);
+  assert.ok(g.dizzy);
+  tick(g, 1, 2048);
+  assert.ok(!g.finish);
+  for(const key of [8,16,2048])tick(g,1,key);
   assert.ok(g.finish);
   tick(g, 150);
   assert.ok(g.done);

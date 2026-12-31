@@ -106,11 +106,11 @@ const Cast = (() => {
       const t=clamp((1-p.dy/Balance.stats.jump)/2);
       return flip(t,0);
     }
-    const step=p.walk?Math.floor(p.gait*6):Math.floor(g.tick/9);
-    const loop=p.walk?[2,3,11,1,0,1]:[1,0,2,3,11,1];
+    const step=Math.floor(g.tick/14);
+    const loop=[1,0,1,2];
     const n=loop[step%loop.length];
     c.translate(5*sin(g.tick*.116),0);
-    pose(n,n===3?.34:.5);
+    pose(n);
   }
   function drawRig(p,i,scene,victory) {
     const {id,attack:a,effects:e}=p;
@@ -121,6 +121,14 @@ const Cast = (() => {
     let img,h=220,anchor=.5,dy=0;
     if(!scene&&!victory&&(!p.hp||p.knocked&&p.stun))return false;
     const solo=victory||scene?.kind==="dance"&&scene.owner===i;
+    if(solo && scene?.kind==="dance" && scene.age>=scene.duration-56){
+      const t=scene.age-scene.duration+56;
+      if(p.pants)frame(Crew.pants({...p,attack:t>=23&&t<=36?"kick":""},false),210,.4);
+      else if(t<6||t>=50)makarov(p,0);
+      else if(t<23||t>36)frame(actions[7][t<23?5:10],175,.5,-16);
+      else frame(actions[7][14],180,.28,-15);
+      return true;
+    }
     if(p.pants && !e.chicken){
       const cel=Crew.pants(p,solo);
       frame(cel,p.duck&&!a?155:220,hand?.4:.5);return true;
@@ -129,11 +137,15 @@ const Cast = (() => {
         (!p.duck||a)&&a!=="low"&&a!=="sweep"))){
       c.save();
       if(g.ids[0]===g.ids[1]&&i)c.filter="hue-rotate(135deg)";
-      makarov(p,solo?(victory?180-g.end:scene.age):null);
+      makarov(p,solo?(victory?(g.dizzy?280:180)-g.end:scene.age):null);
       c.restore();
       return true;
     }
     if(scene?.kind==="dance"){
+      if(scene.age>=scene.duration-26){
+        c.rotate(-.22*ease((scene.age-scene.duration+26)/5));
+        frame(sprites[id][0],220);return true;
+      }
       img=sprites[id][phase%3===0?3:0];
       h=phase%3===0?160:220;
       c.rotate(.15*beat);
