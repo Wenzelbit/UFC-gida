@@ -10,29 +10,31 @@ window.Mobile=(()=>{
   const action=(bit,title)=>'<button data-mask="'+bit+'">'+title+'</button>';
   pad.innerHTML='<div id="stick"><span>▲</span><span>◀</span><span>▶</span><span>▼</span><i></i></div>'+
     '<div id="guards">'+action(512,"БЕГ")+action(256,"БЛОК")+'</div>'+
-    '<div id="strike">'+[[1024,"ЗАХВАТ"],[2048,"СПЕЦ"],[4096,"УЛЬТА"],[16,"РУКА"],[32,"СИЛА"],[64,"НОГА"],[128,"ЛОУ"]].map(a=>action(...a)).join("")+'</div>'+
-    action(8192,"F")+'<button id="padPause">Ⅱ</button>';
+    '<div id="strike">'+[[2048,"СПЕЦ"],[4096,"УЛЬТА"],[16,"РУКА"],[32,"СИЛА"],[64,"НОГА"],[128,"ЛОУ"]].map(a=>action(...a)).join("")+'</div>'+
+    action(8192,"F")+'<button id="padPause" aria-label="Пауза и выход в меню"><svg viewBox="0 0 32 32"><path d="M8 6h6v20H8zm10 0h6v20h-6z"/></svg></button>';
   const stick=$("#stick");
   // Centres are fractional viewport coordinates. Diameters are scaled from
   // the short side so switching aspect ratios doesn't squash the controls.
   const layoutKey="gida.pad.v2";
   const defaults={
-    stick:[.122,.755,136,51],512:[.09,.425,49,60],256:[.249,.91,55,72],
+    stick:[.122,.755,136,51],512:[.947,.405,54,70],256:[.249,.91,55,72],
     2048:[.06,.146,66,85],4096:[.94,.146,66,85],
     16:[.952,.754,62,69],32:[.895,.58,54,67],64:[.88,.907,60,69],
-    128:[.82,.746,51,62],1024:[.954,.425,48,57],8192:[.175,.42,48,60]
+    128:[.82,.746,51,62],8192:[.175,.42,48,60]
   };
-  const names={stick:"Стик",512:"Бег",256:"Блок",2048:"Спецприём",4096:"Ульта",16:"Рука",32:"Сильный",64:"Нога",128:"Лоу-кик",1024:"Захват",8192:"Перекур"};
+  const names={stick:"Стик",512:"Бег",256:"Блок",2048:"Спецприём",4096:"Ульта",16:"Рука",32:"Сильный",64:"Нога",128:"Лоу-кик",8192:"Перекур"};
   const fist="M5 22V10Q5 6 9 8V5Q10 2 14 5Q17 1 20 5Q25 3 25 9V15L20 24V28H9V24ZM10 8V13M15 5V12M20 5V12M5 14L14 12L17 16L11 19";
   const foot="M5 4H15L16 14L27 19Q31 20 28 25H8L4 22L7 14ZM6 14H16M5 22H28";
   const paths={16:fist,32:fist,64:foot,128:foot,256:"M16 3L28 8L26 19L16 29L6 19L4 8ZM16 8V23",
     2048:"M18 2L5 18H14L12 30L27 12H18L22 2Z",4096:"M16 2L20 12L30 15L20 20L16 30L12 20L2 15L12 12Z",
-    512:"M3 6L14 16L3 26M15 6L26 16L15 26",1024:"M3 7L13 16L3 25M29 7L19 16L29 25",8192:"M3 19H28V24H3ZM7 15Q0 10 8 4"};
+    512:"M3 6L14 16L3 26M15 6L26 16L15 26",8192:"M3 19H28V24H3ZM7 15Q0 10 8 4"};
   const copy=o=>JSON.parse(JSON.stringify(o));
   let layout=copy(defaults),draft,focusKey="stick",drag;
   try{
     const saved=JSON.parse(localStorage.getItem(layoutKey));
     for(const id of Object.keys(defaults))if(saved?.[id]?.length===4&&saved[id].every(Number.isFinite))layout[id]=saved[id];
+    if(saved?.[1024] && layout[512][0]===.09 && layout[512][1]===.425)
+      layout[512].splice(0,2,...defaults[512].slice(0,2));
   }catch{}
   const elements={stick};
   const editor=document.createElement("section");
@@ -90,7 +92,7 @@ window.Mobile=(()=>{
   function edit(){
     for(const id of [2048,4096]){elements[id].lastChild.textContent=names[id];elements[id].classList.remove("lit");}
     release();draft=copy(layout);editor.hidden=pad.hidden=false;
-    pad.classList.add("editing");pad.classList.remove("watching");elements[8192].hidden=false;
+    pad.classList.add("editing");pad.classList.remove("watching");elements[8192].hidden=elements[4096].hidden=false;
     focus("stick");
   }
   function finish(save){
@@ -136,6 +138,7 @@ window.Mobile=(()=>{
       held.set(e.pointerId,(dx<-.14?1:dx>.14?2:0)|(dy<-.21?4:dy>.2?8:0));
     }else held.set(e.pointerId,Number(target.dataset.mask));
     let mask=0;for(const value of held.values())mask|=value;
+    if((mask&272)===272)mask=(mask&~272)|1024;
     if(mask===keys[0])return;
     if(!online)taps[0]|=mask&~keys[0];
     keys[0]=mask;
@@ -152,15 +155,14 @@ window.Mobile=(()=>{
     const p=g.players[online?seat:0];
     if(p){
       const cd=p.cooldown?Math.ceil(p.cooldown/Fight.hz)+" с":"Спец";
-      const ult=p.id===7?"Авто":Fight.ready(p)?"Ульта":Math.floor(100*p.meter/Balance.meter.limit)+"%";
+      elements[4096].hidden=p.id===7;
+      const ult=Fight.ready(p)?"Ульта":Math.floor(100*p.meter/Balance.meter.limit)+"%";
       for(const [id,value,ready] of [[2048,cd,!p.cooldown&&p.energy>=Fight.cost(p)[0]],[4096,ult,Fight.ready(p)]]){
         const b=elements[id],title=b.lastChild;
         if(title.textContent!==value)title.textContent=value;
         b.classList.toggle("lit",ready);
       }
     }
-    const icon=online?.direct?"×":online&&seat===2?"↩":"II";
-    if($("#padPause").textContent!==icon)$("#padPause").textContent=icon;
     pad.classList.toggle("watching",!!online&&seat===2);
     pad.querySelector('[data-mask="8192"]').hidden=g.ids[online?seat:0]!==11;
   }
@@ -168,7 +170,7 @@ window.Mobile=(()=>{
   if(touch){
     document.body.classList.add("handheld");
     window.addEventListener("blur",release);
-    $("#guide").querySelector("h2").insertAdjacentHTML("afterend","<p>Стик слева — движение, вверх — прыжок, вниз — присед. Можно одновременно держать направление и бить. Рука / Сила / Нога / Лоу соответствуют ← ↑ → ↓. Спец — E, ульта — R, захват — Q. Для альтернативной ульты держи стик вниз.</p>");
+    $("#guide").querySelector("h2").insertAdjacentHTML("afterend","<p>Стик слева — движение, вверх — прыжок, вниз — присед. Можно одновременно держать направление и бить. Рука / Сила / Нога / Лоу соответствуют ← ↑ → ↓. Спец — E, ульта — R, захват — блок + «Рука» (Q). Для альтернативной ульты держи стик вниз.</p>");
   }
   function stop(){
     waiting=false;hosting=false;local=remote=edges=0;native?.stop();

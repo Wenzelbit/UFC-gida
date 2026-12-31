@@ -1,6 +1,6 @@
 // Uploaded tracks play locally. Match selection never consumes combat RNG.
 const Music = (() => {
-  const bed=new Audio(), m5=new Audio("m5.mp3");
+  const bed=document.getElementById("theme"), m5=new Audio("m5.mp3");
   let driver=-1;
   function stopM5(){m5.pause();driver=-1}
   function soundtrack(quiet){
@@ -25,7 +25,7 @@ const Music = (() => {
     return "battle"+lastPick+".m4a";
   }
   function load(){
-    bed.src=scene==="menu"?"menu.m4a":choose();
+    if(scene!=="menu"||bed.getAttribute("src")!=="menu.m4a")bed.src=scene==="menu"?"menu.m4a":choose();
     bed.loop=scene==="menu";
     bed.volume=scene==="menu" ? .38 : .23;
     if(!suspended)play(bed);
@@ -78,5 +78,5 @@ const Music = (() => {
   window.addEventListener("pointerdown",unlock);
   window.addEventListener("keydown",unlock);
   document.addEventListener("visibilitychange",update);
-  return {update,rematch(){scene=""}};
+  return {update,unlock,rematch(){scene=""}};
 })();

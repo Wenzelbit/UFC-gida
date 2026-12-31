@@ -34,7 +34,6 @@ const Crew=(()=>{
     if(g.scene?.owner===i)return f[p.id===24?5:6];
     if(a==="ram")return f[p.age<3?6:5];
     if(a==="quake"||a==="board"&&p.age<12)return f[5];
-    if(e.bat&&!a)return e.bat>42?f[5]:f[1];
     if(e.dots&&!a)return f[e.dots>112?5:6];
     return null;
   }
@@ -50,17 +49,76 @@ const Crew=(()=>{
     const w=Math.round(img.width*h/img.height);
     c.drawImage(img,-w/2,-h/2,w,h);c.restore();
   }
-  function milk(p,q){
-    const t=72-p.effects.bottle%72,d=p.dir;
-    const slam=Math.max(0,1-Math.abs(t-40)/14);
-    const x=p.x-35*d,y=370-p.y;
-    const end=x+(q.x-x-65*d)*slam,top=235-q.y;
-    // Exaggerated elbow follows the bottle as the target moves.
-    for(const [width,color] of [[48,"#200f25"],[40,"#b9562d"],[26,"#f49253"],[10,"#ffc285"]]){
-      c.beginPath();c.moveTo(x,y);c.quadraticCurveTo(x-90*d,top-68,end,top);
-      c.lineWidth=width;c.strokeStyle=color;c.stroke();
+  // Whole cels with artist-specific foot pivots. Never resize individual limbs.
+  let atlas;
+  function finisherSheet(sheet){atlas=sheet;}
+  const poses=[
+    // left, top, right, baseline, foot centre
+    [55,4,300,346,175],[430,4,665,346,539],[800,4,1019,346,900],[1145,4,1448,346,1222],
+    [40,417,312,712,174],[389,359,660,712,526],[739,359,1010,712,876],[1070,359,1448,712,1209],
+    [65,722,286,1069,150],[408,722,631,1069,494],[731,722,988,1069,827],[1055,722,1448,1069,1150]
+  ];
+  function cel(n,k,offset=0){
+    const [x,y,r,b,axis]=poses[n];
+    c.drawImage(atlas,x,y,r-x,b-y,Math.round((x-axis)*k+offset),Math.round((y-b)*k),Math.round((r-x)*k),Math.round((b-y)*k));
+  }
+  function ease(t){
+    t=Math.min(1,Math.max(0,t));return t*t*(3-2*t);
+  }
+  function lunge(p,i){
+    const e=p.effects;
+    if(!e.bat&&!e.bottle)return 0;
+    const t=e.bat?75-e.bat:(360-e.bottle)%72;
+    const strike=e.bat?45:40;
+    const advance=ease((t-strike+12)/12)*ease((strike+22-t)/17);
+    const distance=Math.abs(p.x-g.players[1-i].x);
+    return Math.max(-28,distance-(e.bat?141:136))*advance;
+  }
+  function animate(p,i){
+    const e=p.effects,s=g.scene;
+
+    c.imageSmoothingEnabled=false;
+    if(s?.kind==="nose"&&s.owner===i){
+      const t=Math.min(s.age,(s.duration-s.age)*2);
+      cel(t<7?8:t<16?9:t<32?10:11,.74);
+      return true;
     }
-    stamp(props[slam>.45?4:3],end,top-30,slam>.45?130:162,d);
+    if(!e.bat&&!e.bottle)return false;
+    const bat=!!e.bat,t=bat?75-e.bat:(360-e.bottle)%72;
+    const n=bat?(t<19?4:t<30?5:t<42?6:t<55?7:t<63?6:5)
+               :(t<8?0:t<19?1:t<36?2:t<49?3:t<56?2:t<64?1:0);
+    const dx=lunge(p,i);
+    const k=bat?.82:.8;
+    if(dx>95){
+      c.save();
+      for(let j=1;j<=3;j++){
+        c.globalAlpha=.18/j;
+        cel(n,k,dx*(1-.18*j));
+      }
+      c.restore();
+    }
+    cel(n,k,dx);
+    return true;
+  }
+  // Peel the lit segment from the real HUD, then land it on the open palm.
+  function lift(){
+    g.players.forEach((p,i)=>{
+      if(!p.effects.bat||!p.hp)return;
+      const t=75-p.effects.bat;
+      if(t>=19)return;
+      const u=ease(t/18),phone=window.Mobile?.touch;
+      const x0=phone?271:234,y0=phone?81:109;
+      const x1=p.x+p.dir*66,y1=470-p.y-259;
+      c.save();
+      c.translate((i?960-x0:x0)*(1-u)+x1*u,y0*(1-u)+y1*u-30*Math.sin(Math.PI*u));
+      c.scale(p.dir,1);c.rotate(-.43*u);
+      const w=(phone?300:381)*(1-u)+98*u,h=8+10*u;
+      c.shadowColor="#e56aff";c.shadowBlur=14;
+      const glow=c.createLinearGradient(0,-h/2,0,h/2);
+      ["#63149f","#ec8bff","#ffffff","#efa3ff","#6b159a"].forEach((col,j)=>glow.addColorStop(j/4,col));
+      c.fillStyle=glow;c.beginPath();c.roundRect(-w/2,-h/2,w,h,h/2);c.fill();
+      c.restore();
+    });
   }
   function effects(){
     c.save();
@@ -74,15 +132,6 @@ const Crew=(()=>{
     }
     g.players.forEach((p,i)=>{
       const q=g.players[1-i],e=p.effects,d=p.dir,x=p.x,y=470-p.y;
-      if(e.bottle)milk(p,q);
-      if(e.bat){
-        const t=75-e.bat,u=Math.min(1,t/32),v=Math.min(1,Math.max(0,(t-32)/13));
-        c.save();c.translate((i?735:225)*(1-u)+(x+50*d)*u,(1-u)*110+(y-118)*u);
-        c.scale(d,1);c.rotate(-1.4*u+v*1.6);
-        const w=300*(1-u)+u*(100+v*(Math.abs(x-q.x)-140));
-        rect(0,-10,w,21,"#2c1041");rect(1,-7,w-2,15,"#be4cfa");rect(3,-6,w-5,5,"#ffe7ff");
-        c.restore();
-      }
       if(e.quake)for(let n=0;n<17;n++)rect((n*101+57)%960,465-Math.abs(Math.sin(g.tick*.23+n))*33,11,8,"#634538");
       if(e.delivery||e.tickle){
         const courier=!!e.delivery,t=108-(e.delivery||e.tickle);
@@ -102,10 +151,6 @@ const Crew=(()=>{
         rect(x-51,y-286,102,50,"#24152e");rect(x-47,y-282,94,42,"#fff3dc");
         rect(x-9,y-240,14,12,"#fff3dc");
         for(let j=0;j<3;j++)if(e.dots>108-j*36)rect(x+19-j*25,y-264,12,12,"#24152e");
-      }
-      if(g.scene?.kind==="nose"&&g.scene.owner===i){
-        const h=Math.min(1,g.scene.age/45);
-        stamp(sprites[24][6],x+d*(35+90*h),266,155*h+14,-d);
       }
       if(e.snot)for(let j=0;j<22;j++){
         const bx=x+Math.sin(13*j)*36,by=y-205+(j*17+g.tick*.65)%168;
@@ -143,5 +188,5 @@ const Crew=(()=>{
     stamp(props[s.age-s.click<6?1:0],836,725-300*z,300);
     c.restore();
   }
-  return {idle,full,load,pose,pants,effects,tv};
+  return {lunge,finisherSheet,animate,lift,idle,full,load,pose,pants,effects,tv};
 })();

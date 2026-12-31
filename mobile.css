@@ -91,3 +91,17 @@
 .handheld #layout{border-inline:1px solid #925334;padding-inline:1.55vw}
 .handheld #menu footer{justify-content:space-evenly}
 .handheld #menu #grid button canvas{margin:auto}
+
+#loading{position:fixed;inset:0;z-index:1000;background:linear-gradient(transparent 62%,#090814df),#100c1e url(loading.png) center/cover;display:grid;align-content:end;justify-items:center;padding-bottom:4dvh;pointer-events:auto}
+#loading div{font:italic 900 7dvh/1 Russo,sans-serif;color:#fff4cf;text-shadow:0 .4dvh #9e381b,0 0 12px #160a08;text-align:center;min-width:30vw}
+#loading small{display:block;font:2.6dvh Russo,sans-serif;letter-spacing:.28em;margin:1.6dvh}
+#loading progress{display:block;width:100%;height:1dvh;appearance:none;border:0;background:#312431}
+#loading progress::-webkit-progress-bar{background:#ffffff33}
+#loading progress::-webkit-progress-value{background:linear-gradient(90deg,#fe5933,#ffe18b)}
+@media(orientation:landscape){
+ .handheld #stage:has(#menu[hidden]){width:100vw;height:100dvh;aspect-ratio:auto}
+ .handheld #stage:has(#menu[hidden])>canvas{width:min(100vw,177.778dvh);height:min(100dvh,56.25vw);margin:auto}
+}
+#touchPad #padPause{top:18%;width:clamp(44px,12dvh,64px);height:clamp(44px,12dvh,64px);opacity:.94;border:1px solid #ffc67c;background:radial-gradient(ellipse at 50% 0%,#694137,#241924 63%,#120c14);box-shadow:inset 0 0 0 3px #24111b,inset 0 0 0 4px #a97044,0 3px 7px #000b}
+#touchPad #padPause svg{fill:#ffe4a8;stroke:none;filter:drop-shadow(0 2px 1px #100709)}
+#touchPad #padPause:active{background:#99512c}

@@ -671,7 +671,13 @@ function cycle(d) {
       ids[(ids.indexOf(side ? opponent : pick) + ids.length + d) % ids.length],
     );
 }
-Promise.all([...portraits, ...team, ride, artRoster, specialSheet,priestSheet,kuzinSheet,pazSheet,duoHeads,valyanikovSheet,makarovSheet,cowSheet,m5Sheet,duoCards,duoCombat,duoMoves,vehicleSheet,grabSheet,kwonSheet,stepSheet,...officeSheets,...motionArt,...actionSheets].map(prepare)).then((images) => {
+let doneSheets=0;
+Promise.all(["finishers.png",...portraits, ...team, ride, artRoster, specialSheet,priestSheet,kuzinSheet,pazSheet,duoHeads,valyanikovSheet,makarovSheet,cowSheet,m5Sheet,duoCards,duoCombat,duoMoves,vehicleSheet,grabSheet,kwonSheet,stepSheet,...officeSheets,...motionArt,...actionSheets].map(async(src,i,all)=>{
+  const sheet=await prepare(src);
+  $("#loading progress").value=.93*(++doneSheets/all.length);
+  return sheet;
+})).then((images) => {
+  Crew.finisherSheet(images.shift());
   actions.push(...images.splice(-actionSheets.length).map((sheet,i)=>splitSheet(sheet,layouts[i])));
   const steps=images.splice(-motionArt.length);Storm.load(steps.shift());
   const office=images.splice(-officeSheets.length);
@@ -697,7 +703,11 @@ Promise.all([...portraits, ...team, ride, artRoster, specialSheet,priestSheet,ku
     extras.push(cut(atlas, (j % 2) * 627, Math.floor(j / 2) * 627, 627, 627));
   $("#cup").disabled = $("#start").disabled = false;
   update();
+  $("#loading progress").value=1;
+  $("#loading").remove();
+  if(window.Gida)Music.unlock();
 }).catch((error) => {
+  $("#loading")?.remove();
   $("#start").textContent="ОШИБКА РЕСУРСОВ";
   dialog("Не удалось загрузить бойцов", "Обнови страницу или проверь игровые файлы: "+error.message);
 });
@@ -1179,7 +1189,7 @@ function spriteBody(p, i) {
   if (c === ctx) {
     c.fillStyle = "#090417ac";
     c.beginPath();
-    c.ellipse(p.x, 470, w * 0.5, 12, 0, 0, Math.PI * 2);
+    c.ellipse(p.x+(fallen||p.effects.ice?0:p.dir*Crew.lunge(p,i)), 470, w * 0.5, 12, 0, 0, Math.PI * 2);
     c.fill();
   }
   if (p.flash) {
@@ -1196,6 +1206,7 @@ function spriteBody(p, i) {
   }
   c.translate(p.x, 470 - p.y);
   c.scale(p.dir, 1);
+  if(!fallen && !p.effects.ice && Crew.animate(p,i)){c.restore();return;}
   if(walk){
     if(g.ids[0]===g.ids[1] && i)c.filter="hue-rotate(135deg)";
     const {frame,shoes,x:stepX,y:stepY}=walkFrame(p);
@@ -1508,7 +1519,11 @@ function render() {
   if(g.intro>introTicks)g.players.forEach((p,i)=>{if(p.id===18)busArrival(p,i)});
   if(g.scene?.kind==="trunk")FlightArt.trunk(g.scene);
   else if(!g.departed){
-    g.players.forEach(fighter);
+    if(g.scene?.kind==="nose"){
+      const i=g.scene.owner;
+      fighter(g.players[1-i],1-i);
+      fighter(g.players[i],i);
+    }else g.players.forEach(fighter);
     g.players.forEach(mist);
     g.players.forEach(blessing);
     g.players.forEach(p=>{if(p.effects.check)FlightArt.engine(p)});
@@ -1661,7 +1676,7 @@ function render() {
     }
   }
   g.players.forEach(scentCard);
-  judgment();Storm.banner();Crew.tv();
+  judgment();Storm.banner();Crew.lift();Crew.tv();
 }
 let then = performance.now(),
   acc = 0;

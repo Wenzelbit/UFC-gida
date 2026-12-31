@@ -14,7 +14,7 @@ const types = {
 const files = new Set([
   "index.html", "style.css", "lobby.css", "mobile.css", "mobile.js", "balance.js", "night-strings.js", "night-duel.js", "fight.js", "client.js",
   "cast.js", "scenery.js", "effects.js", "sound.js", "music.js", "lobby.js", "team.js", "portraits.js",
-  "special.js","priest.js","kuzin.js","terrace.png","theatre.png","mist.png","ride.js", "roof.png", "moon.png", "arenas.png", "russo.ttf",
+  "special.js","priest.js","kuzin.js","terrace.png","theatre.png","mist.png","ride.js", "roof.png", "loading.png", "finishers.png", "moon.png", "arenas.png", "russo.ttf",
 ]);
 for (const name of fs.readdirSync(__dirname))
   if (/^(art-[a-z0-9_-]+\.js|[a-z0-9_-]+\.(wav|ogg|mp3|m4a))$/i.test(name))
