@@ -36,11 +36,15 @@ const Feedback=(()=>{
     }
     if(g.finish&&!finished){pulse(5);finished=true;}
     if(!resultPlayed && (g.done || g.end && g.end<=64) && verdict()){
-      pulse(verdict()==="VICTORY"?7:8);resultPlayed=true;
+      if(!g.finish)pulse(verdict()==="VICTORY"?7:8);
+      resultPlayed=true;
     }
     for(const e of g.events){
       if(e.id<=last)continue;
       last=e.id;
+      if(e.kind==="final" && tick-e.tick<=12 && (!paused||online)){
+        pulse(({fatality:7,burst:5,cut:2,hit:2,bite:2,fire:4,run:10,rotor:10,pull:3,motor:4,type:9})[e.cue]??1);
+      }
       if(tick-e.tick>12 || g.dizzy || g.finish || paused&&!online)continue;
       if(e.kind==="ultimate"||e.kind==="anger")pulse(4);
       else if(e.kind==="ability")pulse(3);

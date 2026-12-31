@@ -71,12 +71,12 @@ const Music = (() => {
       const result=Feedback.verdict();
       if(result){
         announced=true;
-        if(!quiet)announce(outcomes[result]);
+        if(!quiet&&!g.finish)announce(outcomes[result]);
       }
     }
     const dance=g.scene?.kind==="dance" || (g.end&&g.winner>=0&&g.ids[g.winner]===6&&!g.finish);
     const active=soundtrack(quiet);
-    const target=announced&&call?.src? .09 : active?0:.23*(dance ? .65 : call||FXAudio.effectLevel()<1 ? .92 : 1);
+    const target=g.finish ? .055:announced&&call?.src? .09 : active?0:.23*(dance ? .65 : call||FXAudio.effectLevel()<1 ? .92 : 1);
     if(Math.abs(bed.volume-target)>.0001)bed.volume+=(target-bed.volume)*(active ? .13 : .055);
   }
   function unlock(){

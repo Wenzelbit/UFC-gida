@@ -589,13 +589,13 @@ test("Glider moves vertically and fires bursts and rockets for ten seconds",()=>
   assert.ok(!p.effects.flight && q.hp<60);
 });
 
-test("Sokolov keeps chips at 30 HP and captures below 30 through a competing ultimate",()=>{
+test("Sokolov keeps chips above 30 HP and captures at 30 through a competing ultimate",()=>{
   const normal=match(16);
-  normal.players[1].hp=30;
+  normal.players[1].hp=31;
   tick(normal,1,R);
   assert.ok(normal.players[0].effects.burst && !normal.scene);
   const g=match(20,16,500);
-  g.players[0].hp=29;
+  g.players[0].hp=30;
   tick(g,1,R,R);
   assert.equal(g.scene.kind,"trunk");
   tick(g,D.trunk,BLOCK|JUMP|R);

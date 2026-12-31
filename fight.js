@@ -72,7 +72,7 @@ const Fight = (() => {
       return brain.keys=[1,2,16,128,64,256][Math.floor(Math.random()*6)];
     }
     const d=close(enemy,p), forward=p.dir===1 ? 2 : 1;
-    if (ready(p) && free(p) && !(p.prev&4096) && (!enemy.effects.hide || (p.id===16 && enemy.hp<30))
+    if (ready(p) && free(p) && !(p.prev&4096) && (!enemy.effects.hide || (p.id===16 && enemy.hp<=30))
       && (p.id!==8 || d<=S.handshakeRange) && (p.id!==11 || p.hp<=60)
       && (![6,8].includes(p.id) || canPair(enemy))) return 4096;
     if (p.id===20 && !p.cooldown && p.energy>=cost(p)[0] && free(p))return 2048;
@@ -347,7 +347,7 @@ const Fight = (() => {
     if (p.id===8 && !alt && close(p,q)>S.handshakeRange) {
       notice(g,i,"Ближе! До "+S.handshakeRange+" ед.",false,50);return;
     }
-    const trunk=p.id===16 && q.hp<30;
+    const trunk=p.id===16 && q.hp<=30;
     const name=trunk?"КАБАН":alt?(p.id===8?"Конь":"Гигант"):ult[p.id];
     p.meter=0;g.used[i]=true;apply(p,"ultLock",M.lock);
     p.dir=q.x>=p.x?1:-1; p.smoking=false; p.guard=p.duck=false;p.commands.length=p.jumpBuffer=0;
@@ -1416,6 +1416,35 @@ const Fight = (() => {
       delete p.helper;delete p.loan;
     }
   }
+  // Audio and haptic cues use the same match clock on both seats.
+  const finale=[
+    [[14,"type"],[61,"cut"],[107,"cut"],[153,"cut"]],
+    [[25,"run"],[86,"fire"],[117,"burst"]],
+    [[30,"line"],[95,"pull"],[141,"burst"]],
+    [[60,"bite"],[98,"bite"],[136,"bite"]],
+    [[21,"agree"],[152,"burst"]],
+    [[30,"glass"],[110,"ice"],[152,"burst"]],
+    [[46,"run"],[104,"hit"],[145,"burst"]],
+    [[24,"motor"],[122,"burst"]],
+    [[32,"line"],[91,"run"],[146,"burst"]],
+    [[62,"glass"],[93,"fire"],[138,"fire"]],
+    [[56,"run"],[97,"cut"]],
+    [[44,"lighter"],[93,"smoke"],[149,"hit"]],
+    [[42,"run"],[96,"pull"],[142,"burst"]],
+    [[45,"spray"],[100,"pull"],[152,"burst"]],
+    [[71,"hit"],[130,"burst"]],
+    [[20,"insult"],[128,"smoke"]],
+    [[1,"motor"],[148,"hit"],[206,"motor"]],
+    [[16,"pray"],[86,"fire"],[143,"fire"]],
+    [[28,"spray"],[76,"fire"],[114,"cut"]],
+    [[61,"bite"],[99,"bite"],[121,"hungry"]],
+    [[1,"rotor"],[94,"pull"],[149,"burst"]],
+    [[47,"run"],[100,"cut"]],
+    [[74,"pull"],[105,"pull"],[141,"cut"]],
+    [[32,"type"],[91,"hit"],[135,"burst"]],
+    [[35,"inhale"],[116,"bite"],[145,"glass"]],
+    [[63,"fired"],[132,"burst"]]
+  ];
   function afterRound(g,keys) {
     const w=g.winner;
     if(g.dizzy){
@@ -1427,8 +1456,14 @@ const Fight = (() => {
         g.finishStep=(edge&expected)?g.finishStep+1:0;
       }
       if(g.finishStep===3){
-        g.dizzy=false;g.finish=true;g.end=135;
+        g.dizzy=false;g.finish=true;g.end=D.fatality;
       }else if(g.end<=65)g.dizzy=false;
+    }
+    if(g.finish){
+      const t=D.fatality-g.end;
+      const id=g.ids[w];
+      for(const [when,cue] of finale[id])if(t===when)emit(g,"final",w,{cue});
+      if(t===216)emit(g,"final",w,{cue:"fatality"});
     }
     if (w>=0) g.players[w].prev=keys[w]||0;
     for (const p of g.players) {
@@ -1500,7 +1535,7 @@ const Fight = (() => {
     g.clock++;
     for(let i=0;i<2;i++)Duel.tick(g,i);
     // The W140 finisher wins simultaneous inputs, even against a hidden target.
-    const capture=[0,1].find(i=>g.ids[i]===16 && g.players[1-i].hp<30 &&
+    const capture=[0,1].find(i=>g.ids[i]===16 && g.players[1-i].hp<=30 &&
       (keys[i]&4096) && (g.players[i].pressed&4096) && free(g.players[i]) && ready(g.players[i]));
     if(capture!==undefined){
       superMove(g,capture,keys[capture],hits);

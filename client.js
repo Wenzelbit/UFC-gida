@@ -514,13 +514,13 @@ function judgment() {
   accent.hidden = caster < 0;
   if (caster < 0) return;
   c = accent.getContext("2d");
-  c.clearRect(0, 0, 960, 540);
+  c.clearRect((960-accent.width)/2,(540-accent.height)/2,accent.width,accent.height);
   c.save();
   fighter(g.players[1 - caster], 1 - caster);
   c.restore();
   c.save();
   c.globalCompositeOperation = "source-atop";
-  rect(0, 0, 960, 540, "#ff0013a8");
+  fullLayer("#ff0013a8");
   c.restore();
   for (const [transform, args] of gold) {
     c.save();
@@ -674,11 +674,12 @@ function cycle(d) {
     );
 }
 let doneSheets=0;
-Promise.all([...impactSheets,...retreatSheets,finisherArt,...portraits, ...team, ride, artRoster, specialSheet,priestSheet,kuzinSheet,pazSheet,duoHeads,valyanikovSheet,makarovSheet,cowSheet,m5Sheet,duoCards,duoCombat,duoMoves,vehicleSheet,grabSheet,kwonSheet,stepSheet,...officeSheets,...motionArt,...actionSheets].map(async(src,i,all)=>{
+Promise.all([finalAtlas,...impactSheets,...retreatSheets,finisherArt,...portraits, ...team, ride, artRoster, specialSheet,priestSheet,kuzinSheet,pazSheet,duoHeads,valyanikovSheet,makarovSheet,cowSheet,m5Sheet,duoCards,duoCombat,duoMoves,vehicleSheet,grabSheet,kwonSheet,stepSheet,...officeSheets,...motionArt,...actionSheets].map(async(src,i,all)=>{
   const sheet=await prepare(src);
   $("#loading progress").value=.93*(++doneSheets/all.length);
   return sheet;
 })).then((images) => {
+  Finale.load(images.shift());
   for(const sheet of images.splice(0,impactSheets.length)){
     impact.push(...splitSheet(sheet,[[0,362,724,1086,1448],[0,362,724,1086]]));
   }
@@ -1215,12 +1216,6 @@ function spriteBody(p, i) {
     anchor =
       w *
       (p.horse || p.small ? 0.5 : pose === 2 ? 0.24 : pose === 1 ? 0.43 : 0.5);
-  const erase =
-    g.finish &&
-    g.ids[g.winner] === Fight.jackson &&
-    i !== g.winner &&
-    g.end < 55;
-  if (erase && g.end < 40) return;
   c.save();
   if (p.buff === "ghost" && p.buffTime < 5 * Fight.hz - 20)
     c.globalAlpha = mode === 1 ? 0.06 : 0.23;
@@ -1228,11 +1223,6 @@ function spriteBody(p, i) {
     const f = (g.intro - introTicks - 56) / 28;
     c.translate(-p.dir * 57 * f, -Math.sin(f * Math.PI) * 29);
     c.globalAlpha = 1 - f;
-  }
-  if (erase) {
-    c.beginPath();
-    c.rect(0, 0, 960, (470 * (g.end - 40)) / 15);
-    c.clip();
   }
   if (c === ctx) {
     c.fillStyle = "#090417ac";
@@ -1487,7 +1477,7 @@ function hud() {
     bar(90,10,p.energy/Balance.stats.maxEnergy,p.manaLock?"#ff553a":"#ffcf40");
     text(Math.floor(p.energy)+" / "+Balance.stats.maxEnergy,99,10,"#fff8d7",7);
     const bonus=p.m5?"  "+Math.ceil(p.m5/Fight.hz)+" с":charged?"  ["+k+"]":p.small?"  ✓":"  "+Math.floor(charge*100)+"%";
-    text((p.id===16&&g.players[1-i].hp<30?"КАБАН":p.m5?"BMW M5  •  УРОН +50%":Fight.ult[p.id])+bonus,133,14,charged?"#73ffe9":"#edd6ff");
+    text((p.id===16&&g.players[1-i].hp<=30?"КАБАН":p.m5?"BMW M5  •  УРОН +50%":Fight.ult[p.id])+bonus,133,14,charged?"#73ffe9":"#edd6ff");
     const cd=p.cooldown?Math.ceil(10*p.cooldown/Fight.hz)/10+" с":p.energy<Fight.cost(p)[0]?"НУЖНО "+Fight.cost(p)[0]:"ГОТОВ";
     label((i&&mode===1?"N3":"E")+"  "+cd,i?540:420,133,13,p.cooldown?"#ffbb86":"#ffe774",i?"left":"right");
     if (p.cooldown) {
@@ -1559,11 +1549,27 @@ function hud() {
     480,525,12,"#fff3d4");
 }
 
-function render() {
+// Keep the arena coordinates at 960×540. Give full-bleed overlays the
+// extra pixels on ultra-wide phones without stretching characters or type.
+function fullLayer(color){
+  const {width:w,height:h}=c.canvas;
+  rect((960-w)/2,(540-h)/2,w,h,color);
+}
+function render(){
+  const view=ctx.canvas;
+  const ratio=view.parentElement.clientWidth/(view.parentElement.clientHeight||1);
+  const w=Math.max(960,2*Math.round(270*ratio)),h=Math.max(540,2*Math.round(480/ratio));
+  if(view.width!==w||view.height!==h){
+    for(const layer of [view,accent]){
+      layer.width=w;layer.height=h;
+      layer.getContext("2d").setTransform(1,0,0,1,(w-960)/2,(h-540)/2);
+    }
+  }
+  ctx.clearRect((960-w)/2,(540-h)/2,w,h);
   window.Mobile?.controls();
   gold=[]; Feedback.update(); FXAudio.update();
-  c.clearRect(0, 0, 960, 540);
   c.save();
+  if(g.finish){accent.hidden=true;Finale.draw();c.restore();return;}
   if(g.scene?.kind==="vorotynsk" || g.ash){
     Storm.paint(g.scene||g.ash);c.restore();hud();Storm.banner();return;
   }
@@ -1660,56 +1666,7 @@ function render() {
   hud();
   shoutEffect();
   const outcome=Feedback.verdict();
-  if (g.finish) {
-    const t = 135 - g.end;
-    if (g.ids[g.winner] === Fight.jackson) {
-      rect(0, 0, 960, 540, "#00180e88");
-      rect(277, 138, 406, 151, "#020e0af2");
-      rect(277, 138, 406, 4, "#41ff99");
-      c.font = "bold 21px monospace";
-      c.textAlign = "left";
-      c.fillStyle = "#68ffac";
-      [
-        "const foe = arena.rival;",
-        "foe.hp = 0;",
-        "delete arena.rival;",
-      ].forEach((line, i) =>
-        c.fillText(line.slice(0, Math.max(0, t - i * 30)), 310, 184 + i * 37),
-      );
-      if (t > 84) {
-        const q = g.players[1 - g.winner];
-        for (let j = 0; j < 68; j++)
-          rect(
-            q.x + Math.sin(j * 13) * (t + 8),
-            460 - ((j * 43 + t * 3) % 230),
-            6,
-            4,
-            "#66ffae",
-          );
-        label("СОПЕРНИК СТЁРТ", 480, 335, 29, "#6cffab");
-      }
-      return;
-    }
-    rect(0, 0, 960, 540, "#28000a55");
-    for (let j = 0; j < 52; j++) {
-      c.save();
-      c.translate((j * 193 + t * 1.6) % 960, ((j * 73 + t * 4) % 640) - 95);
-      c.rotate(t * 0.08 + j);
-      rect(-9, -12, 18, 24, "#ffe7bb");
-      for (let k = 0; k < 3; k++) rect(-5, -6 + k * 4, 11, 1, "#88635d");
-      c.restore();
-    }
-    c.save();
-    c.translate(480, 240);
-    c.rotate(-0.11);
-    let z = 1 + Math.max(0, 10 - t) * 0.09;
-    c.scale(z, z);
-    rect(-280, -57, 560, 114, "#a20e0e");
-    rect(-275, -52, 550, 104, "#ffdea8");
-    rect(-270, -47, 540, 94, "#9b1212");
-    label(g.ids[g.winner] === 15 ? "УВОЛЕН" : "ДОСТУП ЗАКРЫТ", 0, 20, 56);
-    c.restore();
-  } else if(g.dizzy){
+  if(g.dizzy){
     const local=online?seat===g.winner:mode===1||g.winner===0;
     const steps=window.Mobile?.touch?["ВНИЗ","РУКА","СПЕЦ"]:
       !online&&mode===1&&g.winner?["K","NUM 1","NUM 3"]:["S","←","E"];
@@ -1738,7 +1695,7 @@ function render() {
   }
   if(outcome && g.end && g.end<=64){
     c.save();
-    c.translate(480,g.finish?390:260);
+    c.translate(480,260);
     const scale=1+.26*Math.pow(Math.max(0,(g.end-52)/12),2);
     c.scale(scale,scale);
     const won=outcome==="VICTORY";

@@ -176,9 +176,9 @@ const Crew=(()=>{
         paint.drawImage(bg,(960-bw)/2,(540-bh)/2,bw,bh);
       }
     }
-    paint.drawImage(c.canvas,0,0,960,540);
+    paint.drawImage(c.canvas,(c.canvas.width-960)/2,(c.canvas.height-540)/2,960,540,0,0,960,540);
     c.save();c.imageSmoothingEnabled=false;
-    rect(0,0,960,540,"#170f19");
+    fullLayer("#170f19");
     const x=154*z,y=62*z,w=960-2*x,h=w*9/16;
     rect(x-23,y-22,w+46,h+60,"#604737");rect(x-16,y-16,w+32,h+48,"#171822");
     c.drawImage(screen,x,y,w,h);

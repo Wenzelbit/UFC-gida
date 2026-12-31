@@ -150,8 +150,8 @@ window.Mobile=(()=>{
   $("#padPause").onclick=()=>{release();pause();};
   function controls(){
     if(!touch)return;
-    const hidden=!!(g.done||popup.open||paused);
-    if(pad.hidden!==hidden){pad.hidden=hidden;if(!hidden)place();}
+    const hidden=!!(g.finish||g.done||popup.open||paused);
+    if(pad.hidden!==hidden){pad.hidden=hidden;if(!hidden)place();else if(g.finish)release();}
     const p=g.players[online?seat:0];
     if(p){
       const cd=g.dizzy?"Спец":p.cooldown?Math.ceil(p.cooldown/Fight.hz)+" с":"Спец";

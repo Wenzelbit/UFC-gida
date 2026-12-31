@@ -28,14 +28,14 @@ const Storm=(()=>{
     const i=s.owner,d=i?-1:1,t=s.age,age=t-144,finish=s.finish?t-s.finish:-1;
     const x=480-d*162,y=480+d*38,q=g.players[1-i];
     c.imageSmoothingEnabled=false;
-    c.drawImage(stage,0,0,1254,625,0,0,960,540);
-    rect(0,0,960,540,"#03142b44");
+    c.drawImage(stage,0,0,1254,625,(960-c.canvas.width)/2,0,c.canvas.width,540);
+    fullLayer("#03142b44");
     c.save();c.translate(-36,0);
     for(const j of [0,1])rect(74+j*159,302,6,108,"#707b88");
     rect(47,261,223,47,"#faf6ea");rect(50,264,217,41,"#14151b");rect(53,267,211,35,"#faf6ea");
     c.font="bold 24px sans-serif";c.textAlign="center";c.fillStyle="#101116";c.fillText("ВОРОТЫНСК",158,293);c.restore();
     rain(t,480);
-    if(t===51||t===55||age===120||age===300)rect(0,0,960,540,"#ffffff88");
+    if(t===51||t===55||age===120||age===300)fullLayer("#ffffff88");
     for(const u of [x,y]){
       c.fillStyle="#09081999";c.beginPath();c.ellipse(u,466,94,13,0,0,7);c.fill();
     }

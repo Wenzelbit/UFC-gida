@@ -17,7 +17,7 @@ test("Phone feedback consumes contacts once, ignores gunfire and respects the LA
   g.wins[0]=2;g.finish=true;g.end=135;f.update();m.update();
   assert.equal(beats.at(-1),5);
   g.end=64;f.update();m.update();m.update();
-  assert.equal(beats.at(-1),8);assert.equal(plays.filter(v=>v==="defeat.wav").length,1);
+  assert.equal(beats.at(-1),5);assert.equal(plays.filter(v=>v==="defeat.wav").length,0);
   env.seat=0;assert.equal(f.verdict(),"VICTORY");
 });
 test("TV taps rebound once and stagger pulses stop on the finisher",()=>{

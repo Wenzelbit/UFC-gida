@@ -51,7 +51,7 @@ test("two wins and finisher", () => {
   assert.ok(!g.finish);
   for(const key of [8,16,2048])tick(g,1,key);
   assert.ok(g.finish);
-  tick(g, 150);
+  tick(g, g.end);
   assert.ok(g.done);
 });
 test("time limit compares health", () => {
@@ -294,4 +294,26 @@ test("shuffle reverses on retreat and stops at the wall", () => {
   p.x = 66;
   tick(g, 3, 1);
   assert.equal(p.footwork, 0);
+});
+
+test("every finisher runs through its own cues and announces once on either seat",()=>{
+  for(let id=0;id<F.names.length;id++){
+    const seat=id%2;
+    const g=F.create(id,id);
+    g.intro=0;g.wins[seat]=1;g.players[1-seat].hp=0;
+    F.step(g,[0,0]);
+    assert.ok(g.dizzy);
+    for(const k of [8,16,2048])F.step(g,seat?[0,k]:[k,0]);
+    assert.ok(g.finish);
+    const cues=[];
+    while(!g.done && g.tick<500){
+      F.step(g,[0,0]);
+      for(const e of g.events)if(e.tick===g.tick&&e.kind==="final"){
+        assert.equal(e.owner,seat);
+        cues.push(e.cue);
+      }
+    }
+    assert.ok(g.done && g.wins[seat]===2 && cues.length>=3);
+    assert.deepEqual(cues.filter(v=>v==="fatality"),["fatality"]);
+  }
 });

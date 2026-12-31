@@ -97,6 +97,7 @@ const Balance = (() => {
   ].map(([kind,name,mode,damage,speed,height,radius,delay,stun]) =>
     ({kind,name,mode,damage,speed,height,radius,delay,stun}));
   const duration = {
+    fatality:390,
     check:2*hz, flight:10*hz, trunk:4*hz,
     quad:8*hz, chicken:4*hz, demon:10*hz, hide:2*hz, drunk:6*hz, toast:2*hz,
     slow:3*hz, ice:58, confused:90, blink:6*hz, summon:10*hz, burst:180, cow:162,

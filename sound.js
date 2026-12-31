@@ -202,8 +202,39 @@ const FXAudio = (() => {
       tone(lead*1.5,lead*1.5,0.24,0.064);
     }
   }
+  function finalSound(cue){
+    pan=0;
+    switch(cue){
+      case "fatality":
+        for(const a of speaking)a.pause();
+        speaking.clear();
+        speak("fatality.wav");boom(.1);break;
+      case "agree":case "fired":case "hungry":speak(cue+".wav");break;
+      case "pray":speak("voice17.wav");break;
+      case "insult":speak("shout.wav");break;
+      case "type":
+        for(let j=0;j<25;j++){const t=j*.069;pluck(871,282,.033,.08,t);hiss(3700,1800,.035,.095,t+.014)}
+        break;
+      case "run":for(let j=0;j<9;j++)tone(160+j*16,60,.096,.28,j*.12-j*j*.005);break;
+      case "pull":buzz(62,277,.45,.12);hiss(360,810,.36,.15);break;
+      case "cut":hiss(6800,211,.31,.52);tone(175,32,.33,.41);clap(.02);break;
+      case "bite":shatter();hiss(540,93,.19,.32);tone(121,49,.16,.51);break;
+      case "glass":case "ice":shatter();shatter();break;
+      case "burst":boom();shatter();clap(.08);break;
+      case "fire":buzz(83,31,.65,.085);hiss(510,132,.99,.61);break;
+      case "rotor":for(let j=0;j<31;j++)buzz(178+j,70,.082,.048,j*.062);break;
+      case "motor":buzz(56,182,.76,.14);hiss(124,619,.73,.11);break;
+      case "spray":hiss(3100,8200,.58,.23);break;
+      case "inhale":hiss(220,2800,1.05,.44);break;
+      case "smoke":hiss(1700,380,.7,.18);break;
+      case "lighter":pluck(1720,836,.08,.23);hiss(5100,300,.21,.17);break;
+      case "line":hiss(410,7100,.23,.27);clap(.2);break;
+      case "hit":boom();clap();break;
+    }
+  }
   function play(e) {
     switch(e.kind) {
+      case "final":finalSound(e.cue);break;
       case "quake": speak("yur"+e.word+".wav");boom();break;
       case "sigh": hiss(1100,450,.74,.15);break;
       case "steel": boom();hiss(4900,750,.68,.24);pluck(780,190,.27,.2);break;
@@ -334,7 +365,7 @@ const FXAudio = (() => {
       lastEvent=e.id;
       if(g.tick-e.tick>12)continue;
       // Coalesce the six simultaneous milk streams into one sound per volley.
-      const key=e.owner+":"+e.kind+":"+(e.attack||"");
+      const key=(e.cue||"")+e.owner+":"+e.kind+":"+(e.attack||"");
       if(e.tick-(recent.get(key)??-Infinity)<3)continue;
       recent.set(key,e.tick);
       pan=Math.max(-0.74,Math.min(0.74,(e.x-480)/650));
