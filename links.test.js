@@ -7,8 +7,8 @@ function match(d=96,wall=false,seat=0,a=5,b=8){
   g.players[1].x=g.players[0].x+d;
   return g;
 }
-const six={0:16,7:32,18:40,29:4,31:16,38:32,46:64};
-const seven={0:16,7:16,14:32,25:40,36:4,38:16,45:32,53:64};
+const six={0:16,7:32,18:24,29:4,31:16,38:32,46:64};
+const seven={0:16,7:16,14:32,25:24,36:4,38:16,45:32,53:64};
 function play(g,cmd=six,def=(t,q)=>q.hp<100?256:0,n=65,i=0){
   const log=[],p=g.players[i],q=g.players[1-i];
   for(let t=0;t<n;){
@@ -59,4 +59,35 @@ test("seventh at the wall and midfield, eighth suppressed and breakFree after 5 
     play(g,{},()=>0,1);
   }
   assert.ok(g.players[1].effects.breakFree);
+});
+
+test("directional strikes mirror across seats and sweep ends a short string",()=>{
+  for(const seat of [0,1]){
+    for(const [keys,attack,damage,push] of [[64|(seat?2:1),"kick",6,7],[72,"low",3,4],[32|(seat?1:2),"body",5,6],[40,"sweep",4,10]]){
+      const g=match(105,false,seat);
+      const [hit]=contacts(play(g,{0:keys},()=>0,16,seat));
+      assert.equal(hit.attack,attack);
+      assert.equal(hit.damage,damage);
+      assert.equal(Math.abs(hit.force[0]),push);
+      if(attack==="sweep")assert.ok(g.players[1-seat].knocked);
+    }
+    const log=play(match(96,false,seat),{0:16,7:32,18:40},()=>0,35,seat);
+    assert.deepEqual(contacts(log).map(h=>h.attack),["jab","body","sweep"]);
+  }
+});
+test("sweep startup and missed recovery are punishable, crouch block stops sweep",()=>{
+  const [early]=contacts(play(match(),{0:16},t=>t===0?40:0,10));
+  assert.equal(early.critical,true);
+  assert.equal(early.damage,3);
+  const g=match(250);
+  const [late]=contacts(play(g,{18:32},t=>{
+    if(t===17)g.players[1].x=405;
+    return t===0?40:0;
+  },32));
+  assert.equal(late.critical,true);
+  assert.equal(late.damage,8);
+  const guard=match();
+  play(guard,{0:40},()=>264,21);
+  assert.equal(guard.players[1].hp,100);
+  assert.ok(!guard.players[1].knocked);
 });

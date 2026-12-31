@@ -330,7 +330,10 @@ const Fight = (() => {
     }
     return !car.back || car.x>=-30;
   }
-  const height = p => p.small?101:p.duck||p.effects.quad?138:p.big?323:p.id===10?263:222;
+  // The head is exposed as the fighter winds up or recovers from a missed sweep.
+  const exposed = p => p.attack==="sweep" &&
+    (p.age<moves.sweep[1] || (!p.hit && p.age>B.motion("sweep").last));
+  const height = p => p.small?101:exposed(p)?180:p.duck||p.effects.quad?138:p.big?323:p.id===10?263:222;
   function free(p) {return !p.lock && !p.dashLeft && !p.evadeRoll && !p.spin && !p.roll && !p.minis && !p.prayer && !p.stun && !p.attack && !p.y && !p.effects.hide && !p.effects.summon && !p.effects.burst && !p.effects.cow;}
   function canPair(q) {return !q.roll && !q.minis && !q.prayer && !q.y && !q.effects.breakFree && !q.effects.summon && !q.effects.cow && !q.effects.burst;}
   function superMove(g,i,k,hits) {
@@ -574,7 +577,10 @@ const Fight = (() => {
       if(cmd&32)return "airMedium";
       return (cmd&64)&&p.airStage===2?"spike":"air";
     }
-    return cmd&2048?"special":cmd&1024?"throw":cmd&48?(cmd&8?"upper":cmd&16?"jab":"body"):cmd&64?"kick":cmd&8?"sweep":"low";
+    if(cmd&2048)return "special";
+    if(cmd&1024)return "throw";
+    if(cmd&8)return cmd&16?"upper":cmd&64?"low":"sweep";
+    return cmd&16?"jab":cmd&32?"body":cmd&64?"kick":"low";
   }
   function windows(p) {
     const c=p.contact;
@@ -589,7 +595,7 @@ const Fight = (() => {
       if(press&(p.dir===1?2:1)){p.forward=12;p.motion=0;}
     }
     if(p.forward>0)p.forward--;
-    const button=p.forward && press&48 && !p.y && !p.dy?2048:press&(16|32|64|128|1024|2048);
+    const button=p.forward && press&16 && !(k&8) && !p.y && !p.dy?2048:press&(16|32|64|128|1024|2048);
     if(button) {
       p.motion=p.forward=0;
       const cmd=button|(k&11);
@@ -703,10 +709,13 @@ const Fight = (() => {
     }
     record(g,i,command);
     p.repeatedJab=from==="jab" && name==="jab";
+    const toward=p.dir===1?2:1;
+    p.strikeStyle=name==="kick" && cmd&64 && cmd&(3^toward)?"turn":
+      name==="body" && cmd&32 && cmd&toward?"drive":"";
     p.wallAim=name==="spike" && !!(cmd&(p.dir===1?2:1));
     p.advance=route?.[2]&&!path&&!auto?from:null;
     p.assisted=auto;p.command=entry.tick;p.intent=null;p.linked=!!from;
-    p.attack=name;p.age=0;p.hit=false;p.walk=p.landing=p.tapTicks=p.fly=p.wallReady=0;p.duck=name==="sweep";
+    p.attack=name;p.age=0;p.hit=false;p.walk=p.landing=p.tapTicks=p.fly=p.wallReady=0;p.duck=name==="sweep" || (name==="low" && !!(cmd&8));
     p.attackId++;p.contact=null;p.follow=p.finishWindow=0;
     p.route=path||(!from&&!p.series&&!p.y&&!p.dy?Strings.button(cmd):"");
     p.string=p.route;
@@ -1098,6 +1107,10 @@ const Fight = (() => {
         const amount=Math.min(S.drainHeal,S.drainCap-(p.drained||0));
         heal(p,amount);p.drained=(p.drained||0)+amount;
       }
+      if(o.critical){
+        damage=Math.round(damage*1.5);
+        notice(g,i,"КРИТ ×1,5",false,40);
+      }
       if (a==="burp" || a==="bag") apply(q,"slow");
       if (a==="ice") apply(q,"ice");
       if (a==="hook") {apply(q,"pull",S.pull);push=0;stun=S.hookStun;}
@@ -1142,7 +1155,7 @@ const Fight = (() => {
         q.dy=p.wallAim?L.wall.up:L.wall.drop;push=p.wallAim?L.wall.speed:L.wall.push;
         p.airStage=0;p.dy=Math.min(-3,p.dy);
       }
-      if (!pool && !rapid) q.knocked=a==="car" || a==="slam" || a==="spike";
+      if (!pool && !rapid) q.knocked=a==="sweep"||a==="car" || a==="slam" || a==="spike";
     }
     const sign=a==="car"?(o.back?-1:1):a==="fold"?p.dir:q.x>=x?1:-1;
     if(shattered && a!=="crush")stun=Math.max(stun,D.guardBreak);
@@ -1174,7 +1187,7 @@ const Fight = (() => {
     // Keep each contact, including both halves of a simultaneous trade.
     emit(g,"hit",i,{attack:a,string:blocked?"":o.string,finish:blocked?"":finish,x:q.x,y:cy,blocked,damage,streak:!blocked&&!pool&&!rapid&&!o.ultimate?p.series?.count:0,contactX,target:1-i,instance:o.attackId??o.source??p.attackId,
       material:g.arena,deltaHP:hp-q.hp,armor:armor-q.horse,drain:energy-q.energy,heal:p.hp-before,
-      direction:dir,force:[q.dx,q.dy],counter:!!o.counter&&!blocked,precise:precise&&!shattered,shattered,
+      critical:!!o.critical&&!blocked,direction:dir,force:[q.dx,q.dy],counter:!!o.counter&&!blocked,precise:precise&&!shattered,shattered,
       rapid,charged:angerBonus>0,angerBonus,launch:g.fx.heavy});
     return !blocked && !rapid && !pool;
   }
@@ -1266,7 +1279,10 @@ const Fight = (() => {
         ((q.small && leg(p,a)) || h<=q.y+height(q)) &&
         !(["throw","grapple"].includes(a)&&(q.y||q.stun)) && !q.effects.hide) {
       p.hit=true;
-      hits.push([i,a,p.x,h,{attackId:p.attackId,command:p.command,auto:p.assisted,
+      const turn=a==="kick"&&p.strikeStyle==="turn";
+      const drive=a==="body"&&p.strikeStyle==="drive";
+      const critical=grounded.includes(a) && exposed(q);
+      hits.push([i,a,p.x,h,{critical,...(turn?{damage:6,push:7}:drive?{push:6}:{}),attackId:p.attackId,command:p.command,auto:p.assisted,
         string:p.stringId===p.attackId?p.string:"",counter:!!q.attack && q.age<moves[q.attack][1]}]);
     }
   }

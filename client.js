@@ -674,11 +674,14 @@ function cycle(d) {
     );
 }
 let doneSheets=0;
-Promise.all([...retreatSheets,finisherArt,...portraits, ...team, ride, artRoster, specialSheet,priestSheet,kuzinSheet,pazSheet,duoHeads,valyanikovSheet,makarovSheet,cowSheet,m5Sheet,duoCards,duoCombat,duoMoves,vehicleSheet,grabSheet,kwonSheet,stepSheet,...officeSheets,...motionArt,...actionSheets].map(async(src,i,all)=>{
+Promise.all([...impactSheets,...retreatSheets,finisherArt,...portraits, ...team, ride, artRoster, specialSheet,priestSheet,kuzinSheet,pazSheet,duoHeads,valyanikovSheet,makarovSheet,cowSheet,m5Sheet,duoCards,duoCombat,duoMoves,vehicleSheet,grabSheet,kwonSheet,stepSheet,...officeSheets,...motionArt,...actionSheets].map(async(src,i,all)=>{
   const sheet=await prepare(src);
   $("#loading progress").value=.93*(++doneSheets/all.length);
   return sheet;
 })).then((images) => {
+  for(const sheet of images.splice(0,impactSheets.length)){
+    impact.push(...splitSheet(sheet,[[0,362,724,1086,1448],[0,362,724,1086]]));
+  }
   walkFrame.retreat(images.splice(0,retreatSheets.length));
   Crew.finisherSheet(images.shift());
   actions.push(...images.splice(-actionSheets.length).map((sheet,i)=>splitSheet(sheet,layouts[i])));
@@ -700,6 +703,7 @@ Promise.all([...retreatSheets,finisherArt,...portraits, ...team, ride, artRoster
   heads.push(...images.slice(0, 17),cut(faces,0,0,887,887),cut(faces,887,0,887,887));
   FXAudio.setKwon(Balance.toasts.map((_,i)=>`toast${i}.wav`));
   roster(images.slice(17),images.at(-1),athlete,cards);
+  impact.splice(17,0,priest[5],kuzin[7]);
   walkFrame.load(steps);
   const atlas = images.at(-2);
   for (let j = 0; j < 4; j++)
@@ -1130,6 +1134,22 @@ function iceFrame(source) {
   iceFrames.set(source,frame);
   return frame;
 }
+const impact=[];
+function hitPose(p,i){
+  const age=g.clock-p.reaction?.at;
+  if(!(age>=0 && age<14) || !p.stun || p.guard || p.attack || p.horse || p.small ||
+    p.pants || p.effects.ice || p.effects.demon || p.effects.quad || p.effects.chicken ||
+    p.effects.cow || g.end || g.scene || p.knocked) return false;
+  const img=impact[p.id],h=220*(p.big?1.52:1)*(p.id===10?1.18:1);
+  const w=Math.round(h*img.width/img.height)*(p.id===10?1.05:1);
+  c.imageSmoothingEnabled=false;
+  const tint=g.ids[0]===g.ids[1] && i?"hue-rotate(135deg) ":"";
+  c.filter=tint+(g.freeze?"brightness(1.55)":"brightness(1)");
+  // Ease out of the recoil around the feet, preserving the cel's scale.
+  c.rotate(.12*Math.max(0,age-6)/8);
+  c.drawImage(img,-w/2,-h,w,h);
+  return true;
+}
 function spriteBody(p, i) {
   const walk=p.walk && !p.y && !p.attack && !p.stun && !p.duck && !p.guard && !p.horse &&
     !p.small && !p.effects.ice && !p.effects.quad && !p.effects.demon && !p.effects.chicken &&
@@ -1153,9 +1173,9 @@ function spriteBody(p, i) {
         ? kuzin[8]
         : p.attack === "perfume"
           ? kuzin[4]
-          : p.buffTime > 5 * Fight.hz - 25 && !p.attack
+          : p.buffTime > 5 * Fight.hz - 25 && !p.attack && !p.duck && !p.stun
             ? kuzin[5]
-            : p.stun && !p.guard
+            : p.stun && !p.guard && !p.duck
               ? kuzin[7]
               : p.walk && !p.attack && Math.sin(g.tick * 0.23) > 0
                 ? kuzin[6]
@@ -1167,7 +1187,7 @@ function spriteBody(p, i) {
             ? priest[7]
             : p.attack === "tea"
               ? priest[6]
-              : p.stun && !p.guard
+              : p.stun && !p.guard && !p.duck
                 ? priest[5]
                 : p.walk && !p.attack && !p.duck && Math.sin(g.tick * 0.24) > 0
                   ? priest[1]
@@ -1188,7 +1208,7 @@ function spriteBody(p, i) {
       : 269
     : p.small
       ? 102
-      : (pose === 3 ? 155 : 220) * (p.big ? 1.52 : 1);
+      : (pose === 3 && !unique ? 155 : 220) * (p.big ? 1.52 : 1);
   const w = (height * img.width) / img.height,
     anchor =
       w *
@@ -1232,6 +1252,18 @@ function spriteBody(p, i) {
   }
   c.translate(p.x, 470 - p.y);
   c.scale(p.dir, 1);
+  if(!fallen && hitPose(p,i)){c.restore();return;}
+  if(p.attack==="kick" && p.strikeStyle==="turn" && !fallen && !p.horse && !p.small && !p.big && !p.pants && !p.effects.ice && !p.effects.demon && !p.effects.quad && !p.effects.chicken){
+    if(p.age>=3 && p.age<8){
+      const step=walkFrame({id:p.id,walk:-p.dir,dir:p.dir,gait:.5}).frame;
+      c.imageSmoothingEnabled=false;c.scale(-1,1);
+      c.drawImage(step,-step.width/2,-step.height);c.restore();return;
+    }
+    if(p.age>=6 && p.age<=14){
+      c.save();c.lineWidth=4;c.strokeStyle="#ffe093b0";
+      c.beginPath();c.ellipse(32,-158,162,28,-.12,(p.age-11)*.32,(p.age-6)*.32);c.stroke();c.restore();
+    }
+  }
   if(!fallen && !p.effects.ice && Crew.animate(p,i)){c.restore();return;}
   if(walk){
     if(g.ids[0]===g.ids[1] && i)c.filter="hue-rotate(135deg)";
