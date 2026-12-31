@@ -4,6 +4,8 @@ import android.app.Activity;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
+import android.os.Vibrator;
+import android.os.VibrationEffect;
 import android.view.View;
 import android.webkit.*;
 import java.net.*;
@@ -38,6 +40,7 @@ public final class Game extends Activity {
     }
     @Override public void onCreate(Bundle state){
         super.onCreate(state);
+        motor=(Vibrator)getSystemService(VIBRATOR_SERVICE);
         web=new WebView(this);
         setContentView(web);
         WebSettings settings=web.getSettings();
@@ -58,17 +61,40 @@ public final class Game extends Activity {
             if(!"true".equals(v))finish();
         });
     }
+    private volatile boolean foreground;
+    private Vibrator motor;
+    // Alternating silence and pulse durations. Keep every pattern bounded.
+    private static final long[][] beats={
+        {0,9}, {0,17}, {0,42}, {0,10,26,15}, {0,24,34,65},
+        {0,50,45,34,60,106}, {0,12}, {0,18,40,28,40,52}, {0,85,48,25}
+    };
+    private static final int[] levels={80,130,230,156,225,255,90,190,205};
+    private void feedback(int kind){
+        if(!foreground || motor==null || !motor.hasVibrator())return;
+        if(kind<0){motor.cancel();return;}
+        if(kind>=beats.length)return;
+        long[] times=beats[kind];
+        int[] amps=new int[times.length];
+        for(int i=1;i<amps.length;i+=2)
+            amps[i]=motor.hasAmplitudeControl()?levels[kind]:VibrationEffect.DEFAULT_AMPLITUDE;
+        motor.vibrate(VibrationEffect.createWaveform(times,amps,-1));
+    }
     @Override protected void onPause(){
+        foreground=false;
+        if(motor!=null)motor.cancel();
         web.evaluateJavascript("window.Mobile && Mobile.suspend()",null);
         web.onPause();super.onPause();
     }
-    @Override protected void onResume(){super.onResume();web.onResume();immerse();}
+    @Override protected void onResume(){super.onResume();foreground=true;web.onResume();immerse();}
     private synchronized void stopLink(){
         Link old=active;active=null;
         if(old!=null)old.close();
     }
     @Override protected void onDestroy(){stopLink();web.destroy();super.onDestroy();}
     public final class Bridge {
+        @JavascriptInterface public void pulse(int kind){
+            runOnUiThread(()->feedback(kind));
+        }
         @JavascriptInterface public String ips(){
             List<String> list=new ArrayList<>();
             try{

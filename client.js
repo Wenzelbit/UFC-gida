@@ -1503,7 +1503,7 @@ function hud() {
 
 function render() {
   window.Mobile?.controls();
-  gold=[]; FXAudio.update();
+  gold=[]; Feedback.update(); FXAudio.update();
   c.clearRect(0, 0, 960, 540);
   c.save();
   if(g.scene?.kind==="vorotynsk" || g.ash){
@@ -1601,6 +1601,7 @@ function render() {
   for (const s of g.splats) splatter(s);
   hud();
   shoutEffect();
+  const outcome=Feedback.verdict();
   if (g.finish) {
     const t = 135 - g.end;
     if (g.ids[g.winner] === Fight.jackson) {
@@ -1660,9 +1661,9 @@ function render() {
         : g.time
           ? "НОКАУТ!"
           : "ВРЕМЯ!";
-    label(msg, 480, 246, 64, "#ffbe39");
+    if(!outcome || g.end>64)label(msg, 480, 246, 64, "#ffbe39");
     if (g.end && g.winner >= 0) {
-      label("ПОБЕДА • " + Fight.names[g.ids[g.winner]], 480, 292, 26);
+      if(!outcome || g.end>64)label("ПОБЕДА • " + Fight.names[g.ids[g.winner]], 480, 292, 26);
       if (
         !g.departed && g.wins[g.winner] === 2 &&
         g.end > 65 &&
@@ -1676,6 +1677,19 @@ function render() {
           "#ffce46",
         );
     }
+  }
+  if(outcome && g.end && g.end<=64){
+    c.save();
+    c.translate(480,g.finish?390:260);
+    const scale=1+.26*Math.pow(Math.max(0,(g.end-52)/12),2);
+    c.scale(scale,scale);
+    const won=outcome==="VICTORY";
+    const ink=c.createLinearGradient(0,-65,0,9);
+    ink.addColorStop(0,"#fff9d6");ink.addColorStop(.52,won?"#ffd36c":"#ff7357");
+    ink.addColorStop(1,won?"#ce660f":"#ae0821");
+    c.shadowBlur=18;c.shadowColor=won?"#ff9627":"#ed0922";
+    label(outcome,0,4,82,ink);
+    c.restore();
   }
   g.players.forEach(scentCard);
   judgment();Storm.banner();Crew.lift();Crew.tv();
@@ -1703,7 +1717,7 @@ function loop(now) {
       paused = false;
       const w = g.winner;
       dialog(
-        Fight.names[g.ids[w]] + " • ПОБЕДА",
+        Fight.names[g.ids[w]] + (Feedback.verdict()==="DEFEAT"?" • ВЫ ПРОИГРАЛИ":" • ПОБЕДА"),
         g.wins.join(" : "),
         online?.direct || online && seat === 2 ? "" : "РЕВАНШ",
         () => {

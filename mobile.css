@@ -105,3 +105,4 @@
 #touchPad #padPause{top:18%;width:clamp(44px,12dvh,64px);height:clamp(44px,12dvh,64px);opacity:.94;border:1px solid #ffc67c;background:radial-gradient(ellipse at 50% 0%,#694137,#241924 63%,#120c14);box-shadow:inset 0 0 0 3px #24111b,inset 0 0 0 4px #a97044,0 3px 7px #000b}
 #touchPad #padPause svg{fill:#ffe4a8;stroke:none;filter:drop-shadow(0 2px 1px #100709)}
 #touchPad #padPause:active{background:#99512c}
+#guide #vibration{font-size:15px;padding:12px;margin:5px;border:1px solid #e8ad66;color:#ffe2a4;background:#321821}

@@ -16,6 +16,8 @@ const Music = (() => {
     m5.volume=FXAudio.effectLevel()<1 ? .19 : .26;
     return true;
   }
+  const outcomes={VICTORY:new Audio("victory.wav"),DEFEAT:new Audio("defeat.wav")};
+  let announced=false;
   const calls=["round1","round2","round3","fight"].map(name=>new Audio(name+".mp3"));
   let unlocked=false, scene="", lastPick=0, round=0, phase=0, suspended=true, call=null;
   function play(a){a.play().catch(()=>{});}
@@ -50,7 +52,7 @@ const Music = (() => {
     if(quiet&&!suspended){bed.pause();call?.pause()}
     suspended=quiet;
     if(scene!==next){
-      stopM5();scene=next;round=phase=0;stopCall();load();
+      announced=false;stopM5();scene=next;round=phase=0;stopCall();load();
     }else if(resume){play(bed);if(call)play(call)}
     if(!g)return;
     if(round!==g.number){
@@ -65,9 +67,16 @@ const Music = (() => {
       phase=2;
       if(g.intro>0&&!quiet)announce(calls[3]);
     }
+    if(!announced && (g.done || g.end && g.end<=64)){
+      const result=Feedback.verdict();
+      if(result){
+        announced=true;
+        if(!quiet)announce(outcomes[result]);
+      }
+    }
     const dance=g.scene?.kind==="dance" || (g.end&&g.winner>=0&&g.ids[g.winner]===6&&!g.finish);
     const active=soundtrack(quiet);
-    const target=active?0:.23*(dance ? .65 : call||FXAudio.effectLevel()<1 ? .92 : 1);
+    const target=announced&&call?.src? .09 : active?0:.23*(dance ? .65 : call||FXAudio.effectLevel()<1 ? .92 : 1);
     if(Math.abs(bed.volume-target)>.0001)bed.volume+=(target-bed.volume)*(active ? .13 : .055);
   }
   function unlock(){
@@ -78,5 +87,5 @@ const Music = (() => {
   window.addEventListener("pointerdown",unlock);
   window.addEventListener("keydown",unlock);
   document.addEventListener("visibilitychange",update);
-  return {update,unlock,rematch(){scene=""}};
+  return {update,unlock,rematch(){Feedback.reset();scene=""}};
 })();

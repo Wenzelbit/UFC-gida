@@ -658,6 +658,7 @@ const Fight = (() => {
       }
       price=spend(p,fee);
       const skill=p.skill=special(p);
+      emit(g,"ability",i,{skill});
       name=skill==="random"?"toss":moves[skill]?skill:"fire";
       if (skill==="check"){
         apply(q,"check");forget(q);cancelMotion(q);q.pressed=0;
