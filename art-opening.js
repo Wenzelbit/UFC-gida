@@ -279,7 +279,7 @@ const Arrivals=(()=>{
         // Reverse angle across the opponent's near shoulder.
         const age=t-cue,focus=ease(age,0,duration);
         const expr=id===18&&age>46&&age<66?1:age>duration-36?3:age%31<12?2:0;
-        const face=id===18||id===20?Cinema.face((id===18?0:4)+expr):photos[id];
+        const face=id===19?Knockout.lav(expr):id===18||id===20?Cinema.face((id===18?0:4)+expr):photos[id];
         haze(269,211,301,"#ffb75970");
         stamp(face,301+23*focus,554,436+37*focus);
         c.filter="brightness(.35) blur(4px)";

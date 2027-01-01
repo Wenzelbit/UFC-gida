@@ -35,8 +35,10 @@ const Lav = (()=>{
         const d=enemy.x>=v.x?1:-1;
         const arc=Math.sin(Math.PI*Math.min(1,age/36));
         const y=466+(j%3)*7-arc*(50+12*j);
-        sprite(8,v.x+d*v.punch*2,y+(v.down?15:0),d,102,
-          v.down?-d*1.35:d*(v.punch ? .22 : .06*Math.sin(g.tick*.17+j)));
+        if(v.down){
+          const body=Knockout.prone(19),h=104*body.height/body.width;
+          c.save();c.translate(v.x,y);c.scale(d,1);c.drawImage(body,-52,-h,104,h);c.restore();
+        }else sprite(v.punch?1:8,v.x+d*v.punch*2,y,d,102,d*.06*Math.sin(g.tick*.17+j));
       });
     }else{
       const shield=p.age<Fight.hz;

@@ -190,17 +190,23 @@ const Finale=(()=>{
         c.beginPath();c.moveTo(mx,my);c.quadraticCurveTo(451,405+d*115,lerp(mx,X+d*gap,reach),lerp(my,354-lift+d*(31+gap),reach));
         c.strokeStyle="#22131a";c.lineWidth=13;c.stroke();c.strokeStyle="#955326";c.lineWidth=4;c.stroke();
       }break;}
-    case 3:case 19:{
-      const dog=id===3,x=315+244*ease(10,61);
-      const bites=dog?[60,98,136]:[61,99];
-      const count=bites.filter(b=>t>=b).length;
+    case 3:{
+      const bites=[60,98,136],count=bites.filter(b=>t>=b).length;
       if(!count)foe();else if(count<bites.length)piece(count/bites.length,1);
       for(const b of bites)scatter(X,286+bites.indexOf(b)*82,t-b);
-      if(dog)stamp(actions[2][Math.floor(t/7)%3],x,408-119*(1-ease(54,141))-20*Math.abs(sin(t*.17)),125);
-      else if(t<32)step(x);
-      else{
-        const frame=t<61?0:t<83?1:t<99?0:t<115?1:t<149?2:3;
-        stamp(Cinema.final(frame),x-30,360+3*sin(t*.28),220);
+      stamp(actions[2][Math.floor(t/7)%3],315+244*ease(10,61),408-119*(1-ease(54,141))-20*Math.abs(sin(t*.17)),125);
+      break;}
+    case 19:{
+      const pull=ease(27,56),x=307+177*ease(0,39);
+      if(t<39)foe(X-57*pull,Y-37*pull,t>=27,-pull*.39);
+      if(t<39)step(x);
+      else if(t<45)scatter(X-62,377,t-39,"#b91623",38,.7);
+      if(t>=39){
+        const n=t<61?12:t<99?13:t<134?14:15;
+        const chew=n===13||n===14?Math.abs(sin(t*.4)):0;
+        const height=n===12?178:220;
+        stamp(Knockout.lav(n),x-35*ease(58,118),Y-height/2-5*chew,height);
+        for(const at of [61,99])scatter(x+22,313,t-at,"#ac1422",32,.54);
         if(t>120&&t<207)say("ХОЧУ ЕЩЁ!");
       }
       break;}
@@ -273,10 +279,32 @@ const Finale=(()=>{
         for(let j=0;j<6;j++)rect(x+31,289+(t*3+j*21)%117,4,9,"#7ce4ff");
       }break;}
     case 16:FlightArt.trunk({owner:i,age:Math.min(t,288)});break;
-    case 17:
-      stamp(priest[7],313,360,220);prop(13,390,367,96,1,.3*sin(t*.12));
-      fire(X,478,54,t);
-      if(t<86)foe();else burn(86,true);break;
+    case 17:{
+      const descent=ease(86,125),fall=ease(112,201);
+      if(descent){
+        c.save();c.globalAlpha=descent;
+        const width=Math.max(c.canvas.width,1090),height=620;
+        c.drawImage(Knockout.hell(),480-width/2,-48-52*descent,width,height);
+        c.restore();
+      }
+      if(t<125){
+        const n=t<24?0:t<48?1:t<86?2:3;
+        c.save();c.globalAlpha=1-descent;
+        stamp(Knockout.ritual(n),303,Y-(n===2?137:110),n===2?274:220);
+        c.restore();
+      }
+      const x=X-145*descent,y=360-184*descent+328*fall;
+      if(t<103)foe(x,y+110,t>77);
+      else{
+        c.save();c.beginPath();c.rect(-500,-100,2000,530);c.clip();
+        stamp(Knockout.ritual(t<128?4:t<151?5:6),x,y,220-51*fall,1,.28*sin(t*.1));
+        c.restore();
+      }
+      const flare=ease(74,94)*(1-ease(106,131));
+      if(flare)fire(x,y+110,341*flare,t);
+      if(descent>.6)for(let j=0;j<5;j++)fire(196+j*147,465,26+11*sin(t*.17+j)+93*ease(154,179)*(1-ease(182,211)),t+j*13);
+      if(t>=169)scatter(480,419,t-169,"#ffaf29",76,1.3);
+      break;}
     case 18:{
       const u=part(78,114),x=402+223*u+347*part(114,164);
       if(t<90)stamp(Cinema.cast(t<27?8:t<62?9:t<75?10:11),305,360,220);else hero(308);
@@ -284,14 +312,51 @@ const Finale=(()=>{
       hole(114);if(t>=75&&t<159)prop(7,x-24,364-21*u,90,-1);
       if(t>=90)prop(8,x,364-21*u,60,1,t*.16);break;}
     case 20:{
-      stamp(poses[t<38?3:t<149?4:5],250,360,220);const spread=92*ease(149,194),lift=97*ease(46,114);
-      for(const d of [-1,1]){
-        const x=X+d*(92+spread)-395*(1-ease(0,50));
-        const y=147+sin(t*.2)*4;
-        prop(10,x,y,76);
-        if(t>45&&t<185)for(const side of [-1,1])line(x,y+24,X+side*47+d*spread,360-lift+d*(76+spread),"#c1cbd9",3);
+      const lift=97*ease(46,114),y=360-lift;
+      const rise=ease(0,52),exit=ease(158,211),x=214+78*rise-437*exit;
+      const altitude=61+72*rise+124*exit;
+      if(t<211)FlightArt.fly({x,y:altitude,dir:1},0);
+      if(t>=64&&t<103){
+        const u=ease(64,78),sx=x+53,sy=467-altitude;
+        for(let j=0;j<44;j++){
+          const r=j/44*u,h=6+22*r;
+          rect(sx+(X-sx)*r,sy+(y-sy)*r+sin(j*3+t*.51)*h*.6,h,h,j%3?"#ff8b16":"#fff489");
+        }
       }
-      if(t<128)foe(X,Y-lift,t>46);else split(149,lift);break;}
+      for(const d of [-1,1]){
+        const dx=X+d*(105+94*ease(149,184))-395*(1-ease(0,50));
+        const dy=131+sin(t*.2)*4-189*ease(164,198);
+        prop(10,dx,dy,76);
+        if(t>45&&t<160){
+          const stretch=ease(81,121),pull=ease(149,184);
+          for(const side of [-1,1]){
+            const reach=d<0?44+65*stretch:32+39*stretch;
+            line(dx,dy+24,X+side*reach+d*124*pull,y+(d<0?-56:99)+d*44*pull,"#c1cbd9",3);
+          }
+        }
+      }
+      if(t<78)foe(X,Y-lift,t>46);
+      else if(t<149){
+        const peel=ease(78,119);
+        stamp(Knockout.ritual(t<94?4:t<111?5:t<133?6:7),X,y,220);
+        if(peel<1){
+          // A moving burn front replaces the actual opponent from the head down.
+          c.save();c.beginPath();c.rect(X-160,y-110+220*peel,320,220*(1-peel));c.clip();
+          foe(X,Y-lift,true);c.restore();
+          fire(X,y-78+220*peel,75,t);
+        }
+      }else{
+        const spread=ease(149,184),fall=ease(177,211);
+        for(const d of [-1,1]){
+          const upper=d<0,h=upper?119:101;
+          const start=y+(upper?-50:60)+d*44*spread;
+          const angle=upper?-1.35:.93;
+          stamp(Knockout.ritual((upper?8:10)+(spread>.55?1:0)),X+d*124*spread,
+            start+(389-start)*fall,h,1,angle*spread);
+        }
+        scatter(X,y, t-149,"#fee5ac",51);
+      }
+      break;}
     case 21:{
       const jump=part(46,149),x=115+155*ease(0,46)+700*jump;
       hole(100);

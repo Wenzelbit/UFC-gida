@@ -278,9 +278,7 @@ const Cast = (() => {
     }
     // Defeat, hit-stun and guard pose rules mirror the ordinary sprite path.
     c.save();
-    if (fallen && !s) {
-      c.translate(0,-38); c.rotate(-Math.PI/2); c.translate(0,100);
-    } else if (p.stun && !p.guard && !s) c.rotate(-.11);
+    if (p.stun && !p.guard && !s) c.rotate(-.11);
     const result=drawRig(p,i,s,victory);
     c.restore();
     return result;

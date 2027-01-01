@@ -1471,7 +1471,7 @@ const Fight = (() => {
     [[16,"pray"],[86,"fire"],[143,"fire"]],
     [[28,"spray"],[76,"fire"],[114,"cut"]],
     [[61,"bite"],[99,"bite"],[121,"hungry"]],
-    [[1,"rotor"],[94,"pull"],[149,"burst"]],
+    [[1,"rotor"],[74,"fire"],[94,"pull"],[149,"burst"]],
     [[47,"run"],[100,"cut"]],
     [[74,"pull"],[105,"pull"],[141,"cut"]],
     [[32,"type"],[91,"hit"],[135,"burst"]],

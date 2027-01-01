@@ -543,7 +543,7 @@ function loadFighterArt(cards,combat,moves,vehicle,grab,kwon,steps) {
     box.getContext("2d").drawImage(low,0,box.height-low.height);
     return box;
   }
-  sprites[19]=[...basic.slice(0,4),lowKick(extra[0]),...extra.slice(1,5)];
+  sprites[19]=[...[4,5,6,7].map(Knockout.lav),lowKick(Knockout.ritual(12)),Knockout.lav(4),Knockout.ritual(13),extra[3],Knockout.lav(4)];
   sprites[20]=[...basic.slice(4),lowKick(extra[5]),extra[6]];
   FlightArt.load(vehicle,grab,extra[7]);
   const k=splitSheet(kwon,[[0,414,830,1247],[0,401,800,1261]]);
@@ -551,7 +551,7 @@ function loadFighterArt(cards,combat,moves,vehicle,grab,kwon,steps) {
   for(const [row,id] of [19,20,5].entries())walkFrame.setPoses(id,stride.slice(row*4,row*4+4));
   return new Map([
     [5,{head:k[0],bust:k[1],frames:[...k.slice(2,6),lowKick(k[6]),k[7],k[8]]}],
-    [19,{head:portraits[0],bust:portraits[2]}],
+    [19,{head:Knockout.lav(0),bust:Knockout.lav(1)}],
     [20,{head:portraits[1],bust:portraits[3]}]
   ]);
 }
@@ -657,12 +657,13 @@ function cycle(d) {
     );
 }
 let doneSheets=0;
-Promise.all([...cinemaSheets,...arrivalSheets,finalAtlas,...newTakes,...impactSheets,...retreatSheets,finisherArt,...portraits, ...team, ride, artRoster, specialSheet,priestSheet,kuzinSheet,pazSheet,duoHeads,valyanikovSheet,makarovSheet,cowSheet,m5Sheet,duoCards,duoCombat,duoMoves,vehicleSheet,grabSheet,kwonSheet,stepSheet,...officeSheets,...motionArt,...actionSheets].map(async(src,i,all)=>{
-  const sheet=await prepare(src,i===3||i===4);
+Promise.all([...cinemaSheets,...knockoutSheets,...arrivalSheets,finalAtlas,...newTakes,...impactSheets,...retreatSheets,finisherArt,...portraits, ...team, ride, artRoster, specialSheet,priestSheet,kuzinSheet,pazSheet,duoHeads,valyanikovSheet,makarovSheet,cowSheet,m5Sheet,duoCards,duoCombat,duoMoves,vehicleSheet,grabSheet,kwonSheet,stepSheet,...officeSheets,...motionArt,...actionSheets].map(async(src,i,all)=>{
+  const sheet=await prepare(src,i===3||i===4||src===knockoutSheets[4]);
   $("#loading progress").value=.93*(++doneSheets/all.length);
   return sheet;
 })).then((images) => {
   Cinema.load(...images.splice(0,cinemaSheets.length));
+  Knockout.load(...images.splice(0,knockoutSheets.length));
   Arrivals.load(...images.splice(0,arrivalSheets.length));
   Finale.load(...images.splice(0,3));
   for(const sheet of images.splice(0,impactSheets.length)){
@@ -691,6 +692,8 @@ Promise.all([...cinemaSheets,...arrivalSheets,finalAtlas,...newTakes,...impactSh
   roster(images.slice(17),images.at(-1),athlete,cards);
   impact.splice(17,0,priest[5],kuzin[7]);
   walkFrame.load(steps);
+  impact[19]=Knockout.ritual(14);
+  walkFrame.setPoses(19,[8,9,10,11].map(Knockout.lav));
   const atlas = images.at(-2);
   for (let j = 0; j < 4; j++)
     extras.push(cut(atlas, (j % 2) * 627, Math.floor(j / 2) * 627, 627, 627));
@@ -1037,6 +1040,7 @@ function dazed(p){
 }
 function fighter(p,i) {
   if(g.dizzy && i!==g.winner)return dazed(p);
+  if(Knockout.draw(p,i))return;
   if(p.effects.flight)return FlightArt.fly(p,i);
   if(p.id===19 && Lav.draw(p,i))return;
 
@@ -1218,11 +1222,7 @@ function spriteBody(p, i) {
     c.restore();
     return;
   }
-  if (fallen) {
-    c.translate(0, -38);
-    c.rotate(-Math.PI / 2);
-    c.translate(0, 100);
-  } else if (p.stun && !p.guard) c.rotate(-0.16);
+  if (p.stun && !p.guard) c.rotate(-0.16);
   else if (running) c.translate(0, [-31, 0, 0, -28][phase]);
   else if (p.walk && !p.y)
     c.translate(0, -Math.abs(Math.sin(g.tick * 0.33)) * 7);
