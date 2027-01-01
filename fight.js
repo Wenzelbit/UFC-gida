@@ -34,7 +34,7 @@ const Fight = (() => {
       id, x:i ? 701 : 259, y:0, dx:0, dy:0, dir:i ? -1 : 1,
       tea:0,prayer:0,judgment:0,bolt:0,censer:false,poison:0,buff:"",buffTime:0,scent:-1,
       blue:0,wounded:-100,buffer:0,fragrance:0,dealt:saved?.[i].dealt??0,hp:B.roster[id].hp,maxHP:B.roster[id].hp, horse:0, small:false, big:0, stretch:0, flash:0, roar:0,
-      energy:S.maxEnergy, cooldown:0, stride:0, footwork:0, stun:0, attack:"", age:0, hit:false,
+      energy:S.maxEnergy, upperReady:0, cooldown:0, stride:0, footwork:0, stun:0, attack:"", age:0, hit:false,
       guard:false, duck:false, walk:0, prev:0, combo:0, chain:0, commands:[], jumpBuffer:0,
       edges:[],inputs:[],physical:0,guardAt:-100,kickAt:-100,precise:-100,perfectAt:-100,
       fly:0,flyUsed:false,lock:0,pushOff:0,pushLock:0,broken:false,control:0,series:null,
@@ -61,6 +61,10 @@ const Fight = (() => {
   function bot(g, brain, level) {
     const [enemy,p]=g.players;
     if (g.dizzy && g.winner===1) return ({160:8,144:16,128:2048})[g.end]||0;
+    if(g.scene?.kind==="vorotynsk" && g.scene.owner===1 && !g.scene.finish){
+      if(close(p,enemy)>110)return p.dir===1?2:1;
+      return g.scene.age%44===0?32:0;
+    }
     if(g.scene?.kind==="tv" && g.scene.owner===1)return g.scene.age%9===0?16:0;
     if (g.intro || g.end || g.scene || p.effects.hide) return 0;
     if(p.effects.check)return p.x<enemy.x?1:2;
@@ -145,6 +149,7 @@ const Fight = (() => {
     if (p.bolt) p.bolt--;
     if (p.judgment) p.judgment--;
     if (p.buffTime && !--p.buffTime) p.buff="";
+    if(p.id===18 && p.buff==="power" && p.buffTime===5*hz-31)emit(g,"steel",i);
     if(p.id===18 && ++p.fragrance===10*hz){
       p.fragrance=0;
       p.scent=rnd(g,B.scents.length);
@@ -436,15 +441,41 @@ const Fight = (() => {
       case 17:
         p.prayer=hz; p.judgment=3*hz; p.walk=p.commands.length=p.jumpBuffer=0; p.duck=p.guard=false; break;
       case 18:
-        g.scene={kind:"vorotynsk",owner:i,age:0,duration:2*hz+5*hz};
+        g.scene={kind:"vorotynsk",owner:i,age:0,duration:7*hz,bonus:0,step:0,prev:0};
         g.shots=[];g.cars=[];g.fx=null;
         if(q.guard)breakGuard(g,1-i);
         for(const v of g.players){
           forget(v);cancelMotion(v);v.attack="";v.y=v.dy=v.dx=v.walk=0;v.guard=false;
         }
-        p.x=i?635:325;q.x=i?470:490;p.dir=i?-1:1;q.dir=-p.dir;
+        p.x=i?642:318;q.x=i?442:518;p.dir=i?-1:1;q.dir=-p.dir;
         break;
       case 16:apply(p,"burst");emit(g,"burst",i);break;
+    }
+  }
+  // The target stays buried. Only the owner can walk and strike during the five-second assault.
+  function stormControl(s,p,q,keys,hurt){
+    const press=keys & ~s.prev;
+    s.prev=keys;
+    if(s.swing && s.age-s.swing.start>=s.swing.duration)s.swing=null;
+    const button=press&240;
+    if(button && !s.swing){
+      const leg=!!(button&192),heavy=!!(button&32);
+      s.swing={start:s.age,attack:button&128?"low":leg?"kick":heavy?"body":"jab",
+        duration:leg?32:heavy?36:22,windup:leg?10:heavy?12:6,reach:leg?168:heavy?150:136};
+    }
+    s.walk=0;
+    if(s.swing){
+      const m=s.swing;
+      if(s.age-m.start===m.windup && close(p,q)<=m.reach){
+        s.contact=s.age;
+        const damage=Math.min(m.attack==="body"?2:1,S.stormBonus-s.bonus);
+        s.bonus+=damage;
+        hurt(m.attack,damage,m.attack==="low"?46:117);
+      }
+    }else{
+      const dx=((keys&2?1:0)-(keys&1?1:0))*4;
+      const next=inside(q.x-p.dir*Math.max(92,(q.x-p.x-dx)*p.dir));
+      s.walk=next-p.x;s.step+=s.walk*p.dir;p.x=next;
     }
   }
   function sequence(g,raw) {
@@ -483,12 +514,16 @@ const Fight = (() => {
         }
         return;
       }
-      const meteor=t===120||t===300;
-      const damage=t===-36?6:meteor?5:t>=0 && t<5*hz && t%36===0?1:0;
-      if(damage){
-        loseHP(p,q,Math.min(damage,Math.max(0,q.hp+q.horse-1)));
-        emit(g,"hit",i,{attack:meteor?"meteor":"kick",damage,x:q.x,y:80,blocked:false});
-      }
+      const hurt=(attack,amount,y)=>{
+        const damage=Math.min(amount,Math.max(0,q.hp+q.horse-1));
+        if(!damage)return;
+        loseHP(p,q,damage);
+        emit(g,"hit",i,{attack,damage,x:q.x,y,blocked:false,target:1-i});
+      };
+      if(s.age===S.stormImpact)hurt("slam",6,202);
+      if(t===120||t===300)hurt("meteor",5,80);
+      if(t>=0 && t<5*hz && t%90===0)hurt("kick",1,80);
+      if(t>=0 && t<5*hz)stormControl(s,p,q,raw[i],hurt);
       if(t>=5*hz){
         if(q.hp<30){s.finish=s.age;emit(g,"perfume",i);}
         else g.scene=null;
@@ -658,6 +693,9 @@ const Fight = (() => {
       if(close(p,q)>moves[name][3]+(name==="body"?16:0)){p.inputs.shift();return;}
       auto=true;
     }
+    if(name==="upper" && g.clock<p.upperReady){
+      p.inputs.shift();explain(g,p,name,"Перезарядка");return;
+    }
     let route=windows(p)[name];
     if(p.series?.route&&route&&p.airStage)route=[3,12];
     if(from && !path) {
@@ -706,6 +744,7 @@ const Fight = (() => {
         if(signature)emit(g,signature,i);
       }
     }
+    if(name==="upper")p.upperReady=g.clock+S.upperCooldown;
     record(g,i,command);
     p.repeatedJab=from==="jab" && name==="jab";
     const toward=p.dir===1?2:1;

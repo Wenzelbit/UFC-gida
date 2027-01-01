@@ -116,3 +116,17 @@ test("light punch stays a jab even with down held on either side",()=>{
     }
   }
 });
+
+test("upper has its own cooldown even after a whiff or a block",()=>{
+  for(const d of [105,420])for(const guard of [0,256]){
+    const g=match(d),p=g.players[0];
+    const run=k=>F.step(g,[k,guard]);
+    run(40);
+    assert.equal(p.upperReady,1+B.stats.upperCooldown);
+    while(g.clock<44)run(0);
+    run(40);assert.equal(p.attack,"");
+    run(0);run(16);assert.equal(p.attack,"jab");
+    while(g.clock<p.upperReady-1)run(0);
+    run(40);assert.equal(p.attack,"upper");
+  }
+});

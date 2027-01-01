@@ -617,15 +617,15 @@ test("Макаров loses five percent only for a quick repeated strike",()=>{
   assert.equal(pair(1,LIGHT,25),2);
 });
 
-test("Воротынск снимает 26 HP, добивание строго ниже 30, урон переходит между раундами",()=>{
-  for(const hp of [56,55]){
+test("Воротынск без ручных ударов снимает 20 HP, добивание строго ниже 30, урон переходит между раундами",()=>{
+  for(const hp of [50,49]){
     const g=match(18,0),[p,q]=g.players;
     q.hp=hp;
     tick(g,1,R,BLOCK);
     tick(g,7*F.hz,0,LIGHT|JUMP);
-    assert.equal(q.hp,hp-26);
-    assert.equal(p.dealt,26);
-    if(hp===56){assert.equal(g.scene,null);continue;}
+    assert.equal(q.hp,hp-20);
+    assert.equal(p.dealt,20);
+    if(hp===50){assert.equal(g.scene,null);continue;}
     assert.ok(g.scene.finish);
     tick(g,58);
     assert.ok(g.ash);
@@ -678,4 +678,22 @@ test("Notebook rejects the fourth identical attack and expires",()=>{
   assert.equal(q.banned,"jab");
   tick(g,1,0,LIGHT);assert.equal(q.attack,"");
   tick(g,4*F.hz);tick(g,1,0,LIGHT);assert.equal(q.attack,"jab");
+});
+
+test("Воротынск — удар сверху, дистанция, управление с двух сторон и предел 26 HP",()=>{
+  for(const seat of [0,1]){
+    const g=seat?match(0,18):match(18,0),p=g.players[seat],q=g.players[1-seat];
+    const play=(n,k=0)=>seat?tick(g,n,LIGHT|RIGHT,k):tick(g,n,k,LIGHT|RIGHT);
+    play(1,R);
+    const x=p.x,y=q.x;
+    play(S.stormImpact-1);assert.equal(p.dealt,0);
+    play(1);assert.equal(p.dealt,6);
+    play(2*F.hz-S.stormImpact+1,HEAVY);
+    play(37);assert.equal(g.scene.bonus,0);
+    play(30,seat?LEFT:RIGHT);assert.ok(Math.abs(p.x-y)<Math.abs(x-y));
+    play(1,HEAVY);play(36);assert.equal(g.scene.bonus,2);
+    play(1,LIGHT);play(24);assert.equal(g.scene.bonus,3);
+    while(g.scene)play(1,g.tick%2?64:0);
+    assert.equal(q.x,y);assert.equal(p.dealt,26);assert.equal(q.hp,q.maxHP-26);
+  }
 });

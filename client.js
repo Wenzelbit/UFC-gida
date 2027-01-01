@@ -659,7 +659,7 @@ function cycle(d) {
     );
 }
 let doneSheets=0;
-Promise.all([...cinemaSheets,...upperSheets,...knockoutSheets,...heavenSheets,...arrivalSheets,finalAtlas,...newTakes,...impactSheets,...retreatSheets,finisherArt,...portraits, ...team, ride, artRoster, specialSheet,priestSheet,kuzinSheet,pazSheet,duoHeads,valyanikovSheet,makarovSheet,cowSheet,m5Sheet,duoCards,duoCombat,duoMoves,vehicleSheet,grabSheet,kwonSheet,stepSheet,...officeSheets,...motionArt,...actionSheets].map(async(src,i,all)=>{
+Promise.all([...cinemaSheets,...upperSheets,...knockoutSheets,...heavenSheets,...arrivalSheets,finalAtlas,...newTakes,...impactSheets,...retreatSheets,finisherArt,...portraits, ...team, ride, artRoster, specialSheet,priestSheet,kuzinSheet,pazSheet,duoHeads,valyanikovSheet,makarovSheet,cowSheet,m5Sheet,duoCards,duoCombat,duoMoves,vehicleSheet,grabSheet,kwonSheet,stepSheet,...officeSheets,hammerSheet,auxSteelSheet,steelSheet,...motionArt,...actionSheets].map(async(src,i,all)=>{
   const sheet=await prepare(src,i===3||i===4||src===knockoutSheets[4]||src===heavenSheets[0]);
   $("#loading progress").value=.93*(++doneSheets/all.length);
   return sheet;
@@ -676,7 +676,7 @@ Promise.all([...cinemaSheets,...upperSheets,...knockoutSheets,...heavenSheets,..
   walkFrame.retreat(images.splice(0,retreatSheets.length));
   Crew.finisherSheet(images.shift());
   actions.push(...images.splice(-actionSheets.length).map((sheet,i)=>splitSheet(sheet,layouts[i])));
-  const steps=images.splice(-motionArt.length);Storm.load(steps.shift());
+  const steps=images.splice(-motionArt.length);Storm.load(steps.shift(),images.pop(),images.pop(),images.pop());
   const office=images.splice(-officeSheets.length);
   const cards=loadFighterArt(...images.splice(-7));
   Crew.load(office,cards);
@@ -1064,7 +1064,7 @@ function fighter(p,i) {
   c.save();
   Cast.before(p,i);
   c.restore();
-  spriteBody(p,i);
+  if(!Storm.passive(p,i))spriteBody(p,i);
   c.save();
   Cast.after(p,i);
   c.restore();
@@ -1459,6 +1459,7 @@ function hud() {
     if(p.tea)buffs.push("ЧАЙ + "+Math.ceil(p.tea/Fight.hz)+" С");
     if(p.censer)buffs.push("КАДИЛО +5");
     if(p.poison)buffs.push("ДУХИ −2 • "+Math.ceil(p.poison/Fight.hz)+" С");
+    if(g.clock<p.upperReady)buffs.push("АППЕРКОТ "+(Math.ceil((p.upperReady-g.clock)*10/ Fight.hz)/10).toFixed(1)+" с");
     if(g.clock<p.tiredUntil)buffs.push("УСТАЛОСТЬ "+((p.tiredUntil-g.clock)/Fight.hz).toFixed(1));
     if(p.loan) buffs.push("ДОЛГ "+p.loan.debt+" HP   +"+p.loan.rate+"%   ×"+p.loan.remaining);
     if(p.smoking) buffs.push("ПЕРЕКУР +HP");

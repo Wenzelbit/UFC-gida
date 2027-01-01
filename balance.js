@@ -23,7 +23,7 @@ const Balance = (() => {
     "Дезориентация", "Ромчик, разнеси их!", "Буду через 5 минут", "Мини", "Шесть струй",
     "Ипотека", "Крик", "Фишкомёт","Молитва","Воротынск","Вовчики","Дрон-глайдер","Молочная рука","Бита ярости","Многоточие","Великий вдох","Пульт управления"];
   const scents = [
-    {name:"Том Форд Табак Ваниль",buff:"Сила ×2",key:"power"},
+    {name:"Том Форд Табак Ваниль",buff:"Терминатор • Сила ×2",key:"power"},
     {name:"Диор Саваж",buff:"Скорость ×1,6",key:"speed"},
     {name:"Жан Поль Готье Ле Маль",buff:"Бесконечная энергия",key:"energy"},
     {name:"Крид Авентус",buff:"Невидимость",key:"ghost"},
@@ -31,7 +31,7 @@ const Balance = (() => {
     { name: "Шумух", buff: "Невидимость", key: "ghost" },
     {
       name: "Клайв Кристиан № 1 Империал Маджести",
-      buff: "Сила ×2",
+      buff: "Терминатор • Сила ×2",
       key: "power",
     },
     {
@@ -147,6 +147,7 @@ const Balance = (() => {
   // Side-view sprite is 648 × 258. Both legs use the right bumper as x.
   const car = Object.freeze({width:448,height:178,ground:470,tail:56,hood:108});
   const stats = {
+    upperCooldown:Math.round(1.5*hz),stormBonus:6,stormImpact:108,
     left:66,right:894,chaseCost:18,sparkHP:30,rollTime:5*hz, swarmTime:10*hz, rollSpeed:10, rollDamage:12, miniDamage:0.65, miniExposure:.55,
     introTicks:155, fightTicks:35,
     cowHeight:190,
