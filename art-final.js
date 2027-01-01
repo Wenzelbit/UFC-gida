@@ -47,11 +47,17 @@ const Finale=(()=>{
     }
   }
   function fire(x,y,h,t){
-    for(let j=0;j<30;j++){
-      const u=(j*31+t*3)%100/100;
-      const s=round((1-u)*23+4);
-      rect(round(x+sin(j*73+u)*42*(1-u*.58)),round(y-u*h),s,s*1.7,
-        u>.68?"#ff3e10":u>.29?"#ff9212":"#fff679");
+    // Stepped tongues share a solid core at ignition, breaking into sparks at the tips.
+    const phase=Math.floor(t/3);
+    for(let j=-15;j<=15;j++){
+      const n=1-Math.abs(j/16)**3;
+      const peak=h*n*(.82+.13*sin(phase*.6+j*.94)+.05*cos(j*4-phase));
+      for(let k=0;k<peak;k+=8){
+        const u=k/peak,wind=round(2*u*sin(phase*.5+k*.07+j*.21));
+        const glow=u+.18*(1-n)+.06*sin(j+phase+k*.04);
+        rect(x+8*(j+wind),y-k-8,9,9,glow>.88?"#b21e10":glow>.66?"#fc4811":glow>.41?"#ff9514":glow>.2?"#ffdf45":"#fff7b2");
+      }
+      if(peak>38&&j%2)rect(x+j*8,y-peak-12-(phase*7+j*3)%29,6,9,"#ffa229");
     }
   }
   function draw(){
@@ -80,7 +86,7 @@ const Finale=(()=>{
     const hero=(x=300,n=0,y=Y,h=220,a=0,w=1)=>stamp(f[n],x,y-h/2,h,1,a,w);
     const foe=(x=X,y=Y,hurt=false,a=0,w=1)=>stamp(hurt?victim:q[0],x,y-110,220,-1,a,w);
     const step=(x,dir=1)=>stamp(walkFrame({id,walk:dir,dir,gait:t%20/20}).frame,x,Y-110,220,dir);
-    const say=(s,x=480,y=193)=>label(s,x,y,29,"#ffdf95");
+    const say=(s,x=480,y=193)=>t<216&&label(s,x,y,29,"#ffdf95");
     // Split the actual opponent cel in source coordinates. Each piece keeps its scale.
     function piece(top,bottom,dx=0,dy=0,a=0,img=victim){
       if(bottom<=top)return;
@@ -126,11 +132,15 @@ const Finale=(()=>{
       scatter(X,y,k);
     }
     function burn(at,hell=false){
-      const u=ease(at,at+70),drop=hell?235*ease(at+65,at+121):0;
+      const drop=hell?235*ease(at+65,at+121):0;
       c.save();c.beginPath();c.rect(0,0,960,Y);c.clip();
-      prop(4,X,360+drop,220);
-      if(u<1)piece(0,1-u,0,drop);
-      if(t<at+125)fire(X,Y,260*Math.sin(PI*part(at,at+125)),t);
+      const blaze=ease(at,at+13)*(1-ease(at+42,at+114));
+      if(t<at+24)foe(X,Y,true);
+      else prop(4,X,360+drop,220);
+      if(blaze>0){
+        if(t>=at+13&&t<at+42)rect(X-107,Y-232,214,232,"#ffbe22");
+        fire(X,Y,378*blaze,t);
+      }
       c.restore();
     }
     function hole(at){
@@ -141,6 +151,7 @@ const Finale=(()=>{
     switch(id){
     case 0:{
       hero(293,t<160&&t%14<6?1:0);
+      if(t<216){
       rect(311,387,163,10,"#462b36");rect(382,397,10,72,"#302037");
       prop(0,393,347,81);
       rect(198,88,564,133,"#040e12f5");rect(198,88,564,4,"#42ffad");
@@ -151,6 +162,7 @@ const Finale=(()=>{
         scatter(X,411-j*67,age);
         if(age>=0&&age<20)scatter(X,411-j*67,age,"#55ffb0",32);
       });
+      }
       if(t<61)foe();else if(t<153)piece(0,t<107?.57:.22,0,0,0,q[0]);
       break;}
     case 1:{
@@ -185,7 +197,12 @@ const Finale=(()=>{
       if(!count)foe();else if(count<bites.length)piece(count/bites.length,1);
       for(const b of bites)scatter(X,286+bites.indexOf(b)*82,t-b);
       if(dog)stamp(actions[2][Math.floor(t/7)%3],x,408-119*(1-ease(54,141))-20*Math.abs(sin(t*.17)),125);
-      else{hero(x-15,0,Y,220,.08*sin(t*.2),1+count*.31);if(t>120&&t<222)say("ХОЧУ ЕЩЁ!")}
+      else if(t<32)step(x);
+      else{
+        const frame=t<61?0:t<83?1:t<99?0:t<115?1:t<149?2:3;
+        stamp(Cinema.final(frame),x-30,360+3*sin(t*.28),220);
+        if(t>120&&t<207)say("ХОЧУ ЕЩЁ!");
+      }
       break;}
     case 4:
       hero();prop(11,477,153+sin(t*.08)*7,118);
@@ -217,10 +234,10 @@ const Finale=(()=>{
       const kick=id===10,at=kick?97:141,a=part(at,at+69);
       const x=300+202*ease(20,at-8);
       if(t<at-8)step(x);else hero(x,kick&&t<119?2:!kick&&t<at?1:0,Y,220);
-      if(t<at&&kick)foe();
+      if(t<at)foe();
       else{
         piece(.22,1,0,0,0,q[0]);
-        piece(0,.22,a*(kick?267:107),Math.min(178,585*a*a-394*a),a*9+(kick?0:PI*4*ease(68,141)),q[0]);
+        piece(0,.22,a*(kick?267:107),Math.min(178,585*a*a-394*a),a*9+(kick?0:PI*4*ease(at,at+45)),q[0]);
         scatter(X,294,t-at);
       }break;}
     case 11:{
@@ -234,8 +251,11 @@ const Finale=(()=>{
       if(t<142)foe(X,Y,t>=94,sin(t)*.05,1+ease(95,142)*.37);else burst(142);
       if(t>141)hero(X,0,Y-126*sin(PI*part(142,195)),56+164*ease(153,196));break;}
     case 13:
-      hero(290);prop(3,395,363,113);
-      if(t>44&&t<152)for(let k=0;k<6;k++)line(421,326+k*6,X,300+k*20,"#fffbea",4);
+      stamp(Cinema.cast(t<16?4:t<30?5:t<45||t>151?6:7),335,360,220);
+      if(t>44&&t<152)for(let k=0;k<54;k++){
+        const a=k/54;
+        rect(382+224*a,349-68*sin(a*PI)+11*a+4*sin(k+t*.29),8,13+4*sin(t*.4+k),"#fffbea");
+      }
       if(t<152){foe(X,Y,t>44,0,1+.63*ease(56,152));if(t>97)scatter(X,306,t-97,"#fffcec",51)}
       else {burst(152,"#fff");scatter(X,384,t-152,"#fff",98,1.65)}break;
     case 14:{
@@ -259,10 +279,10 @@ const Finale=(()=>{
       if(t<86)foe();else burn(86,true);break;
     case 18:{
       const u=part(78,114),x=402+223*u+347*part(114,164);
-      if(t<77)stamp(kuzin[4],300,360,220);else hero(308,t<102?2:0);
-      if(t>27&&t<75)scatter(387,320,t-27,"#fad590",38,.6);
+      if(t<90)stamp(Cinema.cast(t<27?8:t<62?9:t<75?10:11),305,360,220);else hero(308);
+      if(t>27&&t<75)scatter(348,314,t-27,"#fad590",38,.6);
       hole(114);if(t>=75&&t<159)prop(7,x-24,364-21*u,90,-1);
-      prop(8,x,364-21*u,60,1,t*.16);break;}
+      if(t>=90)prop(8,x,364-21*u,60,1,t*.16);break;}
     case 20:{
       stamp(poses[t<38?3:t<149?4:5],250,360,220);const spread=92*ease(149,194),lift=97*ease(46,114);
       for(const d of [-1,1]){
@@ -273,21 +293,45 @@ const Finale=(()=>{
       }
       if(t<128)foe(X,Y-lift,t>46);else split(149,lift);break;}
     case 21:{
-      const x=285+543*ease(48,154);
-      hole(100);hero(x,0,Y,220,1.18*sin(PI*part(40,157)));break;}
+      const jump=part(46,149),x=115+155*ease(0,46)+700*jump;
+      hole(100);
+      const n=t<46?4:t<59?5:t<86?7:6;
+      const h=[186,164,72,129][n-4];
+      stamp(Cinema.final(n),x,Y-h/2-99*sin(PI*jump),h,1,2*PI*ease(59,86));
+      break;}
     case 23:{
-      hero();const drop=ease(36,91);
-      if(t<91)foe();else if(t<135)foe(X,Y,true);
-      if(t<91)stamp(walkFrame({id:25,walk:1,dir:1,gait:t%25/25}).frame,898-151*drop,360,220,-1);
-      if(t<135)prop(12,X,-147+510*drop,286);
-      else{burst(135);prop(12,X+210*ease(135,197),414-218*sin(PI*part(135,197)),105,1,t*.12)}
-      if(t>49&&t<194)say("ЗАКАЗ ОТМЕНЁН • ВЕРНУТЬ ОТПРАВИТЕЛЮ",480,142);break;}
+      const pull=ease(21,73),kick=part(91,126);
+      if(t<73){
+        c.save();c.beginPath();c.rect(0,0,960,433);c.clip();
+        stamp(victim,X-105*pull,348+181*pull-78*sin(pull*PI),220,-1,-pull*.34);
+        c.restore();
+      }
+      if(t<91)stamp(Cinema.final(t<73?8:9),464,365,210);
+      else if(t<126){
+        const img=Cinema.final(10),w=220*img.width/img.height;
+        // The airborne bag separates from the boot after contact.
+        const layer=(start,end,x,y,angle)=>{
+          c.save();c.translate(x,y);c.rotate(angle);
+          c.drawImage(img,img.width*start,0,img.width*(end-start),img.height,
+            -w*(end-start)/2,-110,w*(end-start),220);
+          c.restore();
+        };
+        layer(0,.63,456,360,0);
+        layer(.63,1,456+w/2+131*kick,360-128*sin(PI*kick),kick*PI*2);
+      }else{
+        stamp(Cinema.final(11),539+190*(1-ease(126,138)),360,220,1,.08*sin(t*.3));
+        for(let j=0;j<6;j++){
+          const a=part(135+j*5,175+j*5);
+          if(a>0)piece(j/6,(j+1)/6,-23+a*(j-2)*52,90-j*36+119*a*a,-a*(2+j));
+        }
+        scatter(600,343,t-135);
+      }
+      break;}
     case 24:{
-      const u=ease(38,116);
-      hero(343);
-      if(t<116)stamp(victim,X-228*u,360-62*u,220*(1-u),-1,u*7);
-      if(t>=145)bones(145,475);
-      else if(t>38)for(let j=0;j<6;j++)line(385,296,530+(j*34-t*4)%125,289+j*19,"#ece4da8c",3);
+      const u=ease(38,116),n=Math.min(3,Math.floor(4*ease(12,75)*(1-ease(140,184))));
+      stamp(Cinema.final(12+n),343+[0,18,49,92][n],360,220);
+      if(t<116)stamp(victim,X-72*u,360-62*u,220*(1-u),-1,u*7);
+      if(t>=145)bones(145,528);
       break;}
     case 25:
       stamp(poses[t<62?9:t<142?10:11],350,360,220);
@@ -309,7 +353,7 @@ const Finale=(()=>{
       ink.addColorStop(0,"#fff4c2");ink.addColorStop(.43,"#ff6841");ink.addColorStop(1,"#930017");
       c.translate(480,157);c.scale(1.45-.45*u,1.45-.45*u);
       c.shadowColor="#b6021b";c.shadowBlur=22;label("FATALITY",0,0,97,ink);
-      c.shadowBlur=0;label(Fight.names[id]+"   /   "+titles[id],0,46,24,"#ffdc9b");c.restore();
+      c.restore();
     }
   }
   return {load,draw,shell};

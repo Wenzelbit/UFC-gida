@@ -32,6 +32,14 @@ const Arrivals=(()=>{
     c.restore();
   }
   function scene({id,t,cue,seat}){
+    // Text anchors travel with the prop, glyphs always face the camera.
+    function readable(x,paint){
+      c.save();
+      if(seat){c.translate(2*x,0);c.scale(-1,1);}
+      paint();
+      c.restore();
+    }
+    const caption=(str,x,...args)=>readable(x,()=>label(str,x,...args));
     const u=(a,b)=>ease(t,a,b), beat=sin(t*.13),f=sprites[id],step=round(t/7)%4;
     const prop=(n,...args)=>stamp(objects[n],...args);
     const pose=(n,...args)=>stamp(poses[n],...args);
@@ -68,7 +76,7 @@ const Arrivals=(()=>{
       }
       case 4:{
         const y=156+10*beat,x=130+350*u(0,63);
-        haze(x,y,155,"#3ceaf5af");prop(12,x,y+44,100);label("AI",x,y+23,45,"#5effff");
+        haze(x,y,155,"#3ceaf5af");prop(12,x,y+44,100);caption("AI",x,y+23,45,"#5effff");
         for(let j=0;j<30;j++){
           const a=1-u(13+j*2,65+j*2),dx=a*230*sin(j*91),dy=-a*196;
           c.save();c.translate(dx,dy);c.beginPath();c.rect(345,240+j*8,280,8);c.clip();idle();c.restore();
@@ -77,8 +85,8 @@ const Arrivals=(()=>{
       }
       case 5:
         for(const d of [-1,1]){
-          c.save();c.filter=d===1?"sepia(1) brightness(.66)":"grayscale(1) brightness(.55)";
-          stamp(t<88&&step%2?poses[10]:f[0],470+d*(145+137*u(65,116)),430,188,-d);c.restore();
+          const n=t<88?[0,1,0,2,3,0][Math.floor(t/8+(d+1))%6]:0;
+          stamp(Cinema.face((d<0?8:12)+n),470+d*(145+137*u(65,116)),430,n===2?133:202,-d);
         }
         if(t<72)stamp(step%2?poses[10]:f[1],470,465,224);
         else turn(441,82);break;
@@ -106,9 +114,7 @@ const Arrivals=(()=>{
         if(t<81)pose(4,453,467,196);
         if(t>=81){
           const x=452+142*u(81,172);
-          if(t<172)walk(x);else idle(x);
-          c.save();c.translate(x+55,309+beat*4);c.rotate(.32);
-          rect(-6,-21,12,22,"#6bbc81");rect(-12,-2,24,49,"#246347");rect(-11,9,22,25,"#edcc92");c.restore();
+          stamp(Cinema.cast(t<172?[1,2,3,0][step]:0),x,470,220);
         }
         break;
       case 10:
@@ -153,7 +159,7 @@ const Arrivals=(()=>{
         break;
       }
       case 16:
-        FlightArt.trunk({age:Math.min(t+43,155),owner:seat},{id:4,x:369,y:0});
+        FlightArt.trunk({age:Math.min(t+43,155),owner:0},{id:4,x:369,y:0});
         break;
       case 17:{
         const a=u(16,123);haze(480,119,475,"#ffed91");
@@ -165,7 +171,7 @@ const Arrivals=(()=>{
       case 18:{
         const x=-416+809*(1-(1-unit(t/88))**3);
         const h=545*paz.height/paz.width;
-        stamp(paz,x,463,h);c.drawImage(route,x-203,485-h,220,30);
+        stamp(paz,x,463,h);readable(x-93,()=>c.drawImage(route,x-203,485-h,220,30));
         dust(t-76,389,456);dust(t-91,517,456);
         if(t>88)haze(518,339,230,"#fff5dc");
         if(t>111&&t<169)walk(476+76*u(111,169));else if(t>=169)idle(552);
@@ -192,27 +198,32 @@ const Arrivals=(()=>{
         crowd([17,2,11,15,16],410);
         if(t<67){
           stamp(beats[12],388,441,208);
-          for(let j=0;j<4;j++)label("♪",334+40*j,228-(t+j*19)%58,22,"#fff4be");
+          for(let j=0;j<4;j++)caption("♪",334+40*j,228-(t+j*19)%58,22,"#fff4be");
         }else if(t<143){
           const n=Math.min(3,Math.floor((t-67)/19));
           stamp(beats[12+n],388+113*u(67,143),441+29*u(67,143),221);
         }else if(t<190)walk(501+62*u(143,190));else idle(563);
         break;
       case 23:
-        stamp(Crew.courier(),80+316*u(0,99)-280*u(120,197),464,185,t<118?1:-1);
-        idle(533,470,t<118?-1:1);
-        rect(386+83*u(94,117),346,67,61,"#ffd042");label("…",421+83*u(94,117),375,29);
+        stamp(Cinema.courier(t,t>=88&&t<119),80+318*u(0,91)-460*u(120,197),464,185,t<120?1:-1);
+        if(t<115)idle(545,470,-1);
+        else stamp(Cinema.final(t<142?8:9),536,470,202,-1);
         break;
       case 24:{
         const a=u(46,156),x=129+675*u(-9,113);
-        prop(2,x,190,103);label("ХАБАРОВСК — КАЛУГА",x,128,16,"#ffe6ab");
+        prop(2,x,190,103);caption("ХАБАРОВСК — КАЛУГА",x,128,16,"#ffe6ab");
         if(t>=46&&t<156)pose(8,379+109*a+sin(t*.09)*23,129+337*a,252);
         else if(t>=156)idle();
         dust(t-155,480,456);break;
       }
       case 25:{
         const a=u(0,143),x=45+492*a,y=280+177*a+11*beat;
-        prop(13,x-103,530,360-207*a);prop(14,x,y+12,23,1,.12*beat);
+        for(let j=0;j<3;j++)prop(13,x-172-j*145,543,345-155*a+30*sin(j+t*.07));
+        for(let j=0;j<96;j++){
+          const r=(j*31+t*2)%97/97;
+          rect(x-30-265*r,y+21-124*sin(r*PI)*(j%6)/6+42*r,4+j%5,5,j%2?"#dcfcff":"#89ddff");
+        }
+        prop(14,x,y+12,23,1,.12*beat);
         stamp(f[0],x,y,215,1,.08*beat);
         dust(t-107,x,452);break;
       }
@@ -221,52 +232,54 @@ const Arrivals=(()=>{
   function draw(w,h){
     const shot=Balance.shotAt(g);
     if(!shot)return false;
-    const {t,id,seat,remaining,cue,duration,length}=shot;
+    const {t,id,seat,cue,duration,length}=shot;
     const left=(960-w)/2,top=(540-h)/2;
     const wash=col=>rect(left,top,w,h,col);
-    const reveal=ease(52-remaining,0,52);
+    const {arrival}=shot,stage=arrival>=0;
+    const reveal=ease(arrival,0,37);
     c.imageSmoothingEnabled=false;
     wash("#0e0913");
     c.save();
-    const push=ease(t,0,cue+45),z=remaining<=52?1+.24*(1-reveal):1.06+.23*push;
-    c.translate(480,350);c.scale(z,z);c.translate(-480, -350);
-    const bg=Crew.backdrop(g.arena);
-    if(bg.naturalWidth){
-      if(g.arena>=1&&g.arena<=3)c.drawImage(bg,left,top-(g.arena-1)*h,w,3*h);
-      else{
-        const fit=Math.max(w/bg.width,h/bg.height);
-        c.drawImage(bg,480-bg.width*fit/2,270-bg.height*fit/2,bg.width*fit,bg.height*fit);
+    const push=ease(t,0,cue+45);
+    if(stage){
+      const bg=Crew.backdrop(g.arena);
+      if(bg.naturalWidth){
+        if(g.arena>=1&&g.arena<=3)c.drawImage(bg,left,top-(g.arena-1)*h,w,3*h);
+        else{
+          const fit=Math.max(w/bg.width,h/bg.height);
+          c.drawImage(bg,480-bg.width*fit/2,270-bg.height*fit/2,bg.width*fit,bg.height*fit);
+        }
       }
-    }
-    drawScenery(c,g.arena,g.tick,id===6);
-    if(remaining<=52){
-      g.players.forEach(fighter);
+      drawScenery(c,g.arena,g.tick,g.ids.includes(6));
+      g.players.forEach((p,i)=>{
+        const age=arrival-(p.id===11?216:0);
+        if(age<0)return;
+        const d=i?-1:1,edge=i?960-left+69:left-69;
+        fighter({...p,x:edge+(p.x-edge)*ease(age,0,86),walk:age<86?d:0,gait:age%30/30},i);
+      });
       c.restore();c.globalAlpha=1-reveal;wash("#fff2c9");c.globalAlpha=1;
+      if(g.ids.includes(11)&&arrival<216)label("ЖДЁМ ОЛЕСЮ  •  "+Math.ceil((216-arrival)/72),480,120,31,"#ffdd9e");
     }else{
-      rect(-w,-h,3*w,3*h,"#16091d62");
-      haze(476,302,330,seat?"#67c6ff6a":"#ff944566");
-      scene(shot);
-      c.restore();
-      const close=ease(t,cue+13,cue+51)*(1-ease(t,length-51,length-15));
-      if(close>0&&id!==9){
-        const d=seat?-1:1;
-        c.save();c.translate(480,0);c.scale(d,1);
-        c.translate(-480+(1-close)*530,0);
-        const grad=c.createLinearGradient(497,0,944,0);
-        grad.addColorStop(0,"#09061000");grad.addColorStop(.52,"#100918d9");grad.addColorStop(1,"#04040c");
-        rect(497,0,w,540,grad);
-        c.beginPath();c.moveTo(736,0);c.lineTo(1300,0);c.lineTo(1300,540);c.lineTo(554,540);c.closePath();c.clip();
-        rect(550,0,850,540,seat?"#113556":"#55171a");
-        haze(785,194,249,"#ffbe6b91");
-        const size=436+26*ease(t,cue,length);
-        c.translate(846,286);c.scale(-1,1);
-        if(id===18){
-          const age=t-cue;
-          const face=beats[age<61?0:age<84?1:age<103?2:3];
-          stamp(face,0,211,408+15*ease(age,60,106));
-        }else c.drawImage(photos[id],-size/2,-size/2,size,size);
-        c.restore();
+      const d=seat?-1:1;
+      Cinema.stage(id,d*(1-2*push),w,h);
+      wash("#0d0a1a48");
+      if(seat){c.translate(960,0);c.scale(-1,1);}
+      const close=t>=cue+({15:39,18:22,20:22,21:18,22:65,23:60,24:38,25:34}[id]||0) && id!==9;
+      if(!close){
+        const zoom=1+.22*push;
+        c.translate(441-94*push,455);c.scale(zoom,zoom);c.translate(-480,-455);
+        scene(shot);
+      }else{
+        // Reverse angle across the opponent's near shoulder.
+        const age=t-cue,focus=ease(age,0,duration);
+        const expr=id===18&&age>46&&age<66?1:age>duration-36?3:age%31<12?2:0;
+        const face=id===18||id===20?Cinema.face((id===18?0:4)+expr):photos[id];
+        haze(269,211,301,"#ffb75970");
+        stamp(face,301+23*focus,554,436+37*focus);
+        c.filter="brightness(.35) blur(4px)";
+        stamp(sprites[g.ids[1-seat]][0],958-41*focus,1245,1160,-1);
       }
+      c.restore();
       const vignette=c.createLinearGradient(0,0,0,540);
       vignette.addColorStop(0,"#060414ac");vignette.addColorStop(.3,"#00000000");
       vignette.addColorStop(.68,"#00000000");vignette.addColorStop(.93,"#070410");
@@ -274,16 +287,16 @@ const Arrivals=(()=>{
       const friend=id===7&&t>=24&&t<265;
       const line=friend?Balance.lines[26]:t>=cue&&t<cue+duration+9?Balance.lines[id]:"";
       if(line)label(line,480,469,Math.min(27,1390/line.length),"#fff0d0");
-      if(id===11&&t>=length-216)label("ЖДЁМ ОЛЕСЮ  •  "+Math.ceil((length-t)/72),480,469,22,"#ffdd9e");
+
       const x=seat?889:71;
       label(Fight.names[id],x,105,33,"#ffdb98",seat?"right":"left");
       rect(seat?889-161*push:71,118,161*push,3,"#f98540");
       c.globalAlpha=1-ease(t,0,17);wash("#090613");c.globalAlpha=ease(t,length-16,length);
-      wash(remaining<75?"#fff2c9":"#090613");c.globalAlpha=1;
+      wash(seat===1?"#fff2c9":"#090613");c.globalAlpha=1;
     }
     const bar=round(42*(1-reveal));
     rect(left,top,w,bar-top,"#080610");rect(left,540-bar,w,bar-top,"#080610");
-    if(remaining>52)label("ПРОПУСТИТЬ  »",928,527,16,"#d4c6b5","right");
+    if(!stage)label("ПРОПУСТИТЬ  »",928,527,16,"#d4c6b5","right");
     return true;
   }
   return {draw,load,aim:()=>poses[7]};

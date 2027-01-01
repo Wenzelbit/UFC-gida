@@ -38,7 +38,7 @@ const Fight = (() => {
       guard:false, duck:false, walk:0, prev:0, combo:0, chain:0, commands:[], jumpBuffer:0,
       edges:[],inputs:[],physical:0,guardAt:-100,kickAt:-100,precise:-100,perfectAt:-100,
       fly:0,flyUsed:false,lock:0,pushOff:0,pushLock:0,broken:false,control:0,series:null,
-      strikeKey:0,pressure:0,pressureAt:-100,pressureKey:0,wind:0,windAt:-100,restUntil:0,tiredUntil:0,
+      lowCount:0,lowAt:-200,strikeKey:0,pressure:0,pressureAt:-100,pressureKey:0,wind:0,windAt:-100,restUntil:0,tiredUntil:0,
       gait:0, sprint:false, runTravel:0, rest:0,
       landing:0, follow:0, chase:0, airStage:0, spin:0, spiked:false,
       dashLeft:0,dashDir:0,tapDir:0,tapTicks:0,tapSide:0,attackId:0,contact:null,
@@ -1196,7 +1196,7 @@ const Fight = (() => {
       rapid,charged:angerBonus>0,angerBonus,launch:g.fx.heavy});
     return !blocked && !rapid && !pool;
   }
-  function pace(g,i,p) {
+  function pace(g,i,p,move) {
     if(p.id===6 && g.clock>=p.tiredUntil){
       p.wind=g.clock-p.windAt<=hz?p.wind+1:1;
       p.windAt=g.clock;
@@ -1204,12 +1204,18 @@ const Fight = (() => {
     }
     p.pressure=p.strikeKey===p.pressureKey && g.clock-p.pressureAt<=S.repeatGap?p.pressure+1:1;
     p.pressureAt=g.clock;p.pressureKey=p.strikeKey;
-    if(p.pressure<S.repeatCap)return;
+    // A knockdown can outlast the normal repeat window. Count both low inputs.
+    const low=move==="low"||move==="sweep";
+    p.lowCount=low?(g.clock-p.lowAt<=2*hz?p.lowCount+1:1):0;
+    if(low)p.lowAt=g.clock;
+    if(p.pressure<S.repeatCap && p.lowCount<S.repeatCap)return;
+    const recovery=low?hz:S.repeatRest;
+    p.lowCount=0;
     p.pressure=0;
     // Finish this blow. Discard buffered cancels and leave time for a reply.
-    p.restUntil=g.clock+S.repeatRest;
+    p.restUntil=g.clock+recovery;
     forget(p);
-    notice(g,i,"ПЕРЕДЫШКА",false,S.repeatRest);
+    notice(g,i,"ПЕРЕДЫШКА",false,recovery);
   }
   function resolveHits(g,hits) {
     Duel.meet(g,hits);
@@ -1226,7 +1232,7 @@ const Fight = (() => {
       if(id!==undefined && id===p.attackId && p.attack===h[1]) {
         const event=g.events.at(-1);
         blocked=event?.kind==="hit" && event.tick===g.tick && event.owner===h[0] && event.blocked;
-        if((clean||blocked) && grounded.includes(h[1]) && p.strikeKey && p.stringId===id)pace(g,h[0],p);
+        if((clean||blocked) && grounded.includes(h[1]) && p.strikeKey && p.stringId===id)pace(g,h[0],p,h[1]);
         p.contact={id,age:p.age,outcome:clean?"clean":blocked?"block":"immune"};
         if(!clean){
           p.string="";

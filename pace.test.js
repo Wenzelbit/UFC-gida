@@ -55,3 +55,23 @@ test("every fighter respawns at their own cap and timeout compares percentages",
     assert.equal(g.players[0].hp,p.maxHP,name);
   }
 });
+
+test("five corner sweeps force a one-second recovery",()=>{
+  const g=F.create(0,1),[p,q]=g.players;
+  g.intro=0;q.x=F.balance.stats.right;p.x=q.x-100;
+  let hits=0;
+  for(let t=0;t<300&&!p.restUntil;t++){
+    F.step(g,[t%5?0:40,0]);
+    if(g.events.some(e=>e.tick===g.tick&&e.kind==="hit"))hits++;
+  }
+  assert.equal(hits,5);
+  assert.equal(p.restUntil-g.clock,F.hz);
+  const attack=p.attackId;
+  let free=0;
+  while(g.clock+1<p.restUntil){
+    F.step(g,[g.tick%2?40:0,0]);
+    assert.equal(p.attackId,attack);
+    if(!q.stun&&!g.freeze)free++;
+  }
+  assert.ok(free>=12);
+});

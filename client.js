@@ -132,12 +132,13 @@ function sound(f = 310, d = 0.09, noise = false) {
   o.stop(t + d);
 }
 // Remove the sprite sheet's green key once, before the match.
-async function prepare(src) {
+async function prepare(src,background=false) {
   // file:///android_asset images drawn from separate files taint the pixel buffer.
   if (!src.startsWith("data:image/")) throw Error("Требуется встроенный спрайт");
   const img = new Image();
   img.src = src;
   await img.decode();
+  if(background)return img;
   const c = document.createElement("canvas");
   c.width = img.width;
   c.height = img.height;
@@ -640,11 +641,12 @@ function cycle(d) {
     );
 }
 let doneSheets=0;
-Promise.all([...arrivalSheets,finalAtlas,...newTakes,...impactSheets,...retreatSheets,finisherArt,...portraits, ...team, ride, artRoster, specialSheet,priestSheet,kuzinSheet,pazSheet,duoHeads,valyanikovSheet,makarovSheet,cowSheet,m5Sheet,duoCards,duoCombat,duoMoves,vehicleSheet,grabSheet,kwonSheet,stepSheet,...officeSheets,...motionArt,...actionSheets].map(async(src,i,all)=>{
-  const sheet=await prepare(src);
+Promise.all([...cinemaSheets,...arrivalSheets,finalAtlas,...newTakes,...impactSheets,...retreatSheets,finisherArt,...portraits, ...team, ride, artRoster, specialSheet,priestSheet,kuzinSheet,pazSheet,duoHeads,valyanikovSheet,makarovSheet,cowSheet,m5Sheet,duoCards,duoCombat,duoMoves,vehicleSheet,grabSheet,kwonSheet,stepSheet,...officeSheets,...motionArt,...actionSheets].map(async(src,i,all)=>{
+  const sheet=await prepare(src,i===3);
   $("#loading progress").value=.93*(++doneSheets/all.length);
   return sheet;
 })).then((images) => {
+  Cinema.load(...images.splice(0,cinemaSheets.length));
   Arrivals.load(...images.splice(0,arrivalSheets.length));
   Finale.load(...images.splice(0,3));
   for(const sheet of images.splice(0,impactSheets.length)){

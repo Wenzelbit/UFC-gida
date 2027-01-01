@@ -138,7 +138,7 @@ const Crew=(()=>{
         const dest=courier?(x+q.x)/2:q.x-d*72;
         const u=Math.min(1,t/42,(108-t)/35);
         const hx=(d===1?-95:1055)*(1-u)+dest*u;
-        stamp(courier?props[5]:sprites[10][t>38&&t<80?1+Math.floor(t/5)%2:0],hx,375+Math.sin(t*.5)*4,184,d*(t<74?1:-1));
+        stamp(courier?Cinema.courier(t,t>=42&&t<74):sprites[10][t>38&&t<80?1+Math.floor(t/5)%2:0],hx,375+Math.sin(t*.5)*4,184,d*(t<74?1:-1));
         if(courier){
           label("Яндекс Еда",hx,269,18,"#ffdc36");
           if(t>33&&t<75)for(const f of [p,q]){
