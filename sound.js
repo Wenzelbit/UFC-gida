@@ -210,7 +210,7 @@ const FXAudio = (() => {
         speaking.clear();
         speak("fatality.wav");boom(.1);break;
       case "agree":case "fired":case "hungry":speak(cue+".wav");break;
-      case "pray":speak("voice17.wav");break;
+      case "pray":chime(392);hiss(240,1750,1.04,.062);speak("voice17.wav");break;
       case "insult":speak("ivan-finish"+line+".wav");break;
       case "type":
         for(let j=0;j<25;j++){const t=j*.069;pluck(871,282,.033,.08,t);hiss(3700,1800,.035,.095,t+.014)}
@@ -237,6 +237,11 @@ const FXAudio = (() => {
       case "lineIn":speak("enter"+e.line+".wav");break;
       case "skipIntro":silence();break;
       case "entrance":
+        if(e.idIn===17){
+          if(e.impact){chime(784);hiss(2800,470,.69,.067)}
+          else{hiss(320,2700,1.12,.071);chime(392,.17)}
+          break;
+        }
         if(e.impact){
           if([15,16,21,24].includes(e.idIn))boom();
           else if([0,2,18].includes(e.idIn))hiss(800,3800,.52,.2);

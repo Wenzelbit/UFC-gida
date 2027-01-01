@@ -162,10 +162,12 @@ const Arrivals=(()=>{
         FlightArt.trunk({age:Math.min(t+43,155),owner:0},{id:4,x:369,y:0});
         break;
       case 17:{
-        const a=u(16,123);haze(480,119,475,"#ffed91");
-        for(let j=-4;j<=4;j++){c.save();c.translate(480,15);c.rotate(j*.089);rect(-10,0,20,660,"#fff8cd44");c.restore();}
-        stamp(f[0],480,10+459*a,224);
-        for(const d of [-1,1])prop(12,480+d*(80+292*a),271+8*beat,198,d);
+        const a=u(4,120),y=195+260*a+4*beat;
+        Heaven.light(480,y-197,t,.75+.42*a,u(0,33));
+        Heaven.wings(480,y-158,t,1.12+.19*a,u(16,63));
+        stamp(Heaven.sergey(t<94?8:10),480,y,t<94?220:268);
+        for(const d of [-1,1])prop(12,480+d*(81+440*u(9,115)),313+12*beat,241,d);
+        Heaven.feathers(t,480,-26,34);
         dust(t-116,480,461);break;
       }
       case 18:{
@@ -267,10 +269,10 @@ const Arrivals=(()=>{
       if(g.ids.includes(11)&&arrival<216)label("ЖДЁМ ОЛЕСЮ  •  "+Math.ceil((216-arrival)/72),480,120,31,"#ffdd9e");
     }else{
       const d=seat?-1:1;
-      Cinema.stage(id,d*(1-2*push),w,h);
+      if(id===17)Heaven.backdrop(w,h,t);else Cinema.stage(id,d*(1-2*push),w,h);
       wash("#0d0a1a48");
       if(seat){c.translate(960,0);c.scale(-1,1);}
-      const close=t>=cue+({15:39,18:22,20:22,21:18,22:65,23:60,24:38,25:34}[id]||0) && id!==9;
+      const close=t>=cue+({15:39,17:18,18:22,20:22,21:18,22:65,23:60,24:38,25:34}[id]||0) && id!==9;
       if(!close){
         const zoom=1+.22*push;
         c.translate(441-94*push,455);c.scale(zoom,zoom);c.translate(-480,-455);
@@ -279,9 +281,14 @@ const Arrivals=(()=>{
         // Reverse angle across the opponent's near shoulder.
         const age=t-cue,focus=ease(age,0,duration);
         const expr=id===18&&age>46&&age<66?1:age>duration-36?3:age%31<12?2:0;
-        const face=id===19?Knockout.lav(expr):id===18||id===20?Cinema.face((id===18?0:4)+expr):photos[id];
+        const face=id===17?Heaven.portrait(age<58?0:1):id===24?Heaven.roma(expr):id===19?Knockout.lav(expr):id===18||id===20?Cinema.face((id===18?0:4)+expr):photos[id];
         haze(269,211,301,"#ffb75970");
+        if(id===17){
+          Heaven.light(306+23*focus,192,t,1.8,.82);
+          Heaven.wings(306,386,t,2.1,1);
+        }
         stamp(face,301+23*focus,554,436+37*focus);
+        if(id===17)Heaven.feathers(t,415,-20,22);
         c.filter="brightness(.35) blur(4px)";
         stamp(sprites[g.ids[1-seat]][0],958-41*focus,1245,1160,-1);
       }

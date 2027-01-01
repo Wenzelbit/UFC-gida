@@ -34,12 +34,12 @@ jobs:
       - name: Attach only to the unpublished developer draft
         env:
           GH_TOKEN: ${{ github.token }}
-          RELEASE_ID: '506581037'
+          RELEASE_ID: '506587243'
         run: |
           set -eu
           endpoint="repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID"
           for file in dist/UFC-Gida.apk dist/UFC-Gida.apk.sha256; do
-            gh api "$endpoint" | jq -e '.draft == true and .tag_name == "android-v0.16-mobile"' >/dev/null
+            gh api "$endpoint" | jq -e '.draft == true and .tag_name == "android-v0.17-mobile"' >/dev/null
             gh api -X POST "https://uploads.github.com/$endpoint/assets?name=$(basename "$file")" \
               -H 'Content-Type: application/octet-stream' --input "$file" --jq '[.name,.size,.state]'
           done

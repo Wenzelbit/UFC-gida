@@ -281,6 +281,15 @@ const Finale=(()=>{
     case 16:FlightArt.trunk({owner:i,age:Math.min(t,288)});break;
     case 17:{
       const descent=ease(86,125),fall=ease(112,201);
+      const prayer=ease(0,35)*(1-descent);
+      if(t<125){
+        c.save();c.globalAlpha=.43*prayer;
+        Heaven.backdrop(c.canvas.width+200,740,t);
+        c.restore();
+        Heaven.light(286,277,t,.82+.3*prayer,prayer);
+        Heaven.wings(286,319,t,.97*prayer,ease(24,60));
+        Heaven.feathers(t,372,-25,19);
+      }
       if(descent){
         c.save();c.globalAlpha=descent;
         const width=Math.max(c.canvas.width,1090),height=620;
@@ -290,7 +299,7 @@ const Finale=(()=>{
       if(t<125){
         const n=t<24?0:t<48?1:t<86?2:3;
         c.save();c.globalAlpha=1-descent;
-        stamp(Knockout.ritual(n),303,Y-(n===2?137:110),n===2?274:220);
+        stamp(Heaven.sergey(8+n),303,Y-(n===2?137:110),n===2?274:220);
         c.restore();
       }
       const x=X-145*descent,y=360-184*descent+328*fall;
@@ -300,9 +309,23 @@ const Finale=(()=>{
         stamp(Knockout.ritual(t<128?4:t<151?5:6),x,y,220-51*fall,1,.28*sin(t*.1));
         c.restore();
       }
+      if(t>=57&&t<115){
+        const beam=ease(57,86)*(1-ease(86,115));
+        c.save();c.globalCompositeOperation="lighter";
+        for(let j=1;j<=7;j++){
+          c.globalAlpha=beam*(.22-.02*j);
+          rect(X-j*19*beam,-92,38*j*beam,562,"#fff1c3");
+        }
+        c.restore();
+        Heaven.light(X,277,t,beam,beam);
+      }
       const flare=ease(74,94)*(1-ease(106,131));
       if(flare)fire(x,y+110,341*flare,t);
       if(descent>.6)for(let j=0;j<5;j++)fire(196+j*147,465,26+11*sin(t*.17+j)+93*ease(154,179)*(1-ease(182,211)),t+j*13);
+      if(t>=125)for(let j=0;j<52;j++){
+        const age=(t*3+51*j)%341;
+        rect((j*193)%1020+14*sin(age*.04),441-age,3,7,j%2?"#ffcd55":"#ff5317");
+      }
       if(t>=169)scatter(480,419,t-169,"#ffaf29",76,1.3);
       break;}
     case 18:{
@@ -394,7 +417,7 @@ const Finale=(()=>{
       break;}
     case 24:{
       const u=ease(38,116),n=Math.min(3,Math.floor(4*ease(12,75)*(1-ease(140,184))));
-      stamp(Cinema.final(12+n),343+[0,18,49,92][n],360,220);
+      stamp(Heaven.roma(n===0?4:n===1?14:15),343+[0,18,64,70][n],360,220);
       if(t<116)stamp(victim,X-72*u,360-62*u,220*(1-u),-1,u*7);
       if(t>=145)bones(145,528);
       break;}

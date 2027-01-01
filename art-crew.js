@@ -80,7 +80,7 @@ const Crew=(()=>{
     c.imageSmoothingEnabled=false;
     if(s?.kind==="nose"&&s.owner===i){
       const t=Math.min(s.age,(s.duration-s.age)*2);
-      cel(t<7?8:t<16?9:t<32?10:11,.74);
+      stamp(Heaven.roma(t<7?4:t<22?14:15),t<7?0:t<22?19:65,-110,220);
       return true;
     }
     if(!e.bat&&!e.bottle)return false;

@@ -16,7 +16,7 @@ const walkFrame=(()=>{
   };
   function frameFor(p){
     const back=p.walk*p.dir<0;
-    if((back&&p.id!==19) || p.id===6){
+    if((back&&![17,19,24].includes(p.id)) || p.id===6){
       const t=back?1-p.gait:p.gait;
       return retreat.get(p.id)[shuffle[Math.floor(t*4)%4]];
     }

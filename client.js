@@ -581,7 +581,9 @@ function roster(images, overrides, athlete, cards) {
   }
   sprites[1].forEach(socks);
   sprites[14]=[...athlete.slice(0,4),athlete[5]];
-  sprites[17]=[priest[0],priest[2],priest[3],priest[4]];
+  const low=Heaven.sergey(12),padded=canvas(low.width,Math.round(low.height*220/146));
+  padded.getContext("2d").drawImage(low,0,padded.height-low.height);
+  sprites[17]=[priest[0],priest[2],priest[3],priest[4],padded];
   sprites[18]=kuzin.slice(0,4);
   for(const [id, name] of Fight.names.entries()) {
     const card=cards.get(id);
@@ -657,13 +659,14 @@ function cycle(d) {
     );
 }
 let doneSheets=0;
-Promise.all([...cinemaSheets,...knockoutSheets,...arrivalSheets,finalAtlas,...newTakes,...impactSheets,...retreatSheets,finisherArt,...portraits, ...team, ride, artRoster, specialSheet,priestSheet,kuzinSheet,pazSheet,duoHeads,valyanikovSheet,makarovSheet,cowSheet,m5Sheet,duoCards,duoCombat,duoMoves,vehicleSheet,grabSheet,kwonSheet,stepSheet,...officeSheets,...motionArt,...actionSheets].map(async(src,i,all)=>{
-  const sheet=await prepare(src,i===3||i===4||src===knockoutSheets[4]);
+Promise.all([...cinemaSheets,...knockoutSheets,...heavenSheets,...arrivalSheets,finalAtlas,...newTakes,...impactSheets,...retreatSheets,finisherArt,...portraits, ...team, ride, artRoster, specialSheet,priestSheet,kuzinSheet,pazSheet,duoHeads,valyanikovSheet,makarovSheet,cowSheet,m5Sheet,duoCards,duoCombat,duoMoves,vehicleSheet,grabSheet,kwonSheet,stepSheet,...officeSheets,...motionArt,...actionSheets].map(async(src,i,all)=>{
+  const sheet=await prepare(src,i===3||i===4||src===knockoutSheets[4]||src===heavenSheets[0]);
   $("#loading progress").value=.93*(++doneSheets/all.length);
   return sheet;
 })).then((images) => {
   Cinema.load(...images.splice(0,cinemaSheets.length));
   Knockout.load(...images.splice(0,knockoutSheets.length));
+  Heaven.load(...images.splice(0,heavenSheets.length));
   Arrivals.load(...images.splice(0,arrivalSheets.length));
   Finale.load(...images.splice(0,3));
   for(const sheet of images.splice(0,impactSheets.length)){
@@ -676,6 +679,10 @@ Promise.all([...cinemaSheets,...knockoutSheets,...arrivalSheets,finalAtlas,...ne
   const office=images.splice(-officeSheets.length);
   const cards=loadFighterArt(...images.splice(-7));
   Crew.load(office,cards);
+  const sweep=Heaven.roma(12),padded=canvas(sweep.width,Math.round(sweep.height*220/148));
+  padded.getContext("2d").drawImage(sweep,0,padded.height-sweep.height);
+  cards.set(24,{head:Heaven.roma(0),bust:Heaven.roma(1),frames:[...[4,5,6,7].map(Heaven.roma),padded,Heaven.roma(14),Heaven.roma(15)]});
+  walkFrame.setPoses(24,[8,9,10,11].map(Heaven.roma));
   M5.load(images.pop());
   const cow=images.pop();
   actions[0][8]=cut(cow,0,0,cow.width,cow.height);
@@ -685,13 +692,17 @@ Promise.all([...cinemaSheets,...knockoutSheets,...arrivalSheets,finalAtlas,...ne
   const faces=images.pop(), bus=images.pop();
   paz=cut(bus,0,0,bus.width,bus.height);
   kuzin.push(...splitSheet(images.pop()));
-  priest.push(...splitSheet(images.pop()));
+  const legacyPriest=splitSheet(images.pop());
+  priest.push(...[0,4,1,2,3,13].map(Heaven.sergey),legacyPriest[6],Heaven.sergey(14),Heaven.sergey(15));
+  cards.set(17,{head:Heaven.head(0),bust:Heaven.head(1)});
   poses.push(...splitSheet(images.pop(),[[0,512,1024,1536],[0,512,1024]]));
   heads.push(...images.slice(0, 17),cut(faces,0,0,887,887),cut(faces,887,0,887,887));
   FXAudio.setKwon(Balance.toasts.map((_,i)=>`toast${i}.wav`));
   roster(images.slice(17),images.at(-1),athlete,cards);
   impact.splice(17,0,priest[5],kuzin[7]);
   walkFrame.load(steps);
+  walkFrame.setPoses(17,[4,5,6,7].map(Heaven.sergey));
+  impact[24]=Heaven.roma(13);
   impact[19]=Knockout.ritual(14);
   walkFrame.setPoses(19,[8,9,10,11].map(Knockout.lav));
   const atlas = images.at(-2);
@@ -1119,6 +1130,7 @@ function spriteBody(p, i) {
     ? null
     : Crew.pose(p,i) || (p.id===14 && p.attack==="fire" && p.age<m[1] ? sprites[14][4]
     : p.attack==="check" ? sprites[20][5]
+    : low && p.id===17 ? sprites[17][4]
     : low && (p.id===5||p.id>=19) ? sprites[p.id][4]
     : low ? (p.id<16?actions[5][p.id]:actions[6][p.id-16])
     : p.id === 18
