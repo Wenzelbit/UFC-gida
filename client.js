@@ -681,7 +681,7 @@ Promise.all([...cinemaSheets,...knockoutSheets,...heavenSheets,...arrivalSheets,
   Crew.load(office,cards);
   const sweep=Heaven.roma(12),padded=canvas(sweep.width,Math.round(sweep.height*220/148));
   padded.getContext("2d").drawImage(sweep,0,padded.height-sweep.height);
-  cards.set(24,{head:Heaven.roma(0),bust:Heaven.roma(1),frames:[...[4,5,6,7].map(Heaven.roma),padded,Heaven.roma(14),Heaven.roma(15)]});
+  cards.set(24,{head:Heaven.roma(1),bust:Heaven.roma(0),frames:[...[4,5,6,7].map(Heaven.roma),padded,Heaven.roma(14),Heaven.roma(15)]});
   walkFrame.setPoses(24,[8,9,10,11].map(Heaven.roma));
   M5.load(images.pop());
   const cow=images.pop();

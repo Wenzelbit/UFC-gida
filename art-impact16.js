@@ -15,7 +15,7 @@ const Knockout=(()=>{
     const falling=flying&&p.dy<0;
     const rise=!flying&&p.hp>0&&p.stun<=4;
     const down=(!flying||falling)&&!rise;
-    const cel=down?prone[p.id]:rise?sprites[p.id][3]:impact[p.id];
+    const cel=down?(p.id===24?Heaven.roma(19):prone[p.id]):rise?sprites[p.id][3]:impact[p.id];
     const scale=p.small?.46:p.big?1.52:1;
     const w=down?228*scale:(rise?149:215)*scale*cel.width/cel.height;
     const h=w*cel.height/cel.width;

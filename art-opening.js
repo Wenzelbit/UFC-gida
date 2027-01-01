@@ -214,8 +214,9 @@ const Arrivals=(()=>{
       case 24:{
         const a=u(46,156),x=129+675*u(-9,113);
         prop(2,x,190,103);caption("ХАБАРОВСК — КАЛУГА",x,128,16,"#ffe6ab");
-        if(t>=46&&t<156)pose(8,379+109*a+sin(t*.09)*23,129+337*a,252);
-        else if(t>=156)idle();
+        if(t>=46&&t<150)stamp(Heaven.roma(17),379+109*a+sin(t*.09)*23,129+337*a,252);
+        else if(t>=150&&t<166)stamp(Heaven.roma(18),488,467,160);
+        else if(t>=166)stamp(Heaven.roma(16),488,467,220);
         dust(t-155,480,456);break;
       }
       case 25:{
@@ -272,7 +273,7 @@ const Arrivals=(()=>{
       if(id===17)Heaven.backdrop(w,h,t);else Cinema.stage(id,d*(1-2*push),w,h);
       wash("#0d0a1a48");
       if(seat){c.translate(960,0);c.scale(-1,1);}
-      const close=t>=cue+({15:39,17:18,18:22,20:22,21:18,22:65,23:60,24:38,25:34}[id]||0) && id!==9;
+      const close=t>=cue+({15:39,17:18,18:22,20:22,21:18,22:65,23:60,24:56,25:34}[id]||0) && id!==9;
       if(!close){
         const zoom=1+.22*push;
         c.translate(441-94*push,455);c.scale(zoom,zoom);c.translate(-480,-455);
@@ -281,7 +282,7 @@ const Arrivals=(()=>{
         // Reverse angle across the opponent's near shoulder.
         const age=t-cue,focus=ease(age,0,duration);
         const expr=id===18&&age>46&&age<66?1:age>duration-36?3:age%31<12?2:0;
-        const face=id===17?Heaven.portrait(age<58?0:1):id===24?Heaven.roma(expr):id===19?Knockout.lav(expr):id===18||id===20?Cinema.face((id===18?0:4)+expr):photos[id];
+        const face=id===17?Heaven.portrait(age<58?0:1):id===24?Heaven.roma(age<80?0:expr):id===19?Knockout.lav(expr):id===18||id===20?Cinema.face((id===18?0:4)+expr):photos[id];
         haze(269,211,301,"#ffb75970");
         if(id===17){
           Heaven.light(306+23*focus,192,t,1.8,.82);
