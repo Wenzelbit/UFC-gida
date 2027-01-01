@@ -124,7 +124,7 @@ const Crew=(()=>{
     c.save();
     for(const s of g.shots){
       const x=s.x,y=470-s.y;
-      if(s.egg)stamp(props[2],x,y,66,1,Math.sin(g.tick*.14)*.35);
+      if(s.egg)Finale.shell(x,y,-1,Math.sign(s.v),g.tick-s.born);
       if(s.kind==="board")stamp(props[s.sup?6:7],x,y,121,Math.sign(s.v),g.tick*.16);
       if(s.kind==="dot"){
         rect(x-11,y-11,22,22,"#271533");rect(x-8,y-8,16,16,"#fffad9");

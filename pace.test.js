@@ -1,0 +1,40 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const F = require("./fight");
+
+function mash(id, until) {
+  const g = F.create(id, 1, 0, 0, 77);
+  g.intro = 0;
+  const [p, q] = g.players;
+  q.x = F.balance.stats.right;
+  p.x = q.x - 100;
+  q.hp = 1000;
+  let hits = 0;
+  for (let t = 0; t < 300; t++) {
+    F.step(g, [t % 5 ? 0 : 17, 0]);
+    if (g.events.some(e => e.tick === g.tick && e.kind === "hit")) hits++;
+    if (until(p)) return {g, p, q, hits};
+  }
+  assert.fail("No recovery for fighter " + id);
+}
+
+test("back + punch gives the cornered player a reply after five contacts", () => {
+  for (let id = 0; id < 26; id++) {
+    const {g, p, q, hits} = mash(id, p => p.restUntil);
+    assert.equal(hits, 5);
+    const attack = p.attackId;
+    let freeTicks = 0;
+    while (g.clock + 1 < p.restUntil) {
+      F.step(g, [g.tick % 2 ? 17 : 0, 0]);
+      assert.equal(p.attackId, attack);
+      if (!q.stun && !g.freeze) freeTicks++;
+    }
+    assert.ok(freeTicks >= 12);
+  }
+});
+
+test("Makarov tires for two seconds after seven hits", () => {
+  const {p, g, hits} = mash(6, p => p.tiredUntil);
+  assert.equal(hits, 7);
+  assert.equal(p.tiredUntil - g.clock, 144);
+});

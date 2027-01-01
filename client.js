@@ -674,12 +674,12 @@ function cycle(d) {
     );
 }
 let doneSheets=0;
-Promise.all([finalAtlas,...impactSheets,...retreatSheets,finisherArt,...portraits, ...team, ride, artRoster, specialSheet,priestSheet,kuzinSheet,pazSheet,duoHeads,valyanikovSheet,makarovSheet,cowSheet,m5Sheet,duoCards,duoCombat,duoMoves,vehicleSheet,grabSheet,kwonSheet,stepSheet,...officeSheets,...motionArt,...actionSheets].map(async(src,i,all)=>{
+Promise.all([finalAtlas,...newTakes,...impactSheets,...retreatSheets,finisherArt,...portraits, ...team, ride, artRoster, specialSheet,priestSheet,kuzinSheet,pazSheet,duoHeads,valyanikovSheet,makarovSheet,cowSheet,m5Sheet,duoCards,duoCombat,duoMoves,vehicleSheet,grabSheet,kwonSheet,stepSheet,...officeSheets,...motionArt,...actionSheets].map(async(src,i,all)=>{
   const sheet=await prepare(src);
   $("#loading progress").value=.93*(++doneSheets/all.length);
   return sheet;
 })).then((images) => {
-  Finale.load(images.shift());
+  Finale.load(...images.splice(0,3));
   for(const sheet of images.splice(0,impactSheets.length)){
     impact.push(...splitSheet(sheet,[[0,362,724,1086,1448],[0,362,724,1086]]));
   }
@@ -1023,49 +1023,7 @@ function splatter(s) {
     playHit(4, 1);
   }
   const age = g.tick - s.tick;
-  c.save();
-  c.translate(s.x, s.y);
-  c.globalAlpha = Math.min(1, (44 - age) / 17);
-  for (let j = 0; j < 19; j++) {
-    const angle = j * 2.4,
-      r = Math.min(age * 6, 39 + (j % 6) * 5);
-    c.fillStyle = j % 3 ? "#ffbb14" : "#fff7dd";
-    c.beginPath();
-    c.arc(
-      Math.cos(angle) * r,
-      Math.sin(angle) * r + age * 0.9,
-      4 + (j % 5),
-      0,
-      Math.PI * 2,
-    );
-    c.fill();
-  }
-  c.fillStyle = "#fff6d4";
-  c.beginPath();
-  c.ellipse(0, age, 39, 29, 0, 0, Math.PI * 2);
-  c.fill();
-  ball(-3, age, 18, "#ff9b00");
-  for (let j = 0; j < 10; j++) {
-    c.save();
-    c.translate(
-      (j % 2 ? -1 : 1) * (18 + age * (1 + (j % 4))),
-      age * age * 0.19 - age * (2 + (j % 6)),
-    );
-    c.rotate(j + age * 0.12);
-    c.beginPath();
-    c.moveTo(-12, 1);
-    c.lineTo(-5, -5);
-    c.lineTo(1, 1);
-    c.lineTo(9, -7);
-    c.quadraticCurveTo(13, 16, -12, 1);
-    c.fillStyle = "#fff8e9";
-    c.fill();
-    c.strokeStyle = "#81451e";
-    c.lineWidth = 2;
-    c.stroke();
-    c.restore();
-  }
-  c.restore();
+  Finale.shell(s.x,s.y,age,s.owner?-1:1);
 }
 function dazed(p){
   const t=g.tick/10,lean=.115*Math.sin(t*.72);
@@ -1504,6 +1462,7 @@ function hud() {
     if(p.tea)buffs.push("ЧАЙ + "+Math.ceil(p.tea/Fight.hz)+" С");
     if(p.censer)buffs.push("КАДИЛО +5");
     if(p.poison)buffs.push("ДУХИ −2 • "+Math.ceil(p.poison/Fight.hz)+" С");
+    if(g.clock<p.tiredUntil)buffs.push("УСТАЛОСТЬ "+((p.tiredUntil-g.clock)/Fight.hz).toFixed(1));
     if(p.loan) buffs.push("ДОЛГ "+p.loan.debt+" HP   +"+p.loan.rate+"%   ×"+p.loan.remaining);
     if(p.smoking) buffs.push("ПЕРЕКУР +HP");
     if(p.manaLock&&!p.effects.guardBreak) buffs.push("БЛОК ОТ "+Balance.guard.recoverAt);

@@ -202,7 +202,7 @@ const FXAudio = (() => {
       tone(lead*1.5,lead*1.5,0.24,0.064);
     }
   }
-  function finalSound(cue){
+  function finalSound(cue,line=0){
     pan=0;
     switch(cue){
       case "fatality":
@@ -211,7 +211,7 @@ const FXAudio = (() => {
         speak("fatality.wav");boom(.1);break;
       case "agree":case "fired":case "hungry":speak(cue+".wav");break;
       case "pray":speak("voice17.wav");break;
-      case "insult":speak("shout.wav");break;
+      case "insult":speak("ivan-finish"+line+".wav");break;
       case "type":
         for(let j=0;j<25;j++){const t=j*.069;pluck(871,282,.033,.08,t);hiss(3700,1800,.035,.095,t+.014)}
         break;
@@ -234,7 +234,7 @@ const FXAudio = (() => {
   }
   function play(e) {
     switch(e.kind) {
-      case "final":finalSound(e.cue);break;
+      case "final":finalSound(e.cue,e.line);break;
       case "quake": speak("yur"+e.word+".wav");boom();break;
       case "sigh": hiss(1100,450,.74,.15);break;
       case "steel": boom();hiss(4900,750,.68,.24);pluck(780,190,.27,.2);break;

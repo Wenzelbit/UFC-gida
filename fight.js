@@ -38,6 +38,7 @@ const Fight = (() => {
       guard:false, duck:false, walk:0, prev:0, combo:0, chain:0, commands:[], jumpBuffer:0,
       edges:[],inputs:[],physical:0,guardAt:-100,kickAt:-100,precise:-100,perfectAt:-100,
       fly:0,flyUsed:false,lock:0,pushOff:0,pushLock:0,broken:false,control:0,series:null,
+      strikeKey:0,pressure:0,pressureAt:-100,pressureKey:0,wind:0,windAt:-100,restUntil:0,tiredUntil:0,
       gait:0, sprint:false, runTravel:0, rest:0,
       landing:0, follow:0, chase:0, airStage:0, spin:0, spiked:false,
       dashLeft:0,dashDir:0,tapDir:0,tapTicks:0,tapSide:0,attackId:0,contact:null,
@@ -296,7 +297,7 @@ const Fight = (() => {
     if (s.egg && t<9) return true;
     if (!q.effects.hide && Math.abs(q.x-s.x)<=s.radius+24 && q.y<s.y+s.radius &&
         q.y+height(q)>s.y-s.radius) {
-      if (s.egg) g.splats.push({x:s.x,y:354,tick:g.tick,owner:s.owner});
+      if (s.egg) g.splats.push({x:s.x,y:470-s.y,tick:g.tick,owner:s.owner});
       hits.push([s.owner,s.kind,s.x,s.y,s]);return false;
     }
     return s.y>0 && s.x>-125 && s.x<1085;
@@ -710,6 +711,8 @@ const Fight = (() => {
     record(g,i,command);
     p.repeatedJab=from==="jab" && name==="jab";
     const toward=p.dir===1?2:1;
+    // Count the physical button even when a string substitutes a different move.
+    p.strikeKey=grounded.includes(name)?(cmd&240):0;
     p.strikeStyle=name==="kick" && cmd&64 && cmd&(3^toward)?"turn":
       name==="body" && cmd&32 && cmd&toward?"drive":"";
     p.wallAim=name==="spike" && !!(cmd&(p.dir===1?2:1));
@@ -910,6 +913,7 @@ const Fight = (() => {
         const running=d && k&512 && p.energy>=G.run;
         let speed=running?S.sprint:S.speed;
         if (p.buff==="speed") speed*=1.6;
+        if(g.clock<p.tiredUntil)speed*=S.fatigueSpeed;
         speed*=p.id===10?S.heavySpeed:p.id===16?S.sokolovSpeed:1;
         speed*=e.slow?S.miniSlow:e.assistSlow?p.slowFactor:1;
         speed*=e.quad?S.quadSpeed:e.blink?S.blinkSpeed:e.demon?S.demonSpeed+S.demonSway*Math.sin(g.tick*.37):e.chicken?S.chickenSpeed:1;
@@ -945,7 +949,7 @@ const Fight = (() => {
       p.x+=p.dir*Math.min(14,Math.max(0,close(p,q)-S.spacing));
     if(p.attack==="ram" && !p.hit && p.age>=3)
       p.x+=p.dir*Math.min(26,Math.max(0,(q.x-p.x)*p.dir-S.spacing));
-    if (p.id===6 && p.attack==="kick" && p.age<9)
+    if (p.id===6 && g.clock>=p.tiredUntil && p.attack==="kick" && p.age<9)
       p.x+=p.dir*Math.min(6,Math.max(0,(q.x-p.x)*p.dir-S.spacing));
     if (!p.guard && !p.fly && !(k&512 && (p.walk || p.flyUsed))) p.energy=Math.min(S.maxEnergy,p.energy+(p.id===20?.22:G.regen));
   }
@@ -1075,14 +1079,14 @@ const Fight = (() => {
         damage=n>S.maxChain?Math.max(1,Math.round(base*(L.scaling[n-S.maxChain-1]??.32))):
           Math.max(2,Math.round(damage*Math.max(S.comboFloor,1-(n-1)*S.comboFalloff)));
       }
-      if (!pool && !rapid && !o.ultimate && !o.assist && p.id===10) damage*=S.heavyPower;
-      if(p.id===6 && !o.ultimate && !pool && !rapid){
-        if(p.repeats && g.tick-p.lastContact<=hz && a!=="throw" && a!=="fire")
-          damage*=S.makarovRepeat;
+      const quickRepeat=p.repeats && g.tick-p.lastContact<=hz;
+      if(!pool && !rapid && !o.assist && !o.ultimate){
         p.lastContact=g.tick;
+        if(p.id===10)damage*=quickRepeat?1.04:S.heavyPower;
+        if(p.id===6 && quickRepeat && a!=="throw" && a!=="fire")damage*=S.makarovRepeat;
       }
       if(a==="ram"||a==="quake")damage=base;
-      if(p.id===jackson && !o.assist && ["jab","body","upper","airLight","airMedium"].includes(a))damage*=1.2;
+      if(p.id===jackson && !o.assist && ["jab","body","upper","airLight","airMedium"].includes(a))damage*=quickRepeat?1.05:1.2;
       if(p.pants&&!o.assist)damage*=2;
       if(p.m5)damage*=S.m5Power;
       if (a==="perfume") {damage=base;q.poison=5*hz;}
@@ -1191,6 +1195,21 @@ const Fight = (() => {
       rapid,charged:angerBonus>0,angerBonus,launch:g.fx.heavy});
     return !blocked && !rapid && !pool;
   }
+  function pace(g,i,p) {
+    if(p.id===6 && g.clock>=p.tiredUntil){
+      p.wind=g.clock-p.windAt<=hz?p.wind+1:1;
+      p.windAt=g.clock;
+      if(p.wind>=S.fatigueHits){p.wind=0;p.tiredUntil=g.clock+2*hz;}
+    }
+    p.pressure=p.strikeKey===p.pressureKey && g.clock-p.pressureAt<=S.repeatGap?p.pressure+1:1;
+    p.pressureAt=g.clock;p.pressureKey=p.strikeKey;
+    if(p.pressure<S.repeatCap)return;
+    p.pressure=0;
+    // Finish this blow. Discard buffered cancels and leave time for a reply.
+    p.restUntil=g.clock+S.repeatRest;
+    forget(p);
+    notice(g,i,"ПЕРЕДЫШКА",false,S.repeatRest);
+  }
   function resolveHits(g,hits) {
     Duel.meet(g,hits);
     // Both fighters earn their existing combo bonus on a trade. Interrupt
@@ -1206,6 +1225,7 @@ const Fight = (() => {
       if(id!==undefined && id===p.attackId && p.attack===h[1]) {
         const event=g.events.at(-1);
         blocked=event?.kind==="hit" && event.tick===g.tick && event.owner===h[0] && event.blocked;
+        if((clean||blocked) && grounded.includes(h[1]) && p.strikeKey && p.stringId===id)pace(g,h[0],p);
         p.contact={id,age:p.age,outcome:clean?"clean":blocked?"block":"immune"};
         if(!clean){
           p.string="";
@@ -1457,12 +1477,13 @@ const Fight = (() => {
       }
       if(g.finishStep===3){
         g.dizzy=false;g.finish=true;g.end=D.fatality;
+        if(g.ids[w]===15)g.insult=rnd(g,5);
       }else if(g.end<=65)g.dizzy=false;
     }
     if(g.finish){
       const t=D.fatality-g.end;
       const id=g.ids[w];
-      for(const [when,cue] of finale[id])if(t===when)emit(g,"final",w,{cue});
+      for(const [when,cue] of finale[id])if(t===when)emit(g,"final",w,{cue,line:g.insult});
       if(t===216)emit(g,"final",w,{cue:"fatality"});
     }
     if (w>=0) g.players[w].prev=keys[w]||0;
@@ -1533,7 +1554,15 @@ const Fight = (() => {
     const keys=g.players.map((p,i)=>controls(g,p,p.effects.check?(raw[i]& (p.x<g.players[1-i].x?1:2)):raw[i]||0)),hits=[];
     if(g.freeze){g.freeze--;return;}
     g.clock++;
-    for(let i=0;i<2;i++)Duel.tick(g,i);
+    for(let i=0;i<2;i++){
+      const p=g.players[i];
+      if(g.clock<p.restUntil){
+        // Movement and guard stay available. No attack, rush or ult cancels.
+        if(p.pressed&240)p.pressed&=~3;
+        keys[i]&=271;p.pressed&=271;p.inputs.length=0;p.intent=null;
+      }
+      Duel.tick(g,i);
+    }
     // The W140 finisher wins simultaneous inputs, even against a hidden target.
     const capture=[0,1].find(i=>g.ids[i]===16 && g.players[1-i].hp<=30 &&
       (keys[i]&4096) && (g.players[i].pressed&4096) && free(g.players[i]) && ready(g.players[i]));

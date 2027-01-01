@@ -1,8 +1,11 @@
 // The match owns the clock. Rendering any age directly must also work for spectators.
 const Finale=(()=>{
-  let items;
+  let items,fx,poses;
+  const lines=["ИДИ НАХРЕН, ПРИДУРОК!","ТЕБЯ УВОЛЯТ!","ТВОЁ МНЕНИЕ ЗДЕСЬ НЕ УЧИТЫВАЕТСЯ.","ДА ТЫ ДАЖЕ ПРИНТЕРУ ПРОИГРАЛ!","ВСЁ, СВОБОДЕН, ГЕНИЙ!"];
   const titles=["ДОСТУП ЗАКРЫТ","СКОРОСТЬ СВЕТА","ДЕРЖИ УСЫ","ПИЩЕВАЯ ЦЕПЬ","НЕЙРОСБОЙ","ДО ДНА","ПОСЛЕДНИЙ ТАКТ","ВСТРЕЧНАЯ ПОЛОСА","ПОД КОПЫТАМИ","ГОРЯЧИТЕЛЬНОЕ","ПЕНАЛЬТИ","МИНЗДРАВ ПРЕДУПРЕЖДАЛ","ИЗНУТРИ","МОЛОЧНЫЙ ВЗРЫВ","ВСМЯТКУ","ПО СОБСТВЕННОМУ","КАБАН","НИЗВЕРЖЕНИЕ","ОГНЕННЫЙ ГОЛ","ХОЧУ ЕЩЁ","РАЗДВОЕНИЕ","ТАРАН","ПОЛНЫЙ ОБОРОТ","ВОЗВРАТ ОТПРАВИТЕЛЮ","ГЛУБОКИЙ ВДОХ","УВОЛЕН"];
-  function load(sheet){
+  function load(sheet,details,actors){
+    fx=splitSheet(details);
+    poses=splitSheet(actors,[[0,362,724,1086],[0,351,728,1077,1448]]);
     items=splitSheet(sheet,[[0,313,627,945,1254],[0,313,627,940,1254]]);
   }
   const {sin,cos,PI,round}=Math;
@@ -12,6 +15,21 @@ const Finale=(()=>{
     const w=round(h*img.width/img.height*width);
     c.save();c.translate(round(x),round(y));c.rotate(angle);c.scale(dir,1);
     c.drawImage(img,-w/2,-h/2,w,h);c.restore();
+  }
+  function shell(x,y,age,dir,flight=0){
+    c.save();c.imageSmoothingEnabled=false;
+    if(age<0)stamp(fx[6],x,y,43,1,dir*(.55+flight*.23));
+    else if(age<4)stamp(fx[7],x,y,44,1,.6);
+    else{
+      const t=age-4;
+      c.globalAlpha=clamp((44-age)/12);
+      for(const d of [-1,1])stamp(fx[8],x+d*(12+t*2),y+t*t*.19-4*t,21,1,d*t*.13);
+      for(let j=0;j<23;j++){
+        const a=j*2.4,r=Math.min(t*6,32+j%7*6);
+        rect(round(x+cos(a)*r),round(y+sin(a)*r+t*t*.079),4+j%4,6+j%6,j%3?"#ffb115":"#ffe6b591");
+      }
+    }
+    c.restore();
   }
   function prop(n,...args){stamp(items[n],...args)}
   function line(x,y,X,Y,color,w=4){
@@ -88,10 +106,24 @@ const Finale=(()=>{
       }
     }
     function split(at,lift){
-      const a=ease(at,at+47);
-      piece(0,.5,-91*a,-lift-103*a,-a*.7);
-      piece(.5,1,93*a,-lift+70*a,a*.85);
-      scatter(X,360-lift,t-at);
+      // Hand-painted X-ray sequence. The two halves follow separate arcs.
+      const k=t-at, y=360-lift, spread=ease(at,at+35);
+      if(k<48){
+        const halo=c.createRadialGradient(X,y,25,X,y,255);
+        halo.addColorStop(0,k<0?"#126899":"#96132f");halo.addColorStop(1,"#04011b00");
+        rect(X-260,y-260,520,520,halo);
+      }
+      if(k<0){
+        stamp(fx[k<-10?0:1],X,y,235,-1);
+        rect(X-105,y+100-(k+21)*10,210,3,"#aeffff");return;
+      }
+      if(k<4)rect(X-170,y-3,340,7,"#ffdfb6");
+      if(k<76){
+        const fall=ease(at+35,at+76);
+        stamp(fx[k<19?2:4],X-94*spread,y-55-39*spread+fall*(415-y+94),114,-1,-spread*.5-fall*2);
+        stamp(fx[3],X+94*spread,y+55+55*spread+fall*(418-y-110),119,1,spread*.55+fall);
+      }else stamp(fx[5],X,430,89);
+      scatter(X,y,k);
     }
     function burn(at,hell=false){
       const u=ease(at,at+70),drop=hell?235*ease(at+65,at+121):0;
@@ -126,17 +158,24 @@ const Finale=(()=>{
       if(t<117)foe();else burst(117);
       if(t<143){
         for(let j=0;j<6;j++)fire(x-32*j,Y,Math.min(100,t)*(1-j*.13),t+j);
-        const run=walkFrame({id,walk:1,dir:1,gait:(t*t*.0014+t*.024)%1});
-        stamp(run.frame,x,360,220,1,.14);
+        const phase=Math.floor(t*.075+t*t*.00145);
+        for(let j=2;j>=0;j--){
+          c.globalAlpha=j?.14:1;
+          stamp(poses[6+(phase+3-j)%3],x-j*34,371,198);
+        }
       }
       else stamp(f[0],x,360,220,-1);
       break;}
     case 2:{
       const lift=82*ease(42,112),gap=80*ease(141,183);
-      hero(332);
-      if(t<141)foe(X,Y-lift,t>42);else split(141,lift);
+      const n=t<26?0:t<117?1:2;
+      stamp(poses[n],332,n===2?356:370,n===2?228:200);
+      if(t<120)foe(X,Y-lift,t>42);else split(141,lift);
       for(const d of [-1,1]){
-        c.beginPath();c.moveTo(362,294);c.quadraticCurveTo(451,408+d*110,lerp(365,X+d*gap,ease(6,43)),354-lift+d*(27+gap));
+        const [mx,my]=[[395,316],[374,303],[319,283]][n];
+        const reach=ease(6,43)*(1-ease(175,200));
+        if(!reach)continue;
+        c.beginPath();c.moveTo(mx,my);c.quadraticCurveTo(451,405+d*115,lerp(mx,X+d*gap,reach),lerp(my,354-lift+d*(31+gap),reach));
         c.strokeStyle="#22131a";c.lineWidth=13;c.stroke();c.strokeStyle="#955326";c.lineWidth=4;c.stroke();
       }break;}
     case 3:case 19:{
@@ -208,7 +247,7 @@ const Finale=(()=>{
       break;}
     case 15:{
       hero(322,t>17&&t<129?1:0);const x=X+465*ease(107,244);
-      if(t>20&&t<172)say("ДА ЧТОБ ТЕБЯ, ЧЁРТ ПОБЕРИ!");
+      if(t>20&&t<209)label(lines[g.insult??0],480,186,26,"#ffdb98");
       if(t<107)foe();else{
         stamp(walkFrame({id:other,dir:1,walk:1,gait:t%38/38}).frame,x,360,220,1,.08);
         for(let j=0;j<6;j++)rect(x+31,289+(t*3+j*21)%117,4,9,"#7ce4ff");
@@ -225,14 +264,14 @@ const Finale=(()=>{
       hole(114);if(t>=75&&t<159)prop(7,x-24,364-21*u,90,-1);
       prop(8,x,364-21*u,60,1,t*.16);break;}
     case 20:{
-      hero(250);const spread=92*ease(149,194),lift=97*ease(46,114);
+      stamp(poses[t<38?3:t<149?4:5],250,360,220);const spread=92*ease(149,194),lift=97*ease(46,114);
       for(const d of [-1,1]){
         const x=X+d*(92+spread)-395*(1-ease(0,50));
         const y=147+sin(t*.2)*4;
         prop(10,x,y,76);
-        if(t>45&&t<211)for(const side of [-1,1])line(x,y+24,X+side*47+d*spread,360-lift+d*(76+spread),"#c1cbd9",3);
+        if(t>45&&t<185)for(const side of [-1,1])line(x,y+24,X+side*47+d*spread,360-lift+d*(76+spread),"#c1cbd9",3);
       }
-      if(t<149)foe(X,Y-lift,t>46);else split(149,lift);break;}
+      if(t<128)foe(X,Y-lift,t>46);else split(149,lift);break;}
     case 21:{
       const x=285+543*ease(48,154);
       hole(100);hero(x,0,Y,220,1.18*sin(PI*part(40,157)));break;}
@@ -251,7 +290,7 @@ const Finale=(()=>{
       else if(t>38)for(let j=0;j<6;j++)line(385,296,530+(j*34-t*4)%125,289+j*19,"#ece4da8c",3);
       break;}
     case 25:
-      hero(350,t>=62&&t<142?1:0);
+      stamp(poses[t<62?9:t<142?10:11],350,360,220);
       if(t>=63&&t<179)say("УВОЛЕН!",512,181);
       if(t<132)foe(X,Y,t>=63);else burst(132);break;
     }
@@ -273,5 +312,5 @@ const Finale=(()=>{
       c.shadowBlur=0;label(Fight.names[id]+"   /   "+titles[id],0,46,24,"#ffdc9b");c.restore();
     }
   }
-  return {load,draw};
+  return {load,draw,shell};
 })();
