@@ -30,7 +30,7 @@ function checkState(g) {
     for (const key of ["x","y","hp","dx","dy","energy","meter","stun"])
       assert.ok(Number.isFinite(p[key]),"invalid "+key+" for "+g.ids);
     assert.ok(p.x>=66 && p.x<=894 && p.y>=0);
-    assert.ok(p.hp>=0 && p.hp<=S.baseHP+S.mortgage);
+    assert.ok(p.hp>=0 && p.hp<=p.maxHP+S.mortgage);
     assert.ok(p.energy>=0 && p.energy<=S.maxEnergy);
     assert.ok(p.meter>=0 && p.meter<=M.limit);
     assert.ok(p.stun>=0 && p.stun<=S.maxStun);
@@ -45,7 +45,7 @@ test("all arrow attacks, E and R for 26 slots, with passive anger instead of R",
       tick(g,1,key);
       assert.equal(g.players[0].attack,attack);
       tick(g,32);
-      assert.ok(g.players[1].hp<S.baseHP,F.names[id]+" "+attack);
+      assert.ok(g.players[1].hp<g.players[1].maxHP,F.names[id]+" "+attack);
     }
     const special=match(id);
     const p=special.players[0];
@@ -75,7 +75,7 @@ test("Максимов retains partial charge and powers up automatically for te
   assert.equal(a.m5,10*F.hz);
   assert.equal(a.anger,0);
   tick(h,10,LIGHT);
-  assert.equal(b.hp,100-F.moves.jab[4]*S.m5Power);
+  assert.equal(b.hp,100-F.moves.jab[4]*S.m5Power*F.balance.roster[7].power);
   tick(h,10*F.hz-11);
   assert.equal(a.m5,1);
   tick(h);
@@ -121,7 +121,7 @@ test("Вальяников issues actual HP above the cap, then collects princip
   const g=match(14,11);
   const q=g.players[1];
   tick(g,1,R);
-  const high=100+S.mortgage, total=S.mortgage*(1+S.rate/100);
+  const high=q.maxHP+S.mortgage, total=S.mortgage*(1+S.rate/100);
   assert.equal(q.hp,high);
   assert.equal(q.loan.debt,total);
   assert.equal(q.loan.remaining,S.payments);
@@ -130,7 +130,7 @@ test("Вальяников issues actual HP above the cap, then collects princip
     close(q.hp,high-total*paid/S.payments);
     assert.equal(q.loan?.remaining??0,S.payments-paid);
   }
-  assert.ok(!q.loan && q.hp<100);
+  assert.ok(!q.loan && q.hp<q.maxHP);
 });
 
 test("Чечёткин rushes into range and runs faster on all fours, then returns",()=>{
@@ -143,7 +143,7 @@ test("Чечёткин rushes into range and runs faster on all fours, then retu
   assert.equal(p.effects.quad,D.quad);
   tick(g,1,LEFT); assert.ok(-p.walk>S.speed);
   tick(g,D.quad);
-  tick(g,1,RIGHT); assert.equal(p.walk,S.speed);
+  tick(g,1,RIGHT); assert.equal(p.walk,S.speed*F.balance.roster[3].speed);
 });
 
 test("Полехина trades stamina for capped recovery, heavy strikes interrupt it",()=>{
@@ -188,7 +188,7 @@ test("Полехина cannot be targeted for 2s, heals 50 then halves enemy dam
     assert.ok(p.effects.hide && !q.effects.weak);
     tick(g);
     assert.ok(!p.effects.hide && q.effects.weak===D.weak);
-    const expected=Math.min(S.baseHP,startHP+S.absenceHeal);
+    const expected=Math.min(p.maxHP,startHP+S.absenceHeal);
     close(p.hp,expected);
     tick(g,12,0,HEAVY);
     close(p.hp,expected-F.moves.body[4]*1.2*S.resist);
@@ -339,7 +339,7 @@ test("Квон requires full stamina, transforms only once per round and changes
   assert.equal(p.effects.demon,D.demon);
   assert.equal(F.special(p),"food");
   tick(g,10,HEAVY);
-  close(q.hp,100-F.moves.body[4]*S.demonPower);
+  close(q.hp,100-F.moves.body[4]*S.demonPower*F.balance.roster[5].power);
   tick(g,45);
   q.x=p.x+125;
   tick(g,10,0,HEAVY);
@@ -452,7 +452,7 @@ test("Tea restores up to twelve, capped at full HP, with no stacking",()=>{
     const g=match(17),p=g.players[0]; p.hp=hp;
     tick(g,27,E);assert.equal(p.hp,hp);
     tick(g,36);assert.equal(p.hp,hp+1);
-    tick(g,396,E);assert.equal(p.hp,Math.min(100,hp+12));assert.ok(p.cooldown>0);
+    tick(g,396,E);assert.equal(p.hp,Math.min(p.maxHP,hp+12));assert.ok(p.cooldown>0);
   }
 });
 
@@ -464,13 +464,13 @@ test("Prayer respects the main meter and SMS, censer adds five only on clean con
   tick(g);assert.equal(q.hp,88);assert.ok(p.censer);
   tick(g,144);assert.equal(p.judgment,1);tick(g);assert.equal(p.judgment,0);
   p.x=q.x-100; tick(g,20,LIGHT,BLOCK);assert.equal(q.hp,88);
-  tick(g,8);p.x=q.x-100;tick(g,20,LIGHT);assert.equal(q.hp,81);
+  tick(g,8);p.x=q.x-100;tick(g,20,LIGHT);assert.equal(q.hp,88-5-2*F.balance.roster[17].power);
   g.time=1;tick(g,130);assert.equal(g.players[0].censer,false);
   for(const side of [0,1]){
     const game=side?match(11,17):match(17,11);
     const keys=[0,0];keys[side]=R;tick(game,71,...keys);
     keys.reverse();tick(game,1,...keys);
-    assert.equal(game.players[1-side].hp,100);
+    assert.equal(game.players[1-side].hp,game.players[1-side].maxHP);
     assert.equal(game.players[1-side].bolt,0);
   }
 });
@@ -498,8 +498,8 @@ test("Passive perfumes use the match seed and expire after five seconds",()=>{
     if(p.buff==="speed"){const x=p.x;tick(g,1,RIGHT);assert.ok(p.x-x>6);}
     if(p.buff==="energy"){tick(g,3,513);tick(g,1,E);assert.equal(p.energy,100);}
     if(["power","vampire"].includes(p.buff)){
-      tick(g,6,LIGHT);assert.equal(q.hp,p.buff==="power"?96:98);
-      assert.equal(p.hp,p.buff==="vampire"?61:60);
+      tick(g,6,LIGHT);close(q.hp,q.maxHP-(p.buff==="power"?4:2)*F.balance.roster[18].power);
+      close(p.hp,p.buff==="vampire"?60+F.balance.roster[18].power:60);
     }
     tick(g,360-g.tick);assert.ok(p.buff);tick(g);assert.equal(p.buff,"");
   }
@@ -513,12 +513,12 @@ test("Лаврухин stands still, shields the wind-up, then drinks until inte
   tick(g,F.hz-1,RIGHT);
   assert.equal(p.energy,10);
   assert.equal(p.x,240);
-  assert.equal(p.hp,100);
+  assert.equal(p.hp,p.maxHP);
   tick(g,F.hz);
   assert.ok(Math.abs(p.energy-40)<.01 && p.meter>=20 && p.meter<21);
   tick(g,8,0,LIGHT);
   assert.equal(p.attack,"");
-  assert.ok(p.hp<100);
+  assert.ok(p.hp<p.maxHP);
 });
 test("Лаврухин rolls through guard then splits into six kickable attackers",()=>{
   const g=match(19),[p,q]=g.players;
@@ -533,9 +533,9 @@ test("Лаврухин rolls through guard then splits into six kickable attacke
   tick(g,80);
   assert.ok(q.hp<100-S.rollDamage && p.minis.some(v=>v.x>q.x) && p.minis.some(v=>v.x<q.x));
   tick(g,20,0,LIGHT);
-  assert.equal(p.hp,100);
+  assert.equal(p.hp,p.maxHP);
   tick(g,12,0,64);
-  assert.ok(p.hp<100 && p.minis.some(v=>v.down));
+  assert.ok(p.hp<p.maxHP && p.minis.some(v=>v.down));
   tick(g,p.swarm);
   assert.ok(!p.minis && !p.roll);
 });

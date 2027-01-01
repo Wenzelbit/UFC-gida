@@ -74,7 +74,7 @@ const FlightArt=(()=>{
         }
       }
     }
-    if(p.hp<Balance.stats.baseHP)for(let j=0;j<4;j++){
+    if(p.hp<p.maxHP)for(let j=0;j<4;j++){
       const x=p.x+(j%2?71:-71),y=440-(age+j*49)%195;
       rect(x-6,y,14,3,"#97ff65");rect(x,y-6,3,14,"#97ff65");
     }

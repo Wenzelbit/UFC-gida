@@ -9,7 +9,7 @@ function match(d=96,wall=false,seat=0,a=5,b=8){
 }
 const six={0:16,7:32,18:24,29:4,31:16,38:32,46:64};
 const seven={0:16,7:16,14:32,25:24,36:4,38:16,45:32,53:64};
-function play(g,cmd=six,def=(t,q)=>q.hp<100?256:0,n=65,i=0){
+function play(g,cmd=six,def=(t,q)=>q.hp<q.maxHP?256:0,n=65,i=0){
   const log=[],p=g.players[i],q=g.players[1-i];
   for(let t=0;t<n;){
     const pause=g.freeze,buttons=[pause?0:cmd[t]||0,def(t,q,p,g)];
@@ -23,10 +23,10 @@ function play(g,cmd=six,def=(t,q)=>q.hp<100?256:0,n=65,i=0){
 const contacts=es=>es.filter(e=>e.kind==="hit"&&!e.blocked);
 test("7.3 motion, complete steps, actual controls and real trajectory",()=>{
   for(const block of [false,true]){
-    const log=play(match(),six,(t,q)=>block&&q.hp<100?256:0);
+    const log=play(match(),six,(t,q)=>block&&q.hp<q.maxHP?256:0);
     const hits=contacts(log);
     assert.deepEqual(hits.map(e=>e.tick-1),[4,18,32,46,57,69]);
-    assert.deepEqual(hits.map(e=>e.damage),[2,5,4,2,2,3]);
+    assert.deepEqual(hits.map(e=>e.damage),[2,5,4,2,2,3].map(d=>d*B.roster[5].power));
     assert.deepEqual(hits.map(e=>[e.x1,e.y1,e.x2,e.y2].map(n=>+n.toFixed(1))),[
       [300,0,396,0],[316,0,422.3,0],[338,0,448.5,0],[401,78.1,507.6,79.9],[425,120.6,529.7,110.1],[443,108.7,553.3,109]]);
     assert.equal(log.find(e=>e.kind==="pursuit").energy,82);
@@ -67,7 +67,7 @@ test("directional strikes mirror across seats and sweep ends a short string",()=
       const g=match(105,false,seat);
       const [hit]=contacts(play(g,{0:keys},()=>0,16,seat));
       assert.equal(hit.attack,attack);
-      assert.equal(hit.damage,damage);
+      assert.equal(hit.damage,damage*B.roster[5].power);
       assert.equal(Math.abs(hit.force[0]),push);
       if(attack==="sweep")assert.ok(g.players[1-seat].knocked);
     }
@@ -85,9 +85,9 @@ test("sweep startup and missed recovery are punishable, crouch block stops sweep
     return t===0?40:0;
   },32));
   assert.equal(late.critical,true);
-  assert.equal(late.damage,8);
+  assert.equal(late.damage,Math.round(5*B.roster[5].power*1.5));
   const guard=match();
   play(guard,{0:40},()=>264,21);
-  assert.equal(guard.players[1].hp,100);
+  assert.equal(guard.players[1].hp,guard.players[1].maxHP);
   assert.ok(!guard.players[1].knocked);
 });

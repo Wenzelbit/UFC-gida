@@ -33,7 +33,7 @@ const Fight = (() => {
     g.players = g.ids.map((id,i) => ({
       id, x:i ? 701 : 259, y:0, dx:0, dy:0, dir:i ? -1 : 1,
       tea:0,prayer:0,judgment:0,bolt:0,censer:false,poison:0,buff:"",buffTime:0,scent:-1,
-      blue:0,wounded:-100,buffer:0,fragrance:0,dealt:saved?.[i].dealt??0,hp:S.baseHP, horse:0, small:false, big:0, stretch:0, flash:0, roar:0,
+      blue:0,wounded:-100,buffer:0,fragrance:0,dealt:saved?.[i].dealt??0,hp:B.roster[id].hp,maxHP:B.roster[id].hp, horse:0, small:false, big:0, stretch:0, flash:0, roar:0,
       energy:S.maxEnergy, cooldown:0, stride:0, footwork:0, stun:0, attack:"", age:0, hit:false,
       guard:false, duck:false, walk:0, prev:0, combo:0, chain:0, commands:[], jumpBuffer:0,
       edges:[],inputs:[],physical:0,guardAt:-100,kickAt:-100,precise:-100,perfectAt:-100,
@@ -87,12 +87,12 @@ const Fight = (() => {
     else if (((enemy.attack && d<220) || g.shots.some(s=>s.owner===0 && Math.abs(s.x-p.x)<255))
       && r<[.16,.52,.86][level] && !p.manaLock)
       keys=256|(enemy.duck || ["low","sweep"].includes(enemy.attack) ? 8 : 0);
-    else if ((p.id===17&&p.hp<=88||p.id===18&&d<=310)&&!p.cooldown&&p.energy>=40) keys=2048;
+    else if ((p.id===17&&p.hp<=p.maxHP-12||p.id===18&&d<=310)&&!p.cooldown&&p.energy>=40) keys=2048;
     else if ((enemy.small || enemy.minis) && d<175) keys=128;
     else if (d>165 && !(p.stretch && d<=S.reach)) {
       keys=forward|(level?512:0);
       if (r<.12) keys=forward|4;
-      else if (r<.12+.11*(level+1) && p.id!==18 && (p.id!==17||p.hp<=88) && p.energy>=cost(p)[0] && !p.cooldown) keys=2048;
+      else if (r<.12+.11*(level+1) && p.id!==18 && (p.id!==17||p.hp<=p.maxHP-12) && p.energy>=cost(p)[0] && !p.cooldown) keys=2048;
     } else if (enemy.guard && d<110 && level) keys=1024;
     else if (r<.12) keys=3-forward;
     else if (r>[.38,.22,.12][level]) keys=[16,32,64,128,24,136,16,32][Math.floor(Math.random()*8)];
@@ -107,11 +107,11 @@ const Fight = (() => {
   }
   function ready(p) {return !p.effects.check && !p.effects.flight && p.id!==7 && p.meter>=M.limit && !p.effects.ultLock && !p.small;}
   function gain(p,amount) {
-    if (p.id!==7 && !p.roll && !p.minis && !p.small && !p.effects.ultLock) p.meter=Math.min(M.limit,p.meter+amount);
+    if (p.id!==7 && !p.roll && !p.minis && !p.small && !p.effects.ultLock) p.meter=Math.min(M.limit,p.meter+amount*B.roster[p.id].charge);
   }
   function heal(p,n) {
     // Loan headroom is a real over-heal. Normal healing cannot erase it.
-    p.hp+=Math.max(0,Math.min(n,S.baseHP-p.hp));
+    p.hp+=Math.max(0,Math.min(n,p.maxHP-p.hp));
   }
   function pay(g,i) {
     const p=g.players[i], l=p.loan;
@@ -141,7 +141,7 @@ const Fight = (() => {
     const p=g.players[i], q=g.players[1-i], e=p.effects;
     for (const key of ["flash","roar","turnDelay"]) if (p[key]>0) p[key]--;
     if (p.manaLock && p.energy>=G.recoverAt && !e.guardBreak) p.manaLock=false;
-    if(p.id===6 && p.hp<=S.baseHP*.3)p.pants=true;
+    if(p.id===6 && p.hp<=p.maxHP*.3)p.pants=true;
     if (p.bolt) p.bolt--;
     if (p.judgment) p.judgment--;
     if (p.buffTime && !--p.buffTime) p.buff="";
@@ -898,12 +898,12 @@ const Fight = (() => {
       if(!p.turnDelay && !p.airStage) p.dir=q.x>=p.x?1:-1;
       p.guard=!!(k&256) && !p.y && !p.manaLock && !e.guardBreak && p.energy>0;
       p.duck=!!(k&8) && !p.y;p.walk=0;
-      if (p.id===11 && k===8192 && !p.y && !e.smokeLock && !p.exhausted && p.smokeLeft>0 && p.hp<S.baseHP) {
+      if (p.id===11 && k===8192 && !p.y && !e.smokeLock && !p.exhausted && p.smokeLeft>0 && p.hp<p.maxHP) {
         if (!p.smoking) emit(g,"smoke",i);
         p.smoking=true;
         const used=Math.min(p.energy,S.smokeCost/hz), amount=Math.min(p.smokeLeft,used*S.smokeHeal/S.smokeCost);
         p.energy-=used;p.smokeLeft=Math.max(0,p.smokeLeft-amount);heal(p,amount);
-        if (!p.energy || !p.smokeLeft || p.hp>=S.baseHP) {p.smoking=false;p.exhausted=true;}
+        if (!p.energy || !p.smokeLeft || p.hp>=p.maxHP) {p.smoking=false;p.exhausted=true;}
         return;
       }
       if (!(k&8192)) p.exhausted=false;
@@ -914,7 +914,7 @@ const Fight = (() => {
         let speed=running?S.sprint:S.speed;
         if (p.buff==="speed") speed*=1.6;
         if(g.clock<p.tiredUntil)speed*=S.fatigueSpeed;
-        speed*=p.id===10?S.heavySpeed:p.id===16?S.sokolovSpeed:1;
+        speed*=B.roster[p.id].speed;
         speed*=e.slow?S.miniSlow:e.assistSlow?p.slowFactor:1;
         speed*=e.quad?S.quadSpeed:e.blink?S.blinkSpeed:e.demon?S.demonSpeed+S.demonSway*Math.sin(g.tick*.37):e.chicken?S.chickenSpeed:1;
         p.walk=d*speed;
@@ -951,13 +951,13 @@ const Fight = (() => {
       p.x+=p.dir*Math.min(26,Math.max(0,(q.x-p.x)*p.dir-S.spacing));
     if (p.id===6 && g.clock>=p.tiredUntil && p.attack==="kick" && p.age<9)
       p.x+=p.dir*Math.min(6,Math.max(0,(q.x-p.x)*p.dir-S.spacing));
-    if (!p.guard && !p.fly && !(k&512 && (p.walk || p.flyUsed))) p.energy=Math.min(S.maxEnergy,p.energy+(p.id===20?.22:G.regen));
+    if (!p.guard && !p.fly && !(k&512 && (p.walk || p.flyUsed))) p.energy=Math.min(S.maxEnergy,p.energy+G.regen*B.roster[p.id].regen);
   }
   function loseHP(p,q,damage) {
     if(q.id===20 && damage>0)q.still=q.grove=0;
     const absorbed=Math.min(q.horse,damage), before=q.hp;
     q.horse-=absorbed;q.hp=Math.max(0,q.hp-(damage-absorbed));
-    if(q.id===6 && q.hp<=S.baseHP*.3)q.pants=true;
+    if(q.id===6 && q.hp<=q.maxHP*.3)q.pants=true;
     p.dealt+=absorbed+before-q.hp;
     if(p.buff==="vampire" && p.hp) heal(p,(before-q.hp)/2);
   }
@@ -1023,8 +1023,9 @@ const Fight = (() => {
       const v=q.minis[o.target];
       if(!v)return;
       v.down=hz;
-      loseHP(p,q,moves[a][4]);
-      emit(g,"hit",i,{attack:a,x:v.x,y:60,damage:moves[a][4],blocked:false});
+      const loss=moves[a][4]*S.miniExposure;
+      loseHP(p,q,loss);
+      emit(g,"hit",i,{attack:a,x:v.x,y:60,damage:loss,blocked:false});
       return true;
     }
     const hp=q.hp,armor=q.horse,energy=q.energy,before=p.hp;
@@ -1082,6 +1083,7 @@ const Fight = (() => {
       const quickRepeat=p.repeats && g.tick-p.lastContact<=hz;
       if(!pool && !rapid && !o.assist && !o.ultimate){
         p.lastContact=g.tick;
+        if(grounded.includes(a)||aerial.includes(a))damage*=B.roster[p.id].power;
         if(p.id===10)damage*=quickRepeat?1.04:S.heavyPower;
         if(p.id===6 && quickRepeat && a!=="throw" && a!=="fire")damage*=S.makarovRepeat;
       }
@@ -1133,6 +1135,7 @@ const Fight = (() => {
         q.smoking=false;
         if (damage>=S.smokeInterrupt) apply(q,"smokeLock");
       }
+      if(q.effects.summon && !o.ultimate)damage*=S.summonExposure;
       loseHP(p,q,damage);
       if(a==="delivery" && p.hp)heal(p,hp-q.hp);
       if (launch || !q.hp) q.dy=a==="car"?11:7;
@@ -1414,7 +1417,7 @@ const Fight = (() => {
     });
   }
   function endRound(g) {
-    const [a,b]=g.players.map(p=>p.hp+p.horse);
+    const [a,b]=g.players.map(p=>(p.hp+p.horse)/p.maxHP);
     g.winner=Math.abs(a-b)<.00001?-1:a>b?0:1;
     if (g.winner>=0) g.wins[g.winner]++;
     g.end=g.ids[g.winner]===6?180:116;

@@ -128,7 +128,7 @@ test("a jump over the outbound car avoids damage",()=>{
   const g=setup(0,8,210);
   g.players[0].meter=100;
   tick(g,1,4096,4);tick(g,67);
-  assert.equal(g.players[1].hp,100);
+  assert.equal(g.players[1].hp,g.players[1].maxHP);
 });
 test("next round clears hazards, actors, debuffs and temporary HP",()=>{
   const g=setup(10,14);
@@ -142,7 +142,7 @@ test("next round clears hazards, actors, debuffs and temporary HP",()=>{
   assert.equal(g.number,2);
   assert.ok(!g.shots.length && !g.cars.length && !g.scene);
   for(const p of g.players) {
-    assert.equal(p.hp,100);assert.deepEqual(p.effects,{});
+    assert.equal(p.hp,p.maxHP);assert.deepEqual(p.effects,{});
     assert.ok(!p.stun && !p.anger && !p.big && !p.small && !p.horse);
   }
 });
@@ -191,7 +191,7 @@ test("trade interrupts both combos and hit-stop takes the stronger impact in eit
     assert.equal(g.freeze,5);
     for(const p of g.players) {
       assert.equal(p.combo,0);assert.equal(p.chain,0);
-      assert.ok(p.hp<100);
+      assert.ok(p.hp<p.maxHP);
     }
   }
 });

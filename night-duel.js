@@ -15,7 +15,7 @@ function createDuel(B,{emit,notice,apply,heal,spend,funded,inside,explain,cancel
   function mend(p,n){
     if(!p.hp||!p.blue)return;
     const h=p.hp;heal(p,Math.min(p.blue,n));
-    p.blue=Math.max(0,Math.min(S.baseHP-p.hp,p.blue-(p.hp-h)));
+    p.blue=Math.max(0,Math.min(p.maxHP-p.hp,p.blue-(p.hp-h)));
   }
   function tick(g,i){
     const p=g.players[i];
@@ -31,7 +31,7 @@ function createDuel(B,{emit,notice,apply,heal,spend,funded,inside,explain,cancel
     const q=g.players[1-i];
     if(loss&&q.hp){
       const frac=.4-(g.spark[i] ? .2 : 0);
-      q.blue=Math.max(0,Math.min(S.baseHP-q.hp,(q.blue||0)+loss*frac));
+      q.blue=Math.max(0,Math.min(q.maxHP-q.hp,(q.blue||0)+loss*frac));
       q.wounded=g.clock;
     }
     if(o.ultimate||o.assist||a==="puddle"||a==="meteor"||a==="relay")return;

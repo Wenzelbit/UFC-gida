@@ -180,7 +180,7 @@ test("horse absorbs damage, allows whip from saddle, passes excess to rider", ()
   g.players[0].horse = 10;
   tick(g, 30);
   tick(g, 60, 0, 4096);
-  assert.equal(g.players[0].hp, 92);
+  assert.equal(g.players[0].hp, g.players[0].maxHP-8);
   assert.equal(g.players[0].horse, 0);
 });
 test("mini form ignores punches, throw, whip, projectiles, car and shout but not kicks", () => {
@@ -202,7 +202,7 @@ test("mini form ignores punches, throw, whip, projectiles, car and shout but not
     g.players[0].x = 600;
     tick(g, 1, 0, 4096);
     tick(g, 76, key);
-    assert.equal(g.players[1].hp < 100, [64, 128, 136].includes(key));
+    assert.equal(g.players[1].hp < g.players[1].maxHP, [64, 128, 136].includes(key));
   }
   const g = match(12);
   tick(g, 1, 4096);
@@ -256,17 +256,17 @@ test("horse bites on approach from either side, with a two-second cooldown",()=>
     assert.ok(p.horse);
     q.x=p.x+p.dir*(F.balance.stats.biteRange+1);
     tick(g,1);
-    assert.equal(q.hp,100);
+    assert.equal(q.hp,q.maxHP);
     tick(g,1,side?2:0,side?0:1);
-    assert.equal(q.hp,97);
+    assert.equal(q.hp,q.maxHP-3);
     assert.equal(g.events.at(-1).attack,"bite");
     tick(g,2*F.hz-1);
-    assert.equal(q.hp,97);
+    assert.equal(q.hp,q.maxHP-3);
     tick(g,1);
-    assert.equal(q.hp,94);
+    assert.equal(q.hp,q.maxHP-6);
     p.horse=0;
     tick(g,2*F.hz);
-    assert.equal(q.hp,94);
+    assert.equal(q.hp,q.maxHP-6);
   }
 });
 test("horse bite respects guard, jumping and mini form",()=>{
@@ -276,7 +276,7 @@ test("horse bite respects guard, jumping and mini form",()=>{
     if(mode==="jump")q.y=155;
     if(mode==="mini")q.small=true;
     tick(g,1,4104,mode==="guard"?256:0);
-    assert.equal(q.hp,100);
+    assert.equal(q.hp,q.maxHP);
     assert.equal(!!p.effects.biteCooldown,mode==="guard");
     if(mode==="guard")assert.ok(g.events.at(-1).blocked);
   }

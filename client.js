@@ -651,7 +651,7 @@ function refresh() {
           : mode === 1
             ? "ИГРОК 2"
             : "ПО СЕТИ") +
-      "</small>" +
+      (remote?"":" · "+Balance.roster[id].hp+" HP")+"</small>" +
       (remote ? "?" : Fight.names[id]) +
       "<em>" +
       (remote
@@ -1394,7 +1394,7 @@ function phoneBars(p,i,charge,charged){
     rect(i?839-w:121,y,w,h,col);
     rect(i?839-w:121,y,w,3,"#ffffff66");
   }
-  strip(42,16,p.hp/Balance.stats.baseHP,p.hp<=30?"#f14b36":"#f68532");
+  strip(42,16,p.hp/p.maxHP,p.hp<=30?"#f14b36":"#f68532");
   strip(63,9,p.energy/Balance.stats.maxEnergy,p.manaLock?"#e64b39":"#64daf3");
   strip(77,8,charge,charged?"#ffed8e":"#c88cff");
   for(let n=0;n<3;n++){
@@ -1430,7 +1430,7 @@ function hud() {
     const who=online?(seat===i?"ВЫ":"P"+(i+1)):!mode&&i?"ИИ":"P"+(i+1);
     text(Fight.names[p.id]+"  /  "+(online?.names?.[i]||who),62,online?.names?14:18);
     for(let j=0;j<2;j++)label("◆",(i?550:410)+(i?1:-1)*21*j,60,17,j<g.wins[i]?"#ffcd42":"#655b70");
-    bar(67,18,p.hp/Balance.stats.baseHP,col);
+    bar(67,18,p.hp/p.maxHP,col);
     text(Math.ceil(p.hp)+" HP"+(p.horse?"   КОНЬ +"+Math.ceil(p.horse):""),81,13,"white",7);
     bar(90,10,p.energy/Balance.stats.maxEnergy,p.manaLock?"#ff553a":"#ffcf40");
     text(Math.floor(p.energy)+" / "+Balance.stats.maxEnergy,99,10,"#fff8d7",7);
@@ -1454,7 +1454,7 @@ function hud() {
     if(g.spark[i])buffs.push("ВСПЛЕСК");
     if(p.id===18 && !p.buffTime)buffs.push("ДУХИ ЧЕРЕЗ "+Math.ceil(10-p.fragrance/Fight.hz)+" С");
     if(p.effects.flight)buffs.push("ПОЛЁТ  "+Math.ceil(p.effects.flight/Fight.hz)+" С");
-    if(p.grove && p.hp<Balance.stats.baseHP)buffs.push("БЕРЁЗЫ  +3 HP/С");
+    if(p.grove && p.hp<p.maxHP)buffs.push("БЕРЁЗЫ  +3 HP/С");
     if(p.effects.check)buffs.push("CHECK ENGINE  "+Math.ceil(p.effects.check/Fight.hz)+" С");
     if(p.roll)buffs.push("ШАР  ◀ ▶  "+Math.ceil(p.roll/Fight.hz)+" С");
     if(p.minis)buffs.push("ВОВЧИКИ • ТОЛЬКО НОГИ  "+Math.ceil(p.swarm/Fight.hz)+" С");

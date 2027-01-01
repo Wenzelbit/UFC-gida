@@ -38,3 +38,20 @@ test("Makarov tires for two seconds after seven hits", () => {
   assert.equal(hits, 7);
   assert.equal(p.tiredUntil - g.clock, 144);
 });
+
+test("every fighter respawns at their own cap and timeout compares percentages", () => {
+  for (const [id, name] of F.names.entries()) {
+    const g=F.create(id,1);
+    g.intro=0;
+    const [p,q]=g.players;
+    assert.equal(p.hp,F.balance.roster[id].hp,name);
+    assert.equal(p.hp,p.maxHP);
+    p.hp*=.5;
+    q.hp*=.5;
+    g.time=1;
+    F.step(g,[0,0]);
+    assert.equal(g.winner,-1,name);
+    for(let i=0;i<130;i++)F.step(g,[0,0]);
+    assert.equal(g.players[0].hp,p.maxHP,name);
+  }
+});

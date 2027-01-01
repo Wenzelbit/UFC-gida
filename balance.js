@@ -106,20 +106,52 @@ const Balance = (() => {
   };
   const meter = {start:12, passive:0.22/hz, hit:6, damage:0.9, combo:2, repeated:1,
     repeatLimit:3, limit:100, lock:5*hz, comboWindow:37, comboBonusLimit:4};
+  // Tune one row per fighter. Multipliers affect movement, normal strikes,
+  // natural stamina recovery and earned meter (not the initial charge).
+  const profile=(role,hp,speed,power,regen,charge)=>({role,hp,speed,power,regen,charge});
+  const roster=[
+    //                  Роль        HP  шаг   удар  стам. ульта
+    profile("Боксёр",       100,1,   1,   .88, .72), // Джексон
+    profile("Контроль",     100,1,   1,   1,   1),   // Белоножко
+    profile("Вампир",       102,1,   1.06,1.08,1.10),// Богатов
+    profile("Спринтер",     94, 1.02,.96, .97, .87), // Чечёткин
+    profile("Универсал",    100,1,   1,   1,   1),   // Козлов
+    profile("Берсерк",      88, 1,   .95, .94, .88), // Квон
+    profile("Спринтер",     90, 1.06,1,   1,   1),   // Макаров
+    profile("Боец",         105,1,   1.04,1.06,1),   // Максимов
+    profile("Всадник",      96, 1,   1,   1,   .98), // Морозов
+    profile("Контроль",     104,1,   1.04,1.05,1.05),// Мосин
+    profile("Тяжеловес",    116,.92, 1,   .95, 1.05),// Подосёнов
+    profile("Регенерация",  88, 1,   1,   1,   .92), // Полехина
+    profile("Ловкач",       103,1.04,1.04,1.05,1.05),// Сёмин
+    profile("Дальнобой",    108,1,   1.06,1.08,1.1), // Шеститка
+    profile("Тяжеловес",    112,.97, 1.08,.96, 1.1), // Вальяников
+    profile("Контроль",     96, 1,   1,   .97, .95), // Иваныч
+    profile("Спринтер",     100,1.06,1,   1,   1),   // Соколов
+    profile("Регенерация",  98, 1,   1.07,1.12,1.14),// Моисеев
+    profile("Специалист",   86, 1,   .9,  .88, .62), // Кузин
+    profile("Танк",         120,.94, 1,   .94, 1),   // Лаврухин
+    profile("Регенерация",  94, 1.04,1.04,.74, 1.05),// Дронов
+    profile("Штурмовик",    92, 1,   .97, .96, .93), // Артёмов
+    profile("Тяжеловес",    110,.98, 1.07,1,   1.12),// Лобацевич
+    profile("Вампир",       98, 1,   1,   1,   1),   // Овсеевич
+    profile("Специалист",   94, 1,   .97, .98, .86), // Малков
+    profile("Контроль",     96, 1,   .98, 1,   .92)  // Сигида
+  ];
   const guard = {base:7, perDamage:3.6, heavy:8, recoverAt:24, regen:0.35, run:1.2};
   // Side-view sprite is 648 × 258. Both legs use the right bumper as x.
   const car = Object.freeze({width:448,height:178,ground:470,tail:56,hood:108});
   const stats = {
-    left:66,right:894,chaseCost:18,sparkHP:30,rollTime:5*hz, swarmTime:10*hz, rollSpeed:10, rollDamage:12, miniDamage:0.65,
+    left:66,right:894,chaseCost:18,sparkHP:30,rollTime:5*hz, swarmTime:10*hz, rollSpeed:10, rollDamage:12, miniDamage:0.65, miniExposure:.55,
     introTicks:155, fightTicks:35, busTicks:180,
     cowHeight:190,
     // Teat tips on the trimmed 346 × 305 sprite, measured from bottom centre.
     udder:[[116,177],[120,162],[117,145],[111,128],[103,116],[94,112]],
-    speed:4, sprint:7, gravity:0.78, jump:19.1, heavyJump:11.2, heavySpeed:0.68,
+    speed:4, sprint:7, gravity:0.78, jump:19.1, heavyJump:11.2,
     heavyPower:1.16, horseJump:9.6, spacing:91, crossHeight:156, reach:480,
-    quadSpeed:1.62, quadJumpBonus:1, blinkSpeed:2.05, chickenSpeed:1.25, sokolovSpeed:1.06,
+    quadSpeed:1.62, quadJumpBonus:1, blinkSpeed:2.05, chickenSpeed:1.25,
     demonSpeed:1.3, demonSway:.36, giantReach:1.45, giantPower:2, buffPower:1.35,
-    handReachBonus:{2:66,13:46,7:9}, comboFloor:.55, comboFalloff:.1,
+    handReachBonus:{10:25,2:66,13:46,7:9}, comboFloor:.55, comboFalloff:.1,
     drainHeal:2, drainCap:20, heavyHit:6, smokeInterrupt:4, hookStun:42, pull:21,
     foldPush:98, foldTravel:20, foldSpeed:55, carStun:53, satelliteStun:42,
     repeatGap:44,repeatCap:5,repeatRest:42,fatigueHits:7,fatigueSpeed:.8,
@@ -129,7 +161,7 @@ const Balance = (() => {
     handshakeRange:180, handshakeDamage:22, danceDamage:15, blinkEvery:43,
     reverseMin:5*hz, reverseMax:10*hz, carCap:25, carSpeed:25, carBack:7,
     satelliteDelay:46, satelliteRadius:96, milkEvery:18, milkDamage:0.45,
-    chipEvery:6, chipDamage:0.85, windEvery:119, windDamage:4, puddleEvery:45,
+    chipEvery:6, chipDamage:0.85, summonExposure:.45, windEvery:88, windDamage:4, puddleEvery:45,
     horseHP:20, biteRange:145, biteDamage:3, biteCooldown:2*hz,
     foldStun:hz, maxShots:90, miniSlow:0.55,
   };
@@ -162,6 +194,6 @@ const Balance = (() => {
     const [pose,start,end,reach,damage,height]=m;
     return {id,pose,start,end,reach,damage,height,last:start+({airLight:2,airMedium:3,spike:links.finish.active-1,ram:32,rush:30}[id]??4)};
   }
-  return {words,arenas,car,upperTop:214,links,motion,scents,hz,names,skills,titles,ult,toasts,moves,costs,chaos,duration,meter,guard,stats};
+  return {roster,words,arenas,car,upperTop:214,links,motion,scents,hz,names,skills,titles,ult,toasts,moves,costs,chaos,duration,meter,guard,stats};
 })();
 if(typeof module!=="undefined")module.exports=Balance;
