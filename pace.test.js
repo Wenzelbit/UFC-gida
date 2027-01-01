@@ -61,7 +61,7 @@ test("five corner sweeps force a one-second recovery",()=>{
   g.intro=0;q.x=F.balance.stats.right;p.x=q.x-100;
   let hits=0;
   for(let t=0;t<300&&!p.restUntil;t++){
-    F.step(g,[t%5?0:40,0]);
+    F.step(g,[t%5?0:136,0]);
     if(g.events.some(e=>e.tick===g.tick&&e.kind==="hit"))hits++;
   }
   assert.equal(hits,5);
@@ -69,7 +69,7 @@ test("five corner sweeps force a one-second recovery",()=>{
   const attack=p.attackId;
   let free=0;
   while(g.clock+1<p.restUntil){
-    F.step(g,[g.tick%2?40:0,0]);
+    F.step(g,[g.tick%2?136:0,0]);
     assert.equal(p.attackId,attack);
     if(!q.stun&&!g.freeze)free++;
   }

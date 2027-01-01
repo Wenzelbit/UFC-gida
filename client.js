@@ -659,12 +659,13 @@ function cycle(d) {
     );
 }
 let doneSheets=0;
-Promise.all([...cinemaSheets,...knockoutSheets,...heavenSheets,...arrivalSheets,finalAtlas,...newTakes,...impactSheets,...retreatSheets,finisherArt,...portraits, ...team, ride, artRoster, specialSheet,priestSheet,kuzinSheet,pazSheet,duoHeads,valyanikovSheet,makarovSheet,cowSheet,m5Sheet,duoCards,duoCombat,duoMoves,vehicleSheet,grabSheet,kwonSheet,stepSheet,...officeSheets,...motionArt,...actionSheets].map(async(src,i,all)=>{
+Promise.all([...cinemaSheets,...upperSheets,...knockoutSheets,...heavenSheets,...arrivalSheets,finalAtlas,...newTakes,...impactSheets,...retreatSheets,finisherArt,...portraits, ...team, ride, artRoster, specialSheet,priestSheet,kuzinSheet,pazSheet,duoHeads,valyanikovSheet,makarovSheet,cowSheet,m5Sheet,duoCards,duoCombat,duoMoves,vehicleSheet,grabSheet,kwonSheet,stepSheet,...officeSheets,...motionArt,...actionSheets].map(async(src,i,all)=>{
   const sheet=await prepare(src,i===3||i===4||src===knockoutSheets[4]||src===heavenSheets[0]);
   $("#loading progress").value=.93*(++doneSheets/all.length);
   return sheet;
 })).then((images) => {
   Cinema.load(...images.splice(0,cinemaSheets.length));
+  Uppercut.load(images.splice(0,upperSheets.length));
   Knockout.load(...images.splice(0,knockoutSheets.length));
   Heaven.load(...images.splice(0,heavenSheets.length));
   Arrivals.load(...images.splice(0,arrivalSheets.length));
@@ -1202,6 +1203,7 @@ function spriteBody(p, i) {
   c.translate(p.x, 470 - p.y);
   c.scale(p.dir, 1);
   if(!fallen && hitPose(p,i)){c.restore();return;}
+  if(!fallen && Uppercut.draw(p,i)){c.restore();return;}
   if(p.attack==="kick" && p.strikeStyle==="turn" && !fallen && !p.horse && !p.small && !p.big && !p.pants && !p.effects.ice && !p.effects.demon && !p.effects.quad && !p.effects.chicken){
     if(p.age>=3 && p.age<8){
       const step=walkFrame({id:p.id,walk:-p.dir,dir:p.dir,gait:.5}).frame;

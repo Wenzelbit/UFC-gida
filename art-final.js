@@ -390,29 +390,34 @@ const Finale=(()=>{
     case 23:{
       const pull=ease(21,73),kick=part(91,126);
       if(t<73){
-        c.save();c.beginPath();c.rect(0,0,960,433);c.clip();
-        stamp(victim,X-105*pull,348+181*pull-78*sin(pull*PI),220,-1,-pull*.34);
+        const packed=ease(37,73);
+        c.save();c.beginPath();c.rect(0,0,960,414);c.clip();
+        stamp(victim,X-134*pull,348+69*pull-78*sin(pull*PI),220*(1-.83*packed),-1,-pull*.34);
         c.restore();
       }
-      if(t<91)stamp(Cinema.final(t<73?8:9),464,365,210);
-      else if(t<126){
-        const img=Cinema.final(10),w=220*img.width/img.height;
-        // The airborne bag separates from the boot after contact.
-        const layer=(start,end,x,y,angle)=>{
-          c.save();c.translate(x,y);c.rotate(angle);
-          c.drawImage(img,img.width*start,0,img.width*(end-start),img.height,
-            -w*(end-start)/2,-110,w*(end-start),220);
-          c.restore();
-        };
-        layer(0,.63,456,360,0);
-        layer(.63,1,456+w/2+131*kick,360-128*sin(PI*kick),kick*PI*2);
+      if(t<91){
+        const h=t<73?188:167;
+        stamp(Cinema.final(t<73?8:9),464,Y-h/2,h);
+      }else if(t<126){
+        // Keep the planted foot in place as the bag travels back to the hands.
+        stamp(Cinema.final(10),460,370,200);
+        stamp(Cinema.bag(),589+86*sin(PI*kick)-6*kick,367-119*sin(PI*kick)-65*kick,80,1,kick*PI*2);
       }else{
-        stamp(Cinema.final(11),539+190*(1-ease(126,138)),360,220,1,.08*sin(t*.3));
+        const shake=sin((t-126)*.36)*ease(126,135)*(1-ease(180,204));
+        c.save();c.beginPath();c.rect(0,343,960,Y-343);c.clip();
         for(let j=0;j<6;j++){
-          const a=part(135+j*5,175+j*5);
-          if(a>0)piece(j/6,(j+1)/6,-23+a*(j-2)*52,90-j*36+119*a*a,-a*(2+j));
+          const a=part(135+j*5,165+j*5);
+          if(a>0){
+            // Every piece starts inside the opening, measured from its own centre.
+            const y=323+124*a;
+            piece(j/6,(j+1)/6,584-X+a*(j-2)*46,y-(Y-220+(j+.5)*220/6),-a*(2+j));
+          }
         }
-        scatter(600,343,t-135);
+        scatter(584,346,t-135);
+        c.restore();
+        c.save();c.translate(495,Y);c.rotate(.06*shake);
+        stamp(Cinema.final(11),44,-110,220);
+        c.restore();
       }
       break;}
     case 24:{

@@ -207,9 +207,10 @@ const Arrivals=(()=>{
         }else if(t<190)walk(501+62*u(143,190));else idle(563);
         break;
       case 23:
-        stamp(Cinema.courier(t,t>=88&&t<119),80+318*u(0,91)-460*u(120,197),464,185,t<120?1:-1);
+        stamp(Cinema.courier(t,t>=88&&t<119),80+318*u(0,91)-460*u(120,197),470,Cinema.courierHeight,t<120?1:-1);
         if(t<115)idle(545,470,-1);
-        else stamp(Cinema.final(t<142?8:9),536,470,202,-1);
+        else if(t<162)stamp(Cinema.final(t<142?8:9),536,470,t<142?188:167,-1);
+        else idle(545,470,-1);
         break;
       case 24:{
         const a=u(46,156),x=129+675*u(-9,113);

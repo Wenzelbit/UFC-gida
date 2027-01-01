@@ -95,7 +95,7 @@ const Fight = (() => {
       else if (r<.12+.11*(level+1) && p.id!==18 && (p.id!==17||p.hp<=p.maxHP-12) && p.energy>=cost(p)[0] && !p.cooldown) keys=2048;
     } else if (enemy.guard && d<110 && level) keys=1024;
     else if (r<.12) keys=3-forward;
-    else if (r>[.38,.22,.12][level]) keys=[16,32,64,128,24,136,16,32][Math.floor(Math.random()*8)];
+    else if (r>[.38,.22,.12][level]) keys=[16,32,64,128,40,136,16,32][Math.floor(Math.random()*8)];
     brain.keys=keys;
     return keys;
   }
@@ -578,7 +578,7 @@ const Fight = (() => {
     }
     if(cmd&2048)return "special";
     if(cmd&1024)return "throw";
-    if(cmd&8)return cmd&16?"upper":cmd&64?"low":"sweep";
+    if(cmd&8)return cmd&(16|32)?"upper":cmd&64?"low":"sweep";
     return cmd&16?"jab":cmd&32?"body":cmd&64?"kick":"low";
   }
   function windows(p) {
@@ -710,7 +710,7 @@ const Fight = (() => {
     p.repeatedJab=from==="jab" && name==="jab";
     const toward=p.dir===1?2:1;
     // Count the physical button even when a string substitutes a different move.
-    p.strikeKey=grounded.includes(name)?(cmd&240):0;
+    p.strikeKey=name==="upper"?32:grounded.includes(name)?(cmd&240):0;
     p.strikeStyle=name==="kick" && cmd&64 && cmd&(3^toward)?"turn":
       name==="body" && cmd&32 && cmd&toward?"drive":"";
     p.wallAim=name==="spike" && !!(cmd&(p.dir===1?2:1));
@@ -1186,7 +1186,7 @@ const Fight = (() => {
     }
     Duel.contact(g,i,a,blocked,hp-q.hp,o);
     const dir=o.v?Math.sign(o.v):sign;
-    const contactX=q.x-dir*(q.small?21:q.big?50:36),cy=clamp(y,q.y+8,q.y+height(q)-6);
+    const contactX=q.x-dir*(q.small?21:q.big?50:36),cy=clamp(a==="upper"?Math.max(y,q.y+174):y,q.y+8,q.y+height(q)-6);
     g.fx={attack:a,x:contactX,y:470-cy,tick:g.tick,blocked,id:p.id,heavy:launch&&!blocked};
     if(!blocked&&!pool&&!rapid){p.displayCount=p.combo||p.lastSeries||0;p.displayAt=g.clock;}
     // Keep each contact, including both halves of a simultaneous trade.

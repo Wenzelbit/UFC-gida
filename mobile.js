@@ -170,7 +170,7 @@ window.Mobile=(()=>{
   if(touch){
     document.body.classList.add("handheld");
     window.addEventListener("blur",release);
-    $("#guide").querySelector("h2").insertAdjacentHTML("afterend","<p>Стик слева — движение, вверх — прыжок, вниз — присед. Можно одновременно держать направление и бить. Рука / Сила / Нога / Лоу соответствуют ← ↑ → ↓. Спец — E, ульта — R, захват — блок + «Рука» (Q). Для альтернативной ульты держи стик вниз.</p>");
+    $("#guide").querySelector("h2").insertAdjacentHTML("afterend","<p>Вниз + «Сильный» — апперкот, вниз + «Лоу-кик» — подсечка. Стик слева — движение, вверх — прыжок, вниз — присед. Можно одновременно держать направление и бить. Рука / Сила / Нога / Лоу соответствуют ← ↑ → ↓. Спец — E, ульта — R, захват — блок + «Рука» (Q). Для альтернативной ульты держи стик вниз.</p>");
   }
   function stop(){
     waiting=false;hosting=false;local=remote=edges=0;native?.stop();

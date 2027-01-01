@@ -139,9 +139,10 @@ const Crew=(()=>{
         const dest=courier?(x+q.x)/2:q.x-d*72;
         const u=Math.min(1,t/42,(108-t)/35);
         const hx=(d===1?-95:1055)*(1-u)+dest*u;
-        stamp(courier?Cinema.courier(t,t>=42&&t<74):sprites[10][t>38&&t<80?1+Math.floor(t/5)%2:0],hx,375+Math.sin(t*.5)*4,184,d*(t<74?1:-1));
+        const h=courier?Cinema.courierHeight:184;
+        stamp(courier?Cinema.courier(t,t>=42&&t<74):sprites[10][t>38&&t<80?1+Math.floor(t/5)%2:0],hx,470-h/2+Math.sin(t*.5)*2,h,d*(t<74?1:-1));
         if(courier){
-          label("Яндекс Еда",hx,269,18,"#ffdc36");
+          label("Яндекс Еда",hx,235,18,"#ffdc36");
           if(t>33&&t<75)for(const f of [p,q]){
             const bx=hx+(f.x-hx)*Math.min(1,(t-33)/21);
             rect(bx-14,333,28,32,"#ffd12b");rect(bx-6,342,12,12,"#342029");
