@@ -218,7 +218,7 @@ window.Lobby = (() => {
   }
   function showCup(c,data){
     const wasPlaying=c.started;
-    c.exitUntil=0;c.cup=data;c.seat=data.seat;options.arena=data.arena;
+    c.exitUntil=0;c.cup=data;c.seat=data.seat;
     const current=data.games.find(m=>m.key===data.watch);
     if(current){
       if(wasPlaying&&c.round!==data.serial){options.onBracket();c.started=false;}
@@ -233,7 +233,7 @@ window.Lobby = (() => {
     el("home").hidden=el("wait").hidden=true;
     el("bracket").hidden=false;
     if(!ui.open)ui.showModal();
-    el("link").textContent="КУБОК  •  "+stages[options.arena];
+    el("link").textContent="МОЯ АРЕНА  •  "+stages[options.arena];
     el("cup-copy").textContent=c.code;
     el("cup-heading").textContent=c.name;
     const player=n=>data.roster.find(p=>p.number===n);
@@ -529,7 +529,7 @@ window.Lobby = (() => {
     el("pin").value="";
     el("fighter").textContent = Fight.names[config.pick];
     el("name").placeholder = "Арена " + Fight.names[config.pick];
-    el("arena").textContent = Fight.names[config.pick] + " · " + stages[config.arena];
+    el("arena").textContent = Fight.names[config.pick] + " · " + stages[config.arena]+" · Жребий 50/50";
     el("home").hidden = false;
     el("wait").hidden = true;
     el("link").textContent = "Подключение…";

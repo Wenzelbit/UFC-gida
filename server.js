@@ -101,7 +101,13 @@ function createServer({ fight = Fight, waitMs = 300000, rematchMs = 120000,
   }
   function start(r) {
     const [a, b] = r.clients;
+    // One draw for the whole match, including spectators and all rounds.
+    if(!r.game && a.voted && b.voted){
+      r.votes=[a.arena,b.arena];
+      r.arena=r.votes[crypto.randomInt(2)];
+    }
     r.game = fight.create(a.id, b.id, r.arena, crypto.randomInt(5));
+    if(r.votes)r.game.votes=r.votes;
     r.keys.fill(0);
     r.taps.fill(0);
     r.ready.fill(false);
@@ -181,6 +187,7 @@ function createServer({ fight = Fight, waitMs = 300000, rematchMs = 120000,
       return fail("Это имя уже занято.");
     const c = {
       nick,res, id, peer, token: crypto.randomUUID(), seq: 0, joined: now, seen: now, ping: now,
+      voted: /^\d+$/.test(params.get("arena")) && Number(params.get("arena"))<Fight.balance.arenas.length,
       arena: /^\d+$/.test(params.get("arena")) && Number(params.get("arena"))<Fight.balance.arenas.length ? Number(params.get("arena")) : 4,
     };
     tokens.set(c.token, c);

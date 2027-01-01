@@ -18,7 +18,7 @@ public final class Game extends Activity {
     private WebView web;
     private volatile Link active;
     private static final String HOME="file:///android_asset/index.html";
-    private static final int PORT=39472, VERSION=0x47494413;
+    private static final int PORT=39472, VERSION=0x47494415, ARENAS=26;
     private static boolean local(InetAddress ip) {
         return ip instanceof Inet4Address && ip.isSiteLocalAddress();
     }
@@ -250,19 +250,22 @@ public final class Game extends Activity {
                 peer.setTcpNoDelay(true);peer.setSoTimeout(9000);
                 DataInputStream in=new DataInputStream(new BufferedInputStream(peer.getInputStream()));
                 DataOutputStream out=new DataOutputStream(peer.getOutputStream());
-                int other,seed,stage;
+                int other,seed,stage,proposal;
                 if(server){
                     if(in.readInt()!=VERSION||in.readInt()!=pin)throw new IOException();
-                    other=in.readInt();stage=arena;seed=new SecureRandom().nextInt();
-                    out.writeInt(VERSION);out.writeInt(fighter);out.writeInt(stage);out.writeInt(seed);
+                    other=in.readInt();proposal=in.readInt();
+                    if(proposal<0||proposal>=ARENAS)throw new IOException();
+                    SecureRandom random=new SecureRandom();
+                    stage=random.nextBoolean()?arena:proposal;seed=random.nextInt();
+                    out.writeInt(VERSION);out.writeInt(fighter);out.writeInt(stage);out.writeInt(seed);out.writeInt(arena);
                 }else{
-                    out.writeInt(VERSION);out.writeInt(pin);out.writeInt(fighter);
+                    out.writeInt(VERSION);out.writeInt(pin);out.writeInt(fighter);out.writeInt(arena);
                     if(in.readInt()!=VERSION)throw new IOException();
-                    other=in.readInt();stage=in.readInt();seed=in.readInt();
+                    other=in.readInt();stage=in.readInt();seed=in.readInt();proposal=in.readInt();
                 }
-                if(other<0||other>=count||stage<0||stage>=8)throw new IOException();
+                if(other<0||other>=count||stage<0||stage>=ARENAS||proposal<0||proposal>=ARENAS||(stage!=arena&&stage!=proposal))throw new IOException();
 
-                event("begin",(server?0:1)+","+other+","+stage+","+seed);
+                event("begin",(server?0:1)+","+other+","+stage+","+seed+","+proposal);
                 new Thread(()->write(out)).start();
                 while(!closed){
                     int v=in.readInt();

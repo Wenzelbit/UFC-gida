@@ -667,3 +667,8 @@ footer {
 #rankings button.on:after{content:" ▾"}
 #rankings p{color:#e0be96;font-size:.8em}
 #grid button {flex-basis:4.85cqw}
+#arenaList {overflow:auto;height:29.8cqw;grid-template-rows:none;grid-auto-rows:3.72cqw;align-content:start;scrollbar-color:#ad723b #200606;touch-action:pan-y}
+#arenaSets {display:flex;gap:.45em}
+#arenaPicker #arenaSets button,#arenaPicker #arenaRandom {padding:.52em .85em;border:1px solid #995934;font-size:1em;background:#260907}
+#arenaPicker #arenaSets [aria-pressed=true]{color:#fff4ce;border-color:#ffc262;background:linear-gradient(#ac411f,#6f1c0c)}
+#arenaPicker #arenaRandom {color:#ffd27f}

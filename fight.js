@@ -1545,7 +1545,7 @@ const Fight = (() => {
       const shot=B.shotAt(g);
       if(shot){
         if(raw.some(k=>k&8192)){g.intro=S.introTicks;emit(g,"skipIntro",0);return;}
-        if(shot.t===shot.cue&&![9,24].includes(shot.id))emit(g,"lineIn",shot.seat,{line:shot.id});
+        if(shot.t===shot.cue&&shot.id!==9)emit(g,"lineIn",shot.seat,{line:shot.id});
         if(shot.id===7&&shot.t===24)emit(g,"lineIn",shot.seat,{line:26});
         if(shot.t===8||shot.t===96)emit(g,"entrance",shot.seat,{idIn:shot.id,impact:shot.t===96});
       }

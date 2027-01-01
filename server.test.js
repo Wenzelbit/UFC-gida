@@ -270,3 +270,13 @@ test("LAN ranking stores only completed player results and survives restart",tim
     {nick:"Ира",wins:0,cups:0,damage:0},{nick:"Вова",wins:1,cups:0,damage:99.5}
   ]);
 });
+
+test("both clients see one draw from their two map nominations",timeout,async t=>{
+  const {stream}=await fixture(t);
+  const a=await stream(0,"create",{arena:25});
+  const b=await stream(1,"join",{arena:8,code:a.code});
+  const games=await Promise.all([a,b].map(c=>c.nextGame(()=>true)));
+  assert.deepEqual(games[0].votes,[25,8]);
+  assert.ok(games[0].votes.includes(games[0].arena));
+  assert.equal(games[0].arena,games[1].arena);
+});

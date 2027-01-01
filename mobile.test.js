@@ -24,7 +24,7 @@ test("opening cues, smoke break and guest skip preserve the round clock",()=>{
       Fight.step(g,[0,0]);
       for(const e of g.events)if(e.tick===g.tick&&e.kind==="lineIn")lines.push(e.line);
     }
-    assert.deepEqual(lines,[...(id===7?[26]:[]),...([9,24].includes(id)?[]:[id]),26,7]);
+    assert.deepEqual(lines,[...(id===7?[26]:[]),...(id===9?[]:[id]),26,7]);
     assert.equal(g.time,time);
   }
   const g=Fight.create(18,16);

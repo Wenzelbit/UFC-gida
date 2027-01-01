@@ -32,56 +32,72 @@ const {introTicks,fightTicks}=Balance.stats;
 const arenaNames = Balance.arenas.map(name=>name.toUpperCase());
 let arena = 4,
   voice = Math.floor(Math.random() * 5);
-function selectArena(delta = 0) {
-
-  arena = (arena + delta + arenaNames.length) % arenaNames.length;
-  $("#stage").dataset.arena = arena;
-  $("#arenaName").textContent = arenaNames[arena];
-  const preview=$("#arenaPreview"), stage=getComputedStyle($("#stage"));
-  preview.style.backgroundImage=stage.backgroundImage;
-  preview.style.backgroundSize=stage.backgroundSize;
-  preview.style.backgroundPosition=stage.backgroundPosition;
-  $("#arenaCount").textContent=(arena+1)+" / "+arenaNames.length;
-  if (delta) sound();
+const proposals=[4,4];
+const sharedScreen=()=>mode===1&&!window.Gida;
+const voter=()=>sharedScreen()?side:0;
+const poolFor=id=>Balance.pools.find(list=>list.includes(id));
+function selectArena(delta=0){
+  const current=proposals[voter()],pool=poolFor(current);
+  setArena(pool[(pool.indexOf(current)+delta+pool.length)%pool.length]);
+  if(delta)sound();
 }
-$("#prior").onclick = () => selectArena(-1);
-$("#after").onclick = () => selectArena(1);
+function setArena(id){
+  proposals[voter()]=arena=id;
+  const pool=poolFor(id);
+  $("#stage").dataset.arena=id;
+  $("#arenaName").textContent=arenaNames[id];
+  const preview=$("#arenaPreview"),stage=getComputedStyle($("#stage"));
+  for(const key of ["backgroundImage","backgroundSize","backgroundPosition"])preview.style[key]=stage[key];
+  $("#arenaCount").textContent=(sharedScreen()?"И"+(side+1)+" · ":"")+(pool.indexOf(id)+1)+" / "+pool.length;
+}
+$("#prior").onclick=()=>selectArena(-1);
+$("#after").onclick=()=>selectArena(1);
 selectArena();
 const picker=$("#arenaPicker"), gallery=$("#arenaList"), previewCanvas=$("#arenaMotion");
 const previewContext=previewCanvas.getContext("2d");
-let candidate=0, previewFrame=0;
+let candidate=0,previewFrame=0,pool=poolFor(arena);
 function previewArena(id){
-  candidate=(id+arenaNames.length)%arenaNames.length;
-  $("#arenaLarge").dataset.arena=candidate;
-  $("#arenaTitle").textContent=arenaNames[candidate];
-  $("#arenaIndex").textContent=String(candidate+1).padStart(2,"0")+" / "+arenaNames.length;
-  for(const [index,b] of [...gallery.children].entries()){
-    b.classList.toggle("highlight",index===candidate);
-    b.setAttribute("aria-pressed",index===arena);
+  candidate=id;
+  $("#arenaLarge").dataset.arena=id;
+  $("#arenaTitle").textContent=arenaNames[id];
+  $("#arenaIndex").textContent=String(pool.indexOf(id)+1).padStart(2,"0")+" / "+pool.length;
+  for(const b of gallery.children){
+    b.classList.toggle("highlight",+b.value===id);
+    b.setAttribute("aria-pressed",+b.value===arena);
   }
   previewContext.clearRect(0,0,960,540);
   previewFrame=0;
 }
 function acceptArena(id){
-  selectArena(id-arena);
-  picker.close();
+  setArena(id);sound();picker.close();
   $("#start").focus({preventScroll:true});
 }
-for(const [id,title] of Balance.arenas.entries()){
-  const b=document.createElement("button");
-  b.innerHTML='<span class="arenaArt" data-arena="'+id+'"></span><span>'+title+'</span>';
-  b.onfocus=()=>previewArena(id);
-  b.onpointerenter=()=>previewArena(id);
-  b.onclick=()=>acceptArena(id);
-  gallery.append(b);
+function showPool(list){
+  pool=list;
+  gallery.replaceChildren();
+  for(const id of list){
+    const b=document.createElement("button");
+    b.value=id;
+    b.innerHTML='<span class="arenaArt" data-arena="'+id+'"></span><span>'+Balance.arenas[id]+'</span>';
+    b.onfocus=()=>previewArena(id);
+    b.onpointerenter=e=>{if(e.pointerType==="mouse")previewArena(id)};
+    b.onclick=e=>{if(e.pointerType==="touch")previewArena(id);else acceptArena(id)};
+    gallery.append(b);
+  }
+  for(const [i,b] of [...$("#arenaSets").children].entries())b.setAttribute("aria-pressed",list===Balance.pools[i]);
+  gallery.children[Math.max(0,list.indexOf(arena))].focus();
 }
 function openArenas(){
   if(g||picker.open)return;
-  picker.showModal();
-  $("#arenaOpen").setAttribute("aria-expanded","true");
-  gallery.children[arena].focus();
-  previewArena(arena);
+  $("#arenaHeading").textContent=sharedScreen()?"ИГРОК "+(side+1):"АРЕНЫ";
+  picker.showModal();$("#arenaOpen").setAttribute("aria-expanded","true");
+  showPool(poolFor(arena));
 }
+[...$("#arenaSets").children].forEach((b,i)=>b.onclick=()=>showPool(Balance.pools[i]));
+$("#arenaRandom").onclick=()=>{
+  const index=Math.floor(Math.random()*pool.length);
+  gallery.children[index].focus();previewArena(pool[index]);sound();
+};
 $("#arenaOpen").onclick=openArenas;
 $("#arenaCancel").onclick=()=>picker.close();
 $("#arenaConfirm").onclick=()=>acceptArena(candidate);
@@ -94,8 +110,8 @@ picker.onkeydown=e=>{
   const d=({ArrowUp:-1,ArrowDown:1,ArrowLeft:-1,ArrowRight:1,KeyA:-1,KeyD:1})[e.code];
   if(d){
     e.preventDefault();
-    gallery.children[(candidate+d+arenaNames.length)%arenaNames.length].focus();
-  }else if(e.code==="Enter"&&e.target!==$("#arenaCancel")){
+    gallery.children[(pool.indexOf(candidate)+d+pool.length)%pool.length].focus();
+  }else if(e.code==="Enter"&&gallery.contains(e.target)){
     e.preventDefault();acceptArena(candidate);
   }
   e.stopPropagation();
@@ -642,7 +658,7 @@ function cycle(d) {
 }
 let doneSheets=0;
 Promise.all([...cinemaSheets,...arrivalSheets,finalAtlas,...newTakes,...impactSheets,...retreatSheets,finisherArt,...portraits, ...team, ride, artRoster, specialSheet,priestSheet,kuzinSheet,pazSheet,duoHeads,valyanikovSheet,makarovSheet,cowSheet,m5Sheet,duoCards,duoCombat,duoMoves,vehicleSheet,grabSheet,kwonSheet,stepSheet,...officeSheets,...motionArt,...actionSheets].map(async(src,i,all)=>{
-  const sheet=await prepare(src,i===3);
+  const sheet=await prepare(src,i===3||i===4);
   $("#loading progress").value=.93*(++doneSheets/all.length);
   return sheet;
 })).then((images) => {
@@ -875,7 +891,10 @@ function start() {
   lastFx = null;
   seenEgg.fill(-1);
   menu.hidden = true;
-  g = Fight.create(pick, opponent, arena, voice);
+  const chosen=sharedScreen()?proposals[Math.floor(Math.random()*2)]:arena;
+  $("#stage").dataset.arena=chosen;
+  g = Fight.create(pick, opponent, chosen, voice);
+  if(sharedScreen())g.votes=proposals.slice();
   voice = (voice + 1) % 5;
 }
 $("#start").onclick = start;

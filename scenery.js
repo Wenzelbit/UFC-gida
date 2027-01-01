@@ -1,3 +1,21 @@
+const venues=[],musicians=[];
+function loadVenues(background,kaluga,band){
+  const grid=[0,313,627,940,1254];
+  musicians.push(...splitSheet(band,[grid,grid]));
+  const style=document.createElement("style");
+  for(let id=8;id<Balance.arenas.length;id++){
+    const local=id<10,atlas=local?kaluga:background,n=id-(local?8:10);
+    const cols=local?1:4,rows=local?2:4;
+    const w=atlas.width/cols,h=atlas.height/rows;
+    // Keep the concert wings on wide displays and the entire monument in frame.
+    const tile=canvas(local?1200:416,local?540:234);
+    tile.getContext("2d").drawImage(atlas,n%cols*w+3,Math.floor(n/cols)*h+3,w-6,h-6,0,0,tile.width,tile.height);
+    const img=venues[id]=new Image();
+    img.src=tile.toDataURL("image/png");
+    style.append(':is(main,.arenaArt)[data-arena="'+id+'"]{background-image:url('+img.src+');image-rendering:pixelated}');
+  }
+  document.head.append(style);
+}
 // The same stage loop is used by the selector and both network seats.
 // Positions are derived from time, independent of the combat RNG.
 function drawScenery(c,id,t,cheer=false) {
@@ -186,6 +204,35 @@ function drawScenery(c,id,t,cheer=false) {
         }
       }
       break;
+    case 8:{
+      if(!musicians.length)break;
+      c.imageSmoothingEnabled=false;
+      const beat=t*PI/18;
+      for(const d of [-1,1]){
+        const x=480+d*266,y=206,end=480+195*sin(t*.022+d);
+        c.save();c.globalCompositeOperation="lighter";
+        const beam=c.createLinearGradient(x,y,end,415);
+        beam.addColorStop(0,d===1?"#ff577d9c":"#5faaff9c");beam.addColorStop(1,"#e399ff08");
+        c.fillStyle=beam;c.beginPath();c.moveTo(x,y);c.lineTo(end-89,415);c.lineTo(end+89,415);c.fill();
+        glow(x,y,48+12*cos(beat),"#ffd5ca98");c.restore();
+      }
+      for(const [row,x,y,h] of [[1,527,330,88],[0,339,386,114],[3,616,385,110],[2,480,399,123]]){
+        const index=Math.floor(t/(row===2?18:9)+row)%4;
+        const frame=musicians[4*row+index],w=round(h*frame.width/frame.height);
+        c.drawImage(frame,x-round(w/2),y-h,w,h);
+      }
+      fog(388,"#cf8fee32");
+      crowd(33,387,11);crowd(793,387,11);
+      break;
+    }
+    case 9: birds(145,"#423b4b",6,1.3);break;
+    case 11:case 13:case 22:
+      for(let j=0;j<21;j++)leaf(j,id===11?"#f99129":"#93b353");
+      break;
+    case 16:
+      for(let j=0;j<4;j++)glow(220*j+140,172,140+50*sin(t*.09+j),j%2?"#f446ab55":"#685bff66");
+      break;
+    case 25:birds(104,"#fff9da",4,1.6);fog(390,"#cffbff29");break;
     case 7:
       fog(378,"#c5b7d646");fog(407,"#f3d9b524");
       for(const [x,y] of [[207,199],[304,263],[434,236],[739,174],[887,96]])

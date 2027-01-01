@@ -207,7 +207,7 @@ window.Mobile=(()=>{
     $("#wifiClose").onclick=dismiss;panel.oncancel=stop;
     const direct=type==="phones";
     panel.querySelector("h2").textContent=direct?"ДВА ТЕЛЕФОНА":"СЕРВЕР WI-FI";
-    $("#wifiInfo").textContent=direct?Fight.names[selected]+"  •  "+arenaNames[arena]+"  /  Общий Wi-Fi или точка доступа. Арену выбирает ведущий.":"Выбери сервер или турнир из списка. Игра откроется в браузере. Если список пуст, запусти node server.js на ПК.";
+    $("#wifiInfo").textContent=direct?Fight.names[selected]+"  •  "+arenaNames[arena]+"  /  Общий Wi-Fi или точка доступа. По одной арене с каждого телефона. Шанс 50/50.":"Выбери сервер или турнир из списка. Игра откроется в браузере. Если список пуст, запусти node server.js на ПК.";
     $("#wifiForm").innerHTML=(direct?'<button id="hostPhone">СОЗДАТЬ БОЙ</button>':'')+
       '<input id="hostIP" placeholder="192.168.1.12" aria-label="IPv4" inputmode="decimal">'+
       '<input id="hostCode" inputmode="numeric" maxlength="'+(direct?6:5)+'" placeholder="'+(direct?'Код':'Порт')+'">'+
@@ -241,13 +241,14 @@ window.Mobile=(()=>{
     native.start(host,pin,selected,arena,Fight.names.length);
   }
   function listening(){status("Ждём второй телефон • 2 минуты");}
-  function begin(i,other,stage,seed){
+  function begin(i,other,stage,seed,proposal){
     if(!waiting)return;
     waiting=false;panel.close();hosting=i===0;seat=i;code="Wi-Fi";
     online={direct:true,close:stop};keys=[0,0];taps=[0,0];local=remote=edges=0;
     FXAudio.reset();Music.rematch();lastFx=null;seenEgg.fill(-1);
     started=paused=false;menu.hidden=true;$("#stage").dataset.arena=stage;
     g=Fight.create(i?other:selected,i?selected:other,stage,0,seed>>>0);
+    if(Number.isInteger(proposal))g.votes=i?[proposal,arena]:[arena,proposal];
   }
   function receive(n){
     if(!online?.direct||g.done)return;

@@ -112,3 +112,5 @@
 #wifi #nearby button{text-align:left;background:#422127;overflow-wrap:anywhere}
 #wifi #roomTitle{flex:1}
 #wifi #hostPhone{width:auto}
+.handheld #arenaList {height:62dvh;grid-auto-rows:10dvh;touch-action:pan-y}
+.handheld #arenaPicker #arenaSets button,.handheld #arenaPicker #arenaRandom{padding:.52em .6em;font-size:3.4dvh}

@@ -167,7 +167,7 @@ const Crew=(()=>{
     const s=g.scene;
     if(s?.kind!=="tv")return;
     const z=Math.min(1,s.age/32,(s.duration-s.age)/20);
-    const paint=screen.getContext("2d"),bg=stages[g.arena];
+    const paint=screen.getContext("2d"),bg=stages[g.arena]||venues[g.arena];
     paint.fillStyle="#15121c";paint.fillRect(0,0,960,540);
     if(bg?.naturalWidth){
       if(g.arena>=1&&g.arena<=3)paint.drawImage(bg,0,-542*(g.arena-1),960,1626);

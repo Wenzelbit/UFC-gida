@@ -2,7 +2,12 @@
 const Balance = (() => {
   const hz = 72;
   const arenas = ["Крыша", "Снежный храм", "Ночной офис", "Дикий Запад",
-    "НПО на Луне", "Витражная терраса", "Театральная площадь", "Сквер в тумане"];
+    "НПО на Луне", "Винтажная терраса", "Театральная площадь", "Сквер в тумане",
+    "Сцена под ракетой", "Шарик", "Неоновый квартал", "Осенний парк", "Завод", "Лесная чаща",
+    "Серверная", "Зал кунг-фу", "Ночной клуб", "Парковка на закате", "Стройка", "Старый бар",
+    "Школьный коридор", "Над городом", "Ферма", "Боксёрский зал", "Бюро", "Тропический пляж"];
+  const kaluga=[8,9,4,5,6,7];
+  const pools=[arenas.map((_,i)=>i).filter(i=>!kaluga.includes(i)),kaluga];
   const names = "ДЖЕКСОН БЕЛОНОЖКО БОГАТОВ ЧЕЧЁТКИН КОЗЛОВ КВОН МАКАРОВ МАКСИМОВ МОРОЗОВ МОСИН ПОДОСЁНОВ ПОЛЕХИНА СЁМИН ШЕСТИТКА ВАЛЬЯНИКОВ ИВАНЫЧ СОКОЛОВ МОИСЕЕВ КУЗИН ЛАВРУХИН ДРОНОВ АРТЁМОВ ЛОБАЦЕВИЧ ОВСЕЕВИЧ МАЛКОВ СИГИДА".split(" ");
   const skills = "drone stretch drain shock random puddle shock fire whip ice laugh fold shock fire egg teleport rifle tea perfume energy check ram quake delivery tickle board".split(" ");
   const titles = {
@@ -196,7 +201,7 @@ const Balance = (() => {
   }
   // Opening beats are authoritative for LAN clients as well as local play.
   const lines=["Есть лёгкая таска — твоё поражение!","На тебя мне токены жалко. Придётся самому разбираться.","Сейчас покажу, как в ГДР делали!","Воняешь слабостью.","Без шансов.","Сейчас будет как у Твардовского!","Ты когда-нибудь танцевал вог?","Ща разберусь.","Тебе не испортить мои планы.","","У тебя есть что поесть? А если найду?","Мне не до тебя.","У меня есть небольшое ощущение, что ты нарываешься?","Тебе заняться нечем? Сделаю из тебя коровью лепёшку!","Устроим кардио!","Как мне всё надоело!","Знаешь, в чём сила, брат? Сейчас узнаешь!","Пришло время расплачиваться за грехи.","Сейчас ты потеряешь своё достоинство.","Ты не должен был этого видеть.","Чему ты хочешь научиться? Бездарь!","Реально быстрое такси!","Сейчас попробуешь силушки лобацевской!","Я этого не заказывал!","У тебя маловат, оцени мой!","У тебя нет шансов против меня!","Это что за выпендрёжник там стоит?"];
-  const voiceTicks=[3,4.8,3.1,2.1,2.1,3.1,2.9,2.1,2.8,1.8,3.2,2.1,4.6,4.5,2.1,2.2,3.8,3.5,3.5,3,3.3,2.4,3.6,2.2,3,3].map(d=>Math.ceil(d*hz));
+  const voiceTicks=[3,4.8,3.1,2.1,2.1,3.1,2.9,2.1,2.8,1.8,3.2,2.1,4.6,4.5,2.1,2.2,3.8,3.5,3.5,3,3.3,2.4,3.6,2.2,3.3,3].map(d=>Math.ceil(d*hz));
   const cue=id=>id===7?273:id===16?159:id===18?154:125;
   const length=id=>cue(id)+voiceTicks[id]+29;
   const transition=ids=>90+(ids.includes(11)?3*hz:0);
@@ -208,6 +213,6 @@ const Balance = (() => {
     const seat=elapsed<first?0:1,id=g.ids[seat],t=elapsed-(seat?first:0);
     return {seat,id,t,arrival:transition(g.ids)-remaining,remaining,cue:cue(id),length:length(id),duration:voiceTicks[id]};
   }
-  return {opening,shotAt,lines,roster,words,arenas,car,upperTop:214,links,motion,scents,hz,names,skills,titles,ult,toasts,moves,costs,chaos,duration,meter,guard,stats};
+  return {pools,opening,shotAt,lines,roster,words,arenas,car,upperTop:214,links,motion,scents,hz,names,skills,titles,ult,toasts,moves,costs,chaos,duration,meter,guard,stats};
 })();
 if(typeof module!=="undefined")module.exports=Balance;

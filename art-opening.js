@@ -242,7 +242,7 @@ const Arrivals=(()=>{
     c.save();
     const push=ease(t,0,cue+45);
     if(stage){
-      const bg=Crew.backdrop(g.arena);
+      const bg=Crew.backdrop(g.arena)||venues[g.arena];
       if(bg.naturalWidth){
         if(g.arena>=1&&g.arena<=3)c.drawImage(bg,left,top-(g.arena-1)*h,w,3*h);
         else{
@@ -258,6 +258,12 @@ const Arrivals=(()=>{
         fighter({...p,x:edge+(p.x-edge)*ease(age,0,86),walk:age<86?d:0,gait:age%30/30},i);
       });
       c.restore();c.globalAlpha=1-reveal;wash("#fff2c9");c.globalAlpha=1;
+      if(g.votes && arrival<88){
+        const [a,b]=g.votes.map(n=>Balance.arenas[n]);
+        rect(110,24,740,72,"#140815da");
+        label(a+"    /    "+b,480,50,19,"#e7d2bb");
+        label("◆  "+arenaNames[g.arena]+"  ◆",480,82,26,"#ffcf74");
+      }
       if(g.ids.includes(11)&&arrival<216)label("ЖДЁМ ОЛЕСЮ  •  "+Math.ceil((216-arrival)/72),480,120,31,"#ffdd9e");
     }else{
       const d=seat?-1:1;
