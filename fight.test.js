@@ -128,7 +128,7 @@ test("26 active fighters, no duplicate slots", () => {
   assert.equal(F.names[16], "СОКОЛОВ");
 });
 test("stretch punches and kicks reach exactly half the arena and then expire", () => {
-  for (const attack of [16, 32, 64, 128, 24, 136]) {
+  for (const attack of [16, 32, 64, 128, 24, 40, 136]) {
     const g = match(1);
     g.players[0].x = 67;
     g.players[1].x = 547;
@@ -187,6 +187,7 @@ test("mini form ignores punches, throw, whip, projectiles, car and shout but not
   for (const [id, key] of [
     [0, 16],
     [0, 24],
+    [0, 40],
     [0, 32],
     [0, 1024],
     [0, 2048],

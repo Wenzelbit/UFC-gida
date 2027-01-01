@@ -186,7 +186,7 @@ test("trade interrupts both combos and hit-stop takes the stronger impact in eit
   for(const reversed of [false,true]) {
     const g=setup(0,0,91);
     const step=(x,y)=>F.step(g,reversed?[y,x]:[x,y]);
-    step(24,0);for(let n=0;n<3;n++)step(0,0);
+    step(40,0);for(let n=0;n<3;n++)step(0,0);
     step(0,16);for(let n=0;n<4;n++)step(0,0);
     assert.equal(g.freeze,5);
     for(const p of g.players) {

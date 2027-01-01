@@ -104,3 +104,15 @@ test("down + heavy launches every fighter's opponent from either side on clean c
     }
   }
 });
+
+test("light punch stays a jab even with down held on either side",()=>{
+  for(let id=0;id<B.roster.length;id++)for(const seat of [0,1]){
+    for(const down of [0,8]){
+      const g=match(105,false,seat,id,1);
+      const hits=contacts(play(g,{0:down,1:down|16},()=>0,15,seat));
+      assert.deepEqual(hits.map(e=>e.attack),["jab"]);
+      assert.equal(hits[0].force[1],0);
+      assert.equal(g.players[1-seat].y,0);
+    }
+  }
+});

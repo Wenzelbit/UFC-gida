@@ -578,7 +578,7 @@ const Fight = (() => {
     }
     if(cmd&2048)return "special";
     if(cmd&1024)return "throw";
-    if(cmd&8)return cmd&(16|32)?"upper":cmd&64?"low":"sweep";
+    if(cmd&8)return cmd&32?"upper":cmd&16?"jab":cmd&64?"low":"sweep";
     return cmd&16?"jab":cmd&32?"body":cmd&64?"kick":"low";
   }
   function windows(p) {
@@ -710,7 +710,7 @@ const Fight = (() => {
     p.repeatedJab=from==="jab" && name==="jab";
     const toward=p.dir===1?2:1;
     // Count the physical button even when a string substitutes a different move.
-    p.strikeKey=name==="upper"?32:grounded.includes(name)?(cmd&240):0;
+    p.strikeKey=grounded.includes(name)?(cmd&240):0;
     p.strikeStyle=name==="kick" && cmd&64 && cmd&(3^toward)?"turn":
       name==="body" && cmd&32 && cmd&toward?"drive":"";
     p.wallAim=name==="spike" && !!(cmd&(p.dir===1?2:1));
