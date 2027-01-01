@@ -188,5 +188,5 @@ const Crew=(()=>{
     stamp(props[s.age-s.click<6?1:0],836,725-300*z,300);
     c.restore();
   }
-  return {lunge,finisherSheet,animate,lift,idle,full,load,pose,pants,effects,tv};
+  return {backdrop:id=>stages[id],courier:()=>props[5],lunge,finisherSheet,animate,lift,idle,full,load,pose,pants,effects,tv};
 })();

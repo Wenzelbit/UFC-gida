@@ -106,3 +106,9 @@
 #touchPad #padPause svg{fill:#ffe4a8;stroke:none;filter:drop-shadow(0 2px 1px #100709)}
 #touchPad #padPause:active{background:#99512c}
 #guide #vibration{font-size:15px;padding:12px;margin:5px;border:1px solid #e8ad66;color:#ffe2a4;background:#321821}
+#wifi{max-height:92dvh;overflow:auto;touch-action:pan-y}
+#wifi #nearby{width:100%;display:grid;gap:.3em;max-height:26dvh;overflow:auto;touch-action:pan-y}
+#nearby strong{color:#ffcb78;font-size:.85em}
+#wifi #nearby button{text-align:left;background:#422127;overflow-wrap:anywhere}
+#wifi #roomTitle{flex:1}
+#wifi #hostPhone{width:auto}

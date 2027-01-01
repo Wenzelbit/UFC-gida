@@ -534,7 +534,10 @@ window.Lobby = (() => {
     el("wait").hidden = true;
     el("link").textContent = "Подключение…";
     ui.showModal();
-    tab(config.tournament?"cup":config.initial || "quick");
+    const invitation=location.hash.match(/^#(lan|cup):([0-9]{6})$/);
+    const invited=invitation && (invitation[1]==="cup")===!!config.tournament;
+    if(invited)el(config.tournament?"pin":"code").value=invitation[2];
+    tab(config.tournament?"cup":invited?"join":config.initial || "quick");
     if(config.tournament)el("nick").focus();
     beginPolling();
   }

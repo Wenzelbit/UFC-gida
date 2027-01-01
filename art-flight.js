@@ -80,8 +80,8 @@ const FlightArt=(()=>{
     }
     c.restore();
   }
-  function trunk(s){
-    const t=s.age,p=g.players[s.owner],q=g.players[1-s.owner];
+  function trunk(s,extra){
+    const t=s.age,p=g.players[s.owner],q=extra||g.players[1-s.owner];
     const part=(a,b)=>Math.max(0,Math.min(1,(t-a)/(b-a)));
     const ease=(a,b)=>{const u=part(a,b);return u*u*(3-2*u)};
     const lerp=(a,b,u)=>a+(b-a)*u;

@@ -150,7 +150,7 @@ window.Mobile=(()=>{
   $("#padPause").onclick=()=>{release();pause();};
   function controls(){
     if(!touch)return;
-    const hidden=!!(g.finish||g.done||popup.open||paused);
+    const hidden=!!(g.intro>Balance.stats.introTicks||g.finish||g.done||popup.open||paused);
     if(pad.hidden!==hidden){pad.hidden=hidden;if(!hidden)place();else if(g.finish)release();}
     const p=g.players[online?seat:0];
     if(p){
@@ -176,6 +176,30 @@ window.Mobile=(()=>{
     waiting=false;hosting=false;local=remote=edges=0;native?.stop();
   }
   function dismiss(){stop();panel.close();}
+  const nearby=new Map();
+  function found(json){
+    if(waiting||!panel.open)return;
+    const r=JSON.parse(json),phone=r.type==="phones";
+    if(!["phones","cup","lan","server"].includes(r.type)||(!phone&&!(r.port>0&&r.port<=65535)))return;
+    if(route==="leaders"&&r.type!=="server")return;
+    const key=[r.ip,r.port,r.type,r.name,r.arena,r.code].join("|");
+    if(nearby.has(key)){nearby.get(key).at=Date.now();return;}
+    if(nearby.size>=60)return;
+    const b=document.createElement("button");
+    const type={phones:"БОЙ",cup:"ТУРНИР",lan:"КОМНАТА",server:"ПК"}[r.type];
+    b.textContent=type+"  ·  "+r.name.slice(0,48)+(arenaNames[r.arena]?"  /  "+arenaNames[r.arena]:"");
+    b.onclick=()=>{
+      if(phone){
+        if(route!=="phones")connect("phones");
+        $("#hostIP").value=r.ip;$("#hostCode").focus();
+        status("Введи код ведущего • "+r.name);
+      }else if(native.browser(r.ip,r.port,r.type==="server"?(route==="phones"?"lan":route):r.type+(/^[0-9]{6}$/.test(r.code)?":"+r.code:"")))dismiss();
+    };
+    nearby.set(key,{b,at:Date.now()});$("#nearby").append(b);
+  }
+  setInterval(()=>{
+    for(const [key,r] of nearby)if(Date.now()-r.at>6500){r.b.remove();nearby.delete(key);}
+  },1500);
   function connect(type){
     if(waiting)return;
     route=type;selected=pick;
@@ -183,7 +207,7 @@ window.Mobile=(()=>{
     $("#wifiClose").onclick=dismiss;panel.oncancel=stop;
     const direct=type==="phones";
     panel.querySelector("h2").textContent=direct?"ДВА ТЕЛЕФОНА":"СЕРВЕР WI-FI";
-    $("#wifiInfo").textContent=direct?Fight.names[selected]+"  •  "+arenaNames[arena]+"  /  Общий Wi-Fi или точка доступа. Арену выбирает ведущий.":"Запусти node server.js на компьютере и введи его LAN-адрес. Игра откроется в браузере.";
+    $("#wifiInfo").textContent=direct?Fight.names[selected]+"  •  "+arenaNames[arena]+"  /  Общий Wi-Fi или точка доступа. Арену выбирает ведущий.":"Выбери сервер или турнир из списка. Игра откроется в браузере. Если список пуст, запусти node server.js на ПК.";
     $("#wifiForm").innerHTML=(direct?'<button id="hostPhone">СОЗДАТЬ БОЙ</button>':'')+
       '<input id="hostIP" placeholder="192.168.1.12" aria-label="IPv4" inputmode="decimal">'+
       '<input id="hostCode" inputmode="numeric" maxlength="'+(direct?6:5)+'" placeholder="'+(direct?'Код':'Порт')+'">'+
@@ -194,6 +218,8 @@ window.Mobile=(()=>{
     }else $("#hostPhone").onclick=()=>{
       const pin=100000+crypto.getRandomValues(new Uint32Array(1))[0]%900000;
       $("#wifiInfo").textContent="Адрес  "+(native.ips()||"включи Wi-Fi")+"     •     Код  "+pin;
+      const title=$("#roomTitle").value.trim()||Fight.names[selected];
+      localStorage.setItem("room13",title);native.room(title);
       dial("",pin);
     };
     $("#dial").onclick=()=>{
@@ -203,7 +229,11 @@ window.Mobile=(()=>{
       if(!native.browser(host,Number(value),route))return status("Нужен локальный IPv4 и порт от 1 до 65535");
       localStorage.setItem("pcIP",host);localStorage.setItem("pcPort",value);dismiss();
     };
+    nearby.clear();
+    $("#wifiForm").insertAdjacentHTML("afterbegin",'<div id="nearby"><strong>ПОИСК В WI-FI…</strong></div>'+(direct?'<input id="roomTitle" maxlength="24" placeholder="Имя ведущего или комнаты">':''));
+    if(direct)$("#roomTitle").value=localStorage.getItem("room13")||localStorage.getItem("gida.nick")||Fight.names[selected];
     if(!panel.open)panel.showModal();
+    native.search?.();
   }
   function status(text){$("#wifiStatus").textContent=text;}
   function dial(host,pin){
@@ -243,7 +273,7 @@ window.Mobile=(()=>{
   }
   function suspend(){
     release();
-    if(online?.direct)reset();else if(waiting)dismiss();else if(g&&!online&&!popup.open)pause();
+    if(online?.direct)reset();else if(panel.open)dismiss();else if(g&&!online&&!popup.open)pause();
   }
   function back(){
     if(draft)finish(false);
@@ -259,13 +289,13 @@ window.Mobile=(()=>{
     tabs[1].textContent="2 ТЕЛЕФОНА";tabs[2].textContent="WI-FI • ПК";
     $("#full").hidden=true;
     $("#home").onclick=()=>{if(g)pause();};
-  }else if(["#cup","#lan","#leaders"].includes(location.hash)){
-    const page=location.hash;
+  }else if(/^#((cup|lan)(:[0-9]{6})?|leaders)$/.test(location.hash)){
+    const page=location.hash.split(":")[0];
     const ready=setInterval(()=>{
       if($("#start").disabled)return;
       clearInterval(ready);
-      if(page==="#lan")tabs[2].click();else $(page).click();
+      if(page==="#lan")network();else $(page).click();
     },200);
   }
-  return {touch,controls,hide,begin,receive,send:sendEdge,tick,lost,back,listening,suspend,connect,get busy(){return panel.open||!!draft;}};
+  return {found,touch,controls,hide,begin,receive,send:sendEdge,tick,lost,back,listening,suspend,connect,get busy(){return panel.open||!!draft;}};
 })();

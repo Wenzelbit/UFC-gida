@@ -18,7 +18,7 @@ public final class Game extends Activity {
     private WebView web;
     private volatile Link active;
     private static final String HOME="file:///android_asset/index.html";
-    private static final int PORT=39472, VERSION=0x47494401;
+    private static final int PORT=39472, VERSION=0x47494413;
     private static boolean local(InetAddress ip) {
         return ip instanceof Inet4Address && ip.isSiteLocalAddress();
     }
@@ -95,18 +95,78 @@ public final class Game extends Activity {
         motor.vibrate(VibrationEffect.createWaveform(times,amps,-1));
     }
     @Override protected void onPause(){
-        foreground=false;
+        foreground=false;stopSearch();
         if(motor!=null)motor.cancel();
         web.evaluateJavascript("window.Mobile && Mobile.suspend()",null);
         web.onPause();super.onPause();
     }
     @Override protected void onResume(){super.onResume();foreground=true;web.onResume();immerse();}
     private synchronized void stopLink(){
-        Link old=active;active=null;
+        stopSearch();Link old=active;active=null;
         if(old!=null)old.close();
     }
     @Override protected void onDestroy(){stopLink();web.destroy();super.onDestroy();}
+    // Discovery is separate from authentication. Never advertise the PIN.
+    private volatile DatagramSocket discovery;
+    private static final int FIND=39473;
+    private static final String QUERY="GIDA13?";
+    private static final java.nio.charset.Charset UTF=java.nio.charset.StandardCharsets.UTF_8;
+    private volatile String title="";
+    private synchronized void stopSearch(){
+        DatagramSocket old=discovery;discovery=null;
+        if(old!=null)old.close();
+    }
+    private synchronized void discover(Link host){
+        stopSearch();
+        try{
+            DatagramSocket sock=new DatagramSocket(host==null?0:FIND);
+            discovery=sock;
+            new Thread(()->{
+                try{
+                    sock.setBroadcast(true);sock.setSoTimeout(750);
+                    long next=0;
+                    while(discovery==sock && (host==null || active==host&&!host.closed&&host.peer==null)){
+                        if(host==null && android.os.SystemClock.elapsedRealtime()>=next){
+                            next=android.os.SystemClock.elapsedRealtime()+2200;
+                            byte[] buf=QUERY.getBytes(UTF);
+                            for(NetworkInterface nic:Collections.list(NetworkInterface.getNetworkInterfaces()))
+                                for(InterfaceAddress iface:nic.getInterfaceAddresses()){
+                                    InetAddress dest=iface.getBroadcast();
+                                    if(dest!=null && local(iface.getAddress()))
+                                        try{sock.send(new DatagramPacket(buf,buf.length,dest,FIND));}catch(IOException ignored){}
+                                }
+                        }
+                        DatagramPacket d=new DatagramPacket(new byte[1200],1200);
+                        try{sock.receive(d);}catch(SocketTimeoutException timeout){continue;}
+                        if(!local(d.getAddress()))continue;
+                        String value=new String(d.getData(),0,d.getLength(),UTF);
+                        if(host!=null){
+                            if(!QUERY.equals(value))continue;
+                            byte[] reply=new org.json.JSONObject().put("game",13).put("type","phones")
+                                .put("name",title).put("arena",host.arena).toString().getBytes(UTF);
+                            sock.send(new DatagramPacket(reply,reply.length,d.getAddress(),d.getPort()));
+                        }else if(d.getPort()==FIND && value.startsWith("{")){
+                            try{
+                                org.json.JSONObject item=new org.json.JSONObject(value);
+                                if(item.optInt("game")!=13)continue;
+                                // Copy only scalar fields. WebView receives a quoted JSON string.
+                                String data=new org.json.JSONObject().put("ip",d.getAddress().getHostAddress())
+                                    .put("type",item.optString("type")).put("name",item.optString("name"))
+                                    .put("code",item.optString("code","")).put("port",item.optInt("port")).put("arena",item.optInt("arena",-1)).toString();
+                                runOnUiThread(()->{
+                                    if(discovery==sock)web.evaluateJavascript("Mobile.found("+org.json.JSONObject.quote(data)+")",null);
+                                });
+                            }catch(org.json.JSONException ignored){}
+                        }
+                    }
+                }catch(Exception ignored){}finally{sock.close();}
+            },"GidaDiscovery").start();
+        }catch(IOException ignored){} // Manual IP entry remains available.
+    }
     public final class Bridge {
+        @JavascriptInterface public void search(){if(active==null)discover(null);}
+        @JavascriptInterface public void room(String name){title=name.substring(0,Math.min(name.length(),32));}
+
         @JavascriptInterface public void pulse(int kind){
             runOnUiThread(()->feedback(kind));
         }
@@ -122,7 +182,7 @@ public final class Game extends Activity {
         // The PC server runs in the system browser, never in the privileged WebView.
         @JavascriptInterface public boolean browser(String host,int port,String page){
             try{
-                if(port<1||port>65535||!page.matches("cup|lan|leaders"))return false;
+                if(port<1||port>65535||!page.matches("((cup|lan)(:[0-9]{6})?|leaders)"))return false;
                 String url="http://"+address(host).getHostAddress()+":"+port+"/#"+page;
                 startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(url)));return true;
             }catch(Exception e){return false;}
@@ -177,8 +237,9 @@ public final class Game extends Activity {
                     listener=new ServerSocket();listener.setReuseAddress(true);
                     listener.bind(new InetSocketAddress(PORT),1);listener.setSoTimeout(120000);
                     if(closed)return;
+                    if(active==this)discover(this);
                     event("listening","");
-                    peer=listener.accept();listener.close();
+                    peer=listener.accept();listener.close();if(active==this)stopSearch();
                     if(!local(peer.getInetAddress()))throw new IOException();
                 }else{
                     peer=new Socket();

@@ -334,6 +334,21 @@ function createServer({ fight = Fight, waitMs = 300000, rematchMs = 120000,
     timer = setTimeout(tick, Math.max(1, dt - bank - (performance.now() - now)));
   }
   const server = http.createServer(handler);
+  // Respond only to the game's local discovery request. Private rooms stay private.
+  server.advertise = () => {
+    const udp=require("node:dgram").createSocket("udp4");
+    const port=server.address().port;
+    udp.on("error",()=>{}); // Discovery is optional on shared machines.
+    udp.on("message",(data,peer)=>{
+      if(data.length!==7||data.toString()!=="GIDA13?"||! /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(peer.address))return;
+      const send=(type,name,arena,code)=>udp.send(JSON.stringify({game:13,type,name,arena,port,code}),peer.port,peer.address);
+      send("server","Сервер • "+require("node:os").hostname());
+      for(const r of directory().rooms)if(r.status==="waiting")send("lan",r.name,r.arena,r.code);
+      for(const t of cups())send("cup",t.host+" · "+t.count+"/"+t.size,t.arena,t.code);
+    });
+    udp.bind(39473);
+    server.once("close",()=>{try{udp.close()}catch{}});
+  };
   server.on("listening", () => { last = performance.now(); tick(); });
   server.on("close", () => clearTimeout(timer));
   return server;
@@ -344,6 +359,7 @@ if (require.main === module) {
   const server = createServer();
   server.listen(Number(process.env.PORT || 3000), "0.0.0.0", () => {
     const { port } = server.address();
+    server.advertise();
     console.log("UFC GIDA   http://localhost:" + port);
     for (const list of Object.values(require("node:os").networkInterfaces()))
       for (const ip of list)

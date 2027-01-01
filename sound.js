@@ -234,6 +234,19 @@ const FXAudio = (() => {
   }
   function play(e) {
     switch(e.kind) {
+      case "lineIn":speak("enter"+e.line+".wav");break;
+      case "skipIntro":silence();break;
+      case "entrance":
+        if(e.impact){
+          if([15,16,21,24].includes(e.idIn))boom();
+          else if([0,2,18].includes(e.idIn))hiss(800,3800,.52,.2);
+          else if([8,14].includes(e.idIn))clap();
+          else chime(630,.01);
+        }else if([0,2,18,20,24].includes(e.idIn))buzz(53,123,1.25,.12);
+        else if(e.idIn===25)hiss(340,1200,2,.22);
+        else if(e.idIn===4)chime(1140,.01);
+        else hiss(900,170,.45,.09);
+        break;
       case "final":finalSound(e.cue,e.line);break;
       case "quake": speak("yur"+e.word+".wav");boom();break;
       case "sigh": hiss(1100,450,.74,.15);break;

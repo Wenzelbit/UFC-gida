@@ -378,16 +378,15 @@ test("Козлов covers the entire chaos pool without immediate repeats, even 
   assert.equal(seen.size,chaos.length);
 });
 
-test("Соколов calls a telegraphed satellite on a fixed spot and it can be dodged",()=>{
-  for (const dodge of [false,true]) {
+test("АК-47 fires six individual shots, duck and guard avoid damage",()=>{
+  for(const key of [0,8,256]){
     const g=match(16,0,250),[p,q]=g.players;
-    tick(g,1,E);
-    assert.ok(p.energy<40);
-    until(g,()=>g.shots.length>0);
-    const s=g.shots[0],x=q.x;
-    assert.ok(s.kind==="satellite" && s.delay>0 && s.x===x);
-    tick(g,100,0,dodge?RIGHT:0);
-    assert.equal(q.hp,dodge?100:100-F.moves.satellite[4]);
+    tick(g,1,E,key);
+    assert.ok(p.energy<54);
+    tick(g,40,0,key);
+    assert.equal(g.events.filter(e=>e.kind==="tracer").length,6);
+    tick(g,16,0,key);
+    close(q.hp,q.maxHP-(key?0:6*F.moves.rifle[4]));
   }
 });
 
@@ -437,12 +436,12 @@ test("all 676 pairs of simultaneous R commands stay deterministic after snapshot
   }
 });
 
-test("Sokolov, Moiseev and Kuzin occupy separate slots, only Kuzin triggers the opening bus",()=>{
+test("Sokolov, Moiseev and Kuzin occupy separate slots, each entrance runs before round one",()=>{
   assert.deepEqual(F.names.slice(16),["СОКОЛОВ","МОИСЕЕВ","КУЗИН","ЛАВРУХИН","ДРОНОВ","АРТЁМОВ","ЛОБАЦЕВИЧ","ОВСЕЕВИЧ","МАЛКОВ","СИГИДА"]);
-  assert.equal(F.create(16,17).intro,155);
+  assert.equal(F.create(16,17).intro,155+F.balance.opening([16,17]));
   const g=F.create(17,18,5);
-  assert.equal(g.intro,335);
-  tick(g,335);assert.equal(g.time,S.round);
+  assert.equal(g.intro,155+F.balance.opening(g.ids));
+  tick(g,g.intro);assert.equal(g.time,S.round);
   g.time=1;tick(g,117);
   assert.equal(g.intro,155);
 });

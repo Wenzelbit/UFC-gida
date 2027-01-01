@@ -4,14 +4,14 @@ const Balance = (() => {
   const arenas = ["Крыша", "Снежный храм", "Ночной офис", "Дикий Запад",
     "НПО на Луне", "Витражная терраса", "Театральная площадь", "Сквер в тумане"];
   const names = "ДЖЕКСОН БЕЛОНОЖКО БОГАТОВ ЧЕЧЁТКИН КОЗЛОВ КВОН МАКАРОВ МАКСИМОВ МОРОЗОВ МОСИН ПОДОСЁНОВ ПОЛЕХИНА СЁМИН ШЕСТИТКА ВАЛЬЯНИКОВ ИВАНЫЧ СОКОЛОВ МОИСЕЕВ КУЗИН ЛАВРУХИН ДРОНОВ АРТЁМОВ ЛОБАЦЕВИЧ ОВСЕЕВИЧ МАЛКОВ СИГИДА".split(" ");
-  const skills = "drone stretch drain shock random puddle shock fire whip ice laugh fold shock fire egg teleport satellite tea perfume energy check ram quake delivery tickle board".split(" ");
+  const skills = "drone stretch drain shock random puddle shock fire whip ice laugh fold shock fire egg teleport rifle tea perfume energy check ram quake delivery tickle board".split(" ");
   const titles = {
     ram:"Таран",quake:"Бас Юрца",delivery:"Яндекс Еда",tickle:"Щекотка Стефана",board:"Сап или сноуборд",
     check:"Check Engine",energy:"Энергетик",tea:"Чай",perfume:"Духи",
     drone:"Дрон", stretch:"Руки до обеда", drain:"Вампиризм", shock:"Ударная волна",
     random:"Абсолютный рандом", puddle:"Разлил", fire:"Огненный шар", whip:"Хлыст",
     ice:"Ледяная водка", laugh:"Смех", fold:"Samsung Galaxy Fold", egg:"Яйцо",
-    teleport:"Телепорт", satellite:"Алло, спутник?", food:"Плевок едой", burp:"Отрыжка",
+    teleport:"Телепорт", rifle:"АК-47", food:"Плевок едой", burp:"Отрыжка",
   };
   const ult = ["VOYAH", "Блокнот запретов", "ЛИПТОН!", "Квадробер", "Двойной рандом",
     "За здоровье!", "Танцевальный баттл", "Пассивная агрессия", "Неловкое рукопожатие",
@@ -71,12 +71,12 @@ const Balance = (() => {
     shout:[0,0,0,960,10,130], car:[0,0,0,0,18,65], dash:[9,6,31,145,5,121],
     ice:[1,14,39,0,4,108], burp:[1,9,31,0,3,68], food:[1,8,24,0,4,145],
     puddle:[1,13,35,0,1.5,20], laugh:[1,13,49,360,6,128], fold:[1,18,44,350,7,110],
-    satellite:[1,22,47,0,13,0], hook:[1,7,39,0,6,142], toss:[1,11,32,0,1,110],
+    rifle:[1,12,53,0,2.2,0], hook:[1,7,39,0,6,142], toss:[1,11,32,0,1,110],
   };
   // E cost, recovery. Default projectile specials use the same release as fire.
   const costs = {ram:[48,6*hz],quake:[45,6*hz],delivery:[48,8*hz],tickle:[34,5*hz],board:[36,3*hz],
     check:[60,4*hz],energy:[0,10*hz],tea:[40,10*hz],perfume:[40,12*hz],default:[40,144],stretch:[36,360],ice:[42,216],fold:[56,288],
-    satellite:[68,350],random:[38,163],puddle:[38,216],burp:[32,170],laugh:[45,185]};
+    rifle:[48,350],random:[38,163],puddle:[38,216],burp:[32,170],laugh:[45,185]};
   // object id, display name, behavior, damage, speed, height, radius, preview, stun
   const chaos = [
     ["slipper","Тапок возмездия","straight",5,15,151,23,0,18],
@@ -143,7 +143,7 @@ const Balance = (() => {
   const car = Object.freeze({width:448,height:178,ground:470,tail:56,hood:108});
   const stats = {
     left:66,right:894,chaseCost:18,sparkHP:30,rollTime:5*hz, swarmTime:10*hz, rollSpeed:10, rollDamage:12, miniDamage:0.65, miniExposure:.55,
-    introTicks:155, fightTicks:35, busTicks:180,
+    introTicks:155, fightTicks:35,
     cowHeight:190,
     // Teat tips on the trimmed 346 × 305 sprite, measured from bottom centre.
     udder:[[116,177],[120,162],[117,145],[111,128],[103,116],[94,112]],
@@ -153,14 +153,14 @@ const Balance = (() => {
     demonSpeed:1.3, demonSway:.36, giantReach:1.45, giantPower:2, buffPower:1.35,
     handReachBonus:{10:25,2:66,13:46,7:9}, comboFloor:.55, comboFalloff:.1,
     drainHeal:2, drainCap:20, heavyHit:6, smokeInterrupt:4, hookStun:42, pull:21,
-    foldPush:98, foldTravel:20, foldSpeed:55, carStun:53, satelliteStun:42,
+    foldPush:98, foldTravel:20, foldSpeed:55, carStun:53,
     repeatGap:44,repeatCap:5,repeatRest:42,fatigueHits:7,fatigueSpeed:.8,
     makarovRepeat:0.95, maxChain:5, maxStun:86, round:60*hz, baseHP:100, maxEnergy:100,
     aggression:15*hz, m5Ticks:10*hz, m5Power:1.5, smokeHeal:4, smokeCap:30, smokeCost:18, absenceHeal:50,
     demonHP:30, demonPower:1.5, resist:0.5, mortgage:12, rate:100, payments:6, paymentEvery:hz,
     handshakeRange:180, handshakeDamage:22, danceDamage:15, blinkEvery:43,
     reverseMin:5*hz, reverseMax:10*hz, carCap:25, carSpeed:25, carBack:7,
-    satelliteDelay:46, satelliteRadius:96, milkEvery:18, milkDamage:0.45,
+    milkEvery:18, milkDamage:0.45,
     chipEvery:6, chipDamage:0.85, summonExposure:.45, windEvery:88, windDamage:4, puddleEvery:45,
     horseHP:20, biteRange:145, biteDamage:3, biteCooldown:2*hz,
     foldStun:hz, maxShots:90, miniSlow:0.55,
@@ -194,6 +194,19 @@ const Balance = (() => {
     const [pose,start,end,reach,damage,height]=m;
     return {id,pose,start,end,reach,damage,height,last:start+({airLight:2,airMedium:3,spike:links.finish.active-1,ram:32,rush:30}[id]??4)};
   }
-  return {roster,words,arenas,car,upperTop:214,links,motion,scents,hz,names,skills,titles,ult,toasts,moves,costs,chaos,duration,meter,guard,stats};
+  // Opening beats are authoritative for LAN clients as well as local play.
+  const lines=["Есть лёгкая та́ска — твоё поражение!","На тебя мне токены жалко. Придётся самому разбираться.","Сейчас покажу, как в ГДР делали!","Воняешь слабостью.","Без шансов.","Сейчас будет как у Твардовского!","Ты когда-нибудь танцевал вог?","Ща разберусь.","Тебе не испортить мои планы.","","Дашь мне нет чипсы? Нет? Сейчас получишь от меня!","Мне не до тебя.","У меня есть небольшое ощущение, что ты нарываешься?","Тебе заняться чем? Сделаю из тебя коровью лепёшку!","Устроим кардио!","Как мне всё надоело!","Знаешь, в чём сила, брат? Сейчас узнаешь!","Пришло время расплачиваться за грехи.","Сейчас ты потеряешь своё достоинство.","Ты не должен был этого видеть.","Чему ты хочешь научиться? Бездарь!","Реально быстрое такси!","Сейчас попробуешь силушки лобацевской!","Доставка на твоё имя. Получай!","У тебя маловат, оцени мой!","У тебя нет шансов против меня!","Это что за выпендрёжник там стоит?"];
+  const voiceTicks=[3,4.8,3.1,2.1,2.1,3.1,2.9,2.1,2.8,1.8,4.4,2.1,4.6,4.5,2.1,2.2,3.8,3.5,3.5,3,3.3,2.4,3.6,3,3,3].map(d=>Math.ceil(d*hz));
+  const cue=id=>id===7?273:id===16?159:id===18?154:125;
+  const length=id=>cue(id)+voiceTicks[id]+29+(id===11?3*hz:0);
+  const opening=ids=>length(ids[0])+length(ids[1])+52;
+  function shotAt(g){
+    if(g.intro<=stats.introTicks)return null;
+    const remaining=g.intro-stats.introTicks;
+    const elapsed=opening(g.ids)-remaining, first=length(g.ids[0]);
+    const seat=elapsed<first?0:1,id=g.ids[seat],t=elapsed-(seat?first:0);
+    return {seat,id,t,remaining,cue:cue(id),length:length(id),duration:voiceTicks[id]};
+  }
+  return {opening,shotAt,lines,roster,words,arenas,car,upperTop:214,links,motion,scents,hz,names,skills,titles,ult,toasts,moves,costs,chaos,duration,meter,guard,stats};
 })();
 if(typeof module!=="undefined")module.exports=Balance;

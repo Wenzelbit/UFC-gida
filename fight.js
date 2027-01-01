@@ -49,7 +49,7 @@ const Fight = (() => {
     }));
     Duel.reset(g);
     g.clock=0;g.ash=null;g.banners=[];
-    Object.assign(g,{cars:[], time:S.round, intro:S.introTicks+(g.number===1 && g.ids.includes(18)?S.busTicks:0), freeze:0, end:0,
+    Object.assign(g,{cars:[], time:S.round, intro:S.introTicks+(g.number===1?B.opening(g.ids):0), freeze:0, end:0,
       shots:[], splats:[], fx:null, events:[], notices:[null,null], scene:null,
       departed:false, dizzy:false, finishStep:0, finish:false, winner:-1, used:[false,false]});
   }
@@ -250,8 +250,6 @@ const Fight = (() => {
     if (a==="toss") return randomSkill(g,i);
     if (a==="puddle") return shot(g,i,"puddle",{mode:"pool",life:D.puddle,x:inside(p.x+d*125),y:5,
       v:0,radius:95,damage:moves.puddle[4],stun:0,push:0});
-    if (a==="satellite") return shot(g,i,a,{mode:"drop",x:q.x,y:560,v:0,delay:S.satelliteDelay,
-      radius:S.satelliteRadius,damage:moves[a][4],stun:S.satelliteStun,push:11});
     if (a==="hook") return shot(g,i,a,{v:d*19,y:144,damage:moves[a][4],stun:S.hookStun,ultimate:true});
     if (a==="burp") return shot(g,i,a,{y:65,v:d*6,life:62,radius:33,damage:moves[a][4]});
     if (a==="ice") return shot(g,i,a,{y:115,v:d*9,damage:moves.ice[4],stun:D.ice});
@@ -1279,6 +1277,12 @@ const Fight = (() => {
       hits.push([i,"lightning",p.x,150+q.y,{ultimate:true,pierce:true}]);
     }
     if (a==="tea" && !p.hit && p.age>=m[1]) {p.tea=6*hz;p.hit=true;}
+    if(a==="rifle"){
+      const dt=p.age-m[1];
+      if(!e.check&&dt>=0&&dt<30&&dt%5===0)
+        shot(g,i,"tracer",{x:p.x+p.dir*65,y:167+(dt%3)*3,v:p.dir*24,radius:7,damage:m[4],push:1.6,stun:4});
+      return;
+    }
     if (!m || !m[4] || p.hit || p.age<m[1]) return;
     if(q.minis){
       if(p.age>=m[1]+5 || !(kicks.includes(a)||p.id===6&&["jab","body"].includes(a)))return;
@@ -1532,6 +1536,13 @@ const Fight = (() => {
     g.events=g.events.filter(e=>g.tick-e.tick<40);
     g.splats=g.splats.filter(s=>g.tick-s.tick<44);
     if (g.intro) {
+      const shot=B.shotAt(g);
+      if(shot){
+        if(raw.some(k=>k&8192)){g.intro=S.introTicks;emit(g,"skipIntro",0);return;}
+        if(shot.t===shot.cue&&![9,24].includes(shot.id))emit(g,"lineIn",shot.seat,{line:shot.id});
+        if(shot.id===7&&shot.t===24)emit(g,"lineIn",shot.seat,{line:26});
+        if(shot.t===8||shot.t===96)emit(g,"entrance",shot.seat,{idIn:shot.id,impact:shot.t===96});
+      }
       if(g.intro<=6)g.pending=raw.map((v,i)=>(g.pending?.[i]||0)|v);
       g.intro--;return;
     }

@@ -28,7 +28,7 @@ let taps = [0, 0],
 const popup = $("#popup"),
   guide = $("#guide"),
   menu = $("#menu");
-const {introTicks,fightTicks,busTicks}=Balance.stats;
+const {introTicks,fightTicks}=Balance.stats;
 const arenaNames = Balance.arenas.map(name=>name.toUpperCase());
 let arena = 4,
   voice = Math.floor(Math.random() * 5);
@@ -414,40 +414,6 @@ function routeSign() {
 }
 const route = routeSign();
 let paz;
-let busPhase = 0;
-function busArrival(p, i) {
-  const t = introTicks + busTicks - g.intro;
-  const phase = t < 58 ? 1 : t < 118 ? 2 : 3;
-  if (phase !== busPhase) {
-    busPhase = phase;
-    if (phase === 2) sound(600, 0.39, true);
-    else {
-      sound(117, 0.88);
-      sound(72, 0.95);
-    }
-  }
-  const scale = g.ids.every((id) => id === 18) ? 0.78 : 1;
-  const w = 548 * scale,
-    h = (w * paz.height) / paz.width;
-  const center = p.x + p.dir * (scale < 1 ? -5 : 26);
-  const start = i ? 960 + w / 2 : -w / 2;
-  const x =
-    t < 58
-      ? center + (start - center) * (1 - t / 58) ** 2
-      : t < 118
-        ? center
-        : center + (start - center) * ((t - 118) / 62) ** 2;
-  c.save();
-  c.translate(Math.round(x), Math.round(472 - h));
-  c.imageSmoothingEnabled = false;
-  c.scale(scale, scale);
-  c.save();
-  c.scale(p.dir, 1);
-  c.drawImage(paz, -274, 0, 548, h / scale);
-  c.restore();
-  c.drawImage(route, -94 * p.dir - 110, 24, 220, 30);
-  c.restore();
-}
 const spraySound = [false, false];
 function mist(p, i) {
   const self = p.buffTime > 5 * Fight.hz - 31;
@@ -674,11 +640,12 @@ function cycle(d) {
     );
 }
 let doneSheets=0;
-Promise.all([finalAtlas,...newTakes,...impactSheets,...retreatSheets,finisherArt,...portraits, ...team, ride, artRoster, specialSheet,priestSheet,kuzinSheet,pazSheet,duoHeads,valyanikovSheet,makarovSheet,cowSheet,m5Sheet,duoCards,duoCombat,duoMoves,vehicleSheet,grabSheet,kwonSheet,stepSheet,...officeSheets,...motionArt,...actionSheets].map(async(src,i,all)=>{
+Promise.all([...arrivalSheets,finalAtlas,...newTakes,...impactSheets,...retreatSheets,finisherArt,...portraits, ...team, ride, artRoster, specialSheet,priestSheet,kuzinSheet,pazSheet,duoHeads,valyanikovSheet,makarovSheet,cowSheet,m5Sheet,duoCards,duoCombat,duoMoves,vehicleSheet,grabSheet,kwonSheet,stepSheet,...officeSheets,...motionArt,...actionSheets].map(async(src,i,all)=>{
   const sheet=await prepare(src);
   $("#loading progress").value=.93*(++doneSheets/all.length);
   return sheet;
 })).then((images) => {
+  Arrivals.load(...images.splice(0,arrivalSheets.length));
   Finale.load(...images.splice(0,3));
   for(const sheet of images.splice(0,impactSheets.length)){
     impact.push(...splitSheet(sheet,[[0,362,724,1086,1448],[0,362,724,1086]]));
@@ -874,7 +841,7 @@ function network(tournament=false) {
   }
   token=null;
   window.Lobby.open({
-    pick,arena,tournament,portrait:id=>heads[id],
+    pick,arena,tournament,initial:location.hash==="#lan"?"list":undefined,portrait:id=>heads[id],
     onBracket(){
       FXAudio.reset();popup.close();paused=false;
       g=null;online=null;token=null;started=false;window.Mobile?.hide();
@@ -1051,7 +1018,7 @@ function fighter(p,i) {
   if(g.dizzy && i!==g.winner)return dazed(p);
   if(p.effects.flight)return FlightArt.fly(p,i);
   if(p.id===19 && Lav.draw(p,i))return;
-  if (p.id === 18 && g.intro > introTicks+84) return;
+
   if (p.buff === "ghost" && !g.end) {
     if ((online && seat !== i) || (!online && mode === 0 && i === 1)) return;
   }
@@ -1177,11 +1144,6 @@ function spriteBody(p, i) {
   c.save();
   if (p.buff === "ghost" && p.buffTime < 5 * Fight.hz - 20)
     c.globalAlpha = mode === 1 ? 0.06 : 0.23;
-  if (p.id === 18 && g.intro > introTicks+56) {
-    const f = (g.intro - introTicks - 56) / 28;
-    c.translate(-p.dir * 57 * f, -Math.sin(f * Math.PI) * 29);
-    c.globalAlpha = 1 - f;
-  }
   if (c === ctx) {
     c.fillStyle = "#090417ac";
     c.beginPath();
@@ -1528,6 +1490,7 @@ function render(){
   window.Mobile?.controls();
   gold=[]; Feedback.update(); FXAudio.update();
   c.save();
+  if(Arrivals.draw(w,h)){accent.hidden=true;c.restore();return;}
   if(g.finish){accent.hidden=true;Finale.draw();c.restore();return;}
   if(g.scene?.kind==="vorotynsk" || g.ash){
     Storm.paint(g.scene||g.ash);c.restore();hud();Storm.banner();return;
@@ -1540,8 +1503,8 @@ function render(){
   if (shake>0) c.translate(shake*Math.sin(g.tick*4),shake*Math.cos(g.tick*2));
   Effects.behind();
   if(!g.scene)g.players.forEach(FlightArt.grove);
-  if(g.intro<=introTicks)busPhase=0;
-  if(g.intro>introTicks)g.players.forEach((p,i)=>{if(p.id===18)busArrival(p,i)});
+
+
   if(g.scene?.kind==="trunk")FlightArt.trunk(g.scene);
   else if(!g.departed){
     if(g.scene?.kind==="nose"){
@@ -1733,3 +1696,13 @@ $("#leaders").onclick=async()=>{
     buttons[0].click();
   }catch{note.textContent="Открой игру через сервер UFC GIDA, чтобы увидеть рейтинг.";}
 };
+
+// Both LAN peers skip on the same simulation tick, using an otherwise idle input.
+function skipEntrance(){
+  if(!g||paused||g.intro<=introTicks||online&&seat>1)return;
+  if(!online){taps[0]|=8192;return;}
+  keys[0]|=8192;send();
+  setTimeout(()=>{if(keys[0]&8192){keys[0]&=~8192;send();}},110);
+}
+$("#screen").addEventListener("pointerdown",skipEntrance);
+window.addEventListener("keydown",e=>{if(e.code==="Enter"&&!e.repeat)skipEntrance()},true);

@@ -166,7 +166,11 @@ const Cast = (() => {
     else if(id===13&&hand){img=second[p.age<Fight.moves[a][1]?7:8];anchor=.33}
     else if(id===7&&hand){img=second[4];anchor=.36}
     else if(id===7&&p.m5&&!a&&!p.duck){img=second[3]}
-    else if(id===16&&a==="satellite"){img=actions[6][p.age<22?3:4]}
+    else if(id===16&&a==="rifle"){
+      img=Arrivals.aim();anchor=.38;
+      const dt=p.age-12;
+      if(dt>=0&&dt<30&&dt%5<2){c.translate(-4,0);rect(116,-155,33,7,"#ffca50");rect(127,-161,8,18,"#ffffbd");}
+    }
     else if(id===16&&g.end&&g.winner===i){img=actions[6][5]}
     else if(id===11&&hand){img=actions[6][6];anchor=.4}
     else if(id===11&&a==="kick"){img=actions[6][7];anchor=.25}
