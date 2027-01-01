@@ -417,8 +417,9 @@ const Finale=(()=>{
       break;}
     case 24:{
       const u=ease(38,116),n=Math.min(3,Math.floor(4*ease(12,75)*(1-ease(140,184))));
-      stamp(Heaven.roma(n===0?4:n===1?14:15),343+[0,10,78,84][n],360,220);
-      if(t<116)stamp(victim,X-72*u,360-62*u,220*(1-u),-1,u*7);
+      const pose=Heaven.nose(n);
+      stamp(pose.image,343+pose.dx,Y-pose.height/2,pose.height);
+      if(t<116)stamp(victim,X-143*u,360-31*u,220*(1-u),-1,u*7);
       if(t>=145)bones(145,528);
       break;}
     case 25:
